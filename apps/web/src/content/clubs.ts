@@ -20,7 +20,7 @@ export type ClubLogo = {
 
 /**
  * Klubbar som godkänt att synas på sajten. Lägg bara till klubbar som sagt ja.
- * Texterna bygger på klubbarnas egna webbplatser (hämtade oktober 2026).
+ * Texterna bygger på klubbarnas egna webbplatser (hämtade oktober–november 2026).
  */
 export const connectedClubs: ClubLogo[] = [
   {
@@ -304,6 +304,88 @@ export const connectedClubs: ClubLogo[] = [
           "13 riding school horses and ponies",
           "Adapted riding two days a week",
           "Jumping and dressage competitions every year",
+        ],
+      },
+    },
+  },
+  {
+    slug: "skelleftea-ridklubb",
+    name: "Skellefteå Ridklubb",
+    town: "Skellefteå",
+    logo: "/images/klubbar/skelleftea-ridklubb.png",
+    width: 800,
+    height: 219,
+    website: "https://skerid.se/",
+    copy: {
+      sv: {
+        sport: "Ridsport",
+        summary:
+          "En av landets största ridskolor, bildad 1955, med cirka 700 medlemmar på Hedensbyn i Skellefteå.",
+        body: [
+          "Skellefteå Ridklubb bildades 1955 och driver en av norra Sveriges största ridanläggningar, på Hedensbyn i Skellefteå. Här finns två isolerade och uppvärmda ridhus, en utebana på 50 x 100 meter, en liten terrängbana och ridvägar ut i naturen, plus stall för ridskolans hästar, medlemmarnas egna hästar och gäster.",
+          "Ridskolan är basen i klubben. Med cirka 45 hästar och ponnyer håller ridlärarna ett 70-tal lektioner i veckan, från nybörjare till dressyr- och hoppgrupper, anpassad ridning och gymnasieutbildning. Ledstjärnorna är trygghet, kamratlighet och engagemang, och anläggningen ska också vara en fritidsgård för barn som är där utan att rida.",
+        ],
+        facts: [
+          "Bildad 1955, cirka 700 medlemmar",
+          "Cirka 45 ridskolehästar och ponnyer",
+          "Ett 70-tal lektioner i veckan, även anpassad ridning",
+          "Sex tävlingar om året i hoppning och dressyr",
+        ],
+      },
+      en: {
+        sport: "Equestrian",
+        summary:
+          "One of Sweden's largest riding schools, founded in 1955, with around 700 members at Hedensbyn in Skellefteå.",
+        body: [
+          "Skellefteå Ridklubb was founded in 1955 and runs one of northern Sweden's largest riding facilities, at Hedensbyn in Skellefteå. It has two insulated, heated indoor arenas, a 50 x 100 metre outdoor arena, a small cross-country course and riding trails out into the countryside, along with stables for the riding school horses, members' own horses and guests.",
+          "The riding school is the heart of the club. With around 45 horses and ponies, the instructors teach some 70 lessons a week, from beginners to dressage and jumping groups, adapted riding and upper secondary school programmes. Its guiding principles are safety, friendship and commitment, and the facility is also meant to be a youth centre for children who spend time there without riding.",
+        ],
+        facts: [
+          "Founded in 1955, around 700 members",
+          "Around 45 riding school horses and ponies",
+          "Some 70 lessons a week, including adapted riding",
+          "Six jumping and dressage competitions a year",
+        ],
+      },
+    },
+  },
+  {
+    slug: "skelleftea-konstakning",
+    name: "Skellefteå Konståkning",
+    town: "Skellefteå",
+    logo: "/images/klubbar/skelleftea-konstakning.png",
+    width: 419,
+    height: 122,
+    website: "https://skellefteakonstakning.se/",
+    copy: {
+      sv: {
+        sport: "Konståkning",
+        summary:
+          "Konståkning för alla, ung som gammal, med cirka 200 medlemmar i Skellefteå Kraft Arena.",
+        body: [
+          "Skellefteå Konståkning grundades år 2000 och har i dag cirka 200 medlemmar som tillsammans sprider glädje, glöd och gemenskap. Klubben tränar i Skellefteå Kraft Arena, och här finns plats för alla ambitioner, från lek och motion till tävling och uppvisning.",
+          "Skridskoskolan är basen. Barn från fyra år, och vuxna, lär sig åka under säkra och glada former med tränare utbildade via SISU och Svenska Konståkningsförbundet, och tar Leomärken steg för steg. Det är en bra grund även för den som vill spela hockey. Sedan väntar tränings- och tävlingsgrupper, och tillsammans med Norrhammarskolan har klubben en konståkningsprofil för årskurs 7–9.",
+        ],
+        facts: [
+          "Grundad 2000, cirka 200 medlemmar",
+          "Skridskoskola från 4 år, även för vuxna",
+          "Tävlingsåkare från stjärnklass till A-tävlingar",
+          "Konståkningsprofil på Norrhammarskolan, årskurs 7–9",
+        ],
+      },
+      en: {
+        sport: "Figure skating",
+        summary:
+          "Figure skating for everyone, young and old, with around 200 members at Skellefteå Kraft Arena.",
+        body: [
+          "Skellefteå Konståkning was founded in 2000 and today has around 200 members who together spread joy, passion and community. The club trains at Skellefteå Kraft Arena, with room for every ambition, from play and exercise to competitions and shows.",
+          "The skating school is the foundation. Children from age four, and adults too, learn to skate in a safe and cheerful setting with coaches trained through SISU and the Swedish Figure Skating Association, earning Leo badges step by step. It is a good start for anyone who wants to play hockey, too. After that come training and competition groups, and together with Norrhammarskolan the club runs a figure skating programme for school years 7–9.",
+        ],
+        facts: [
+          "Founded in 2000, around 200 members",
+          "Skating school from age 4, also for adults",
+          "Competitive skaters from Star class to A level",
+          "Figure skating programme at Norrhammarskolan, years 7–9",
         ],
       },
     },
