@@ -291,6 +291,8 @@ function CheckoutPageInner() {
   const vatOre = vatOfGrossOre(totalOre);
   const acceptsOrders =
     shopData?.acceptsOrders ?? shopData?.campaign?.status === "ACTIVE";
+  // Ett tryck innan butiken hunnit laddas fick tidigare inget svar alls.
+  const shopPending = shopData === null && !shopError;
   const storefrontCopy = shop.storefront[locale];
 
   function validate(): FieldErrors {
@@ -326,7 +328,9 @@ function CheckoutPageInner() {
     if (loading) return;
     setError("");
     if (!shopData) {
-      if (shopError) setError(t.shopLoadFailed);
+      // Knappen är spärrad tills butiken laddats; hit kommer bara ett fel.
+      setError(t.shopLoadFailed);
+      if (shopError) void loadShop();
       return;
     }
     if (!acceptsOrders || noDeliveryOffered) return;
@@ -856,12 +860,12 @@ function CheckoutPageInner() {
                 type="submit"
                 size="lg"
                 className="h-auto min-h-13 w-full whitespace-normal px-4 py-3"
-                disabled={loading}
+                disabled={loading || shopPending}
               >
-                {loading ? (
+                {loading || shopPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    {t.preparing}
+                    {shopPending ? t.loading : t.preparing}
                   </>
                 ) : (
                   <>
