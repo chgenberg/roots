@@ -313,30 +313,6 @@ export const portalPages = {
       aiInsightBody:
         "{name} — öppna pipeline-sidan för att se uppföljningar som väntar på dig.",
       goToPipeline: "Gå till pipeline",
-      adminHello: "Hej, {name}",
-      adminSubtitle: "Intern adminöversikt — allt på en blick.",
-      totalOrders: "Totala ordrar",
-      mrrPaid: "MRR (betalda ordrar)",
-      hairConversion: "Konvertering håranalys",
-      pendingReviewOne: "{count} förening väntar på granskning",
-      pendingReviewMany: "{count} föreningar väntar på granskning",
-      pendingReviewBody:
-        "Godkänn innan de kan ta emot publika betalningar.",
-      openReview: "Öppna granskning",
-      sellersLeaderboard: "Säljare — topplista",
-      sellersEmpty:
-        "Listan fylls på när säljare börjar registrera ordrar.",
-      clubsCount: "{count} klubbar",
-      recentEvents: "Senaste händelser",
-      recentEventsEmpty:
-        "Inga registrerade händelser ännu. Aktivitet loggas från audit-spåret så snart vi aktiverar audit-skrivning.",
-      systemStatus: "Systemstatus",
-      aiSummaryTitle: "Sammanfattning från agenten",
-      aiSummaryBody:
-        "Öppna Statistik för att se veckovis trend och senaste konverteringsdata.",
-      quickLinks: "Snabblänkar",
-      systemOverview: "Systemöversikt",
-      manageSellers: "Hantera säljare",
     },
     en: {
       clubWelcome: "Welcome, {name}",
@@ -373,30 +349,181 @@ export const portalPages = {
       aiInsightBody:
         "{name} — open the pipeline page to see follow-ups waiting for you.",
       goToPipeline: "Go to pipeline",
-      adminHello: "Hi, {name}",
-      adminSubtitle: "Internal admin overview — everything at a glance.",
-      totalOrders: "Total orders",
-      mrrPaid: "MRR (paid orders)",
-      hairConversion: "Hair analysis conversion",
-      pendingReviewOne: "{count} club awaiting review",
-      pendingReviewMany: "{count} clubs awaiting review",
-      pendingReviewBody:
-        "Approve them before they can accept public payments.",
-      openReview: "Open review",
-      sellersLeaderboard: "Sellers — leaderboard",
-      sellersEmpty:
-        "This list fills in when sellers start registering orders.",
-      clubsCount: "{count} clubs",
-      recentEvents: "Recent events",
-      recentEventsEmpty:
-        "No events recorded yet. Activity is logged from the audit trail once audit writing is enabled.",
-      systemStatus: "System status",
-      aiSummaryTitle: "Summary from the agent",
-      aiSummaryBody:
-        "Open Statistics to see weekly trends and the latest conversion data.",
-      quickLinks: "Quick links",
-      systemOverview: "System overview",
-      manageSellers: "Manage sellers",
+    },
+  },
+
+  today: {
+    sv: {
+      title: "Idag",
+      subtitle: "Hej {name}. Här är allt som väntar på en människa.",
+      loading: "Hämtar det som väntar…",
+      loadError: "Kunde inte hämta Idag. Försök igen om en stund.",
+      allClearTitle: "Inget väntar just nu",
+      allClearBody: "Alla köer är tomma. Titta in igen senare.",
+      demoNote: "Demokonto: bara antal visas, inga namn eller adresser.",
+      waiting: "{count} väntar",
+      oldest: "äldsta {age}",
+      ageUnderHour: "under en timme",
+      ageHours: "{count} tim",
+      ageOneDay: "1 dag",
+      ageDays: "{count} dagar",
+      open: "Öppna",
+      moreRows: "+{count} till",
+      emptyGroups: "Klart ({count})",
+      emptyGroupsHint: "Här väntar ingenting just nu.",
+      endedOn: "Slutdatum {date}",
+      call: "Ring",
+      approve: "Godkänn",
+      approveTitle: "Godkänn {name}?",
+      approveBody:
+        "Föreningen kan då ta emot betalningar från allmänheten, och det som väntat på godkännandet släpps direkt: kampanjen startar och inbjudningar och besked mejlas. Kontrollera namn och kontaktperson på Granskning om du är osäker.",
+      approveConfirm: "Ja, godkänn",
+      payoutPENDING: "Väntar",
+      payoutINVOICED: "Fakturerad",
+      typeforening: "Förening",
+      typelag: "Lag",
+      typegrundskola: "Grundskola",
+      typegymnasium: "Gymnasium",
+      groups: {
+        stuckRefunds: {
+          title: "Återbetalningar som fastnat",
+          hint: "Försöket blev aldrig klart. Öppna ordern och hämta återbetalningarna från Stripe.",
+        },
+        reconcileIssues: {
+          title: "Avvikelser mot Stripe",
+          hint: "Avstämningen hittade något som inte stämmer. Ordern går inte till lagret förrän någon tittat.",
+        },
+        unpaidCheckStripe: {
+          title: "Obetalda kortordrar, kontrollera mot Stripe",
+          hint: "Betalsidan stängde för mer än två timmar sedan utan besked. De flesta är avbrutna köp, men en kan vara betald utan att vi vet.",
+        },
+        payoutsFlagged: {
+          title: "Flaggade utbetalningar",
+          hint: "En order återbetalades efter att utbetalningen fakturerats eller betalats. Reglera med föreningen och kvittera.",
+        },
+        warehouseStale: {
+          title: "Hos lagret i mer än tre dagar",
+          hint: "Lämnade till lagret men inte markerade som skickade.",
+        },
+        warehouseQueue: {
+          title: "Ordrar som väntar på lagret",
+          hint: "Betalda och inte skickade till lagret. Stäm av och godkänn plocklistan.",
+        },
+        orgReview: {
+          title: "Föreningar att granska",
+          hint: "Godkänn innan de kan ta emot betalningar från allmänheten.",
+        },
+        payoutsPending: {
+          title: "Utbetalningar att betala",
+          hint: "Avräknade men inte markerade som betalda. Betalningen görs alltid av en människa.",
+        },
+        campaignsOverdue: {
+          title: "Kampanjer som borde ha avslutats",
+          hint: "Fortfarande aktiva fast slutdatumet passerat. Avslutas innan avräkningen kan göras.",
+        },
+        contactMessages: {
+          title: "Obesvarade kontaktmeddelanden",
+          hint: "Inte markerade som hanterade.",
+        },
+        feedback: {
+          title: "Ny feedback",
+          hint: "Inskickad och inte markerad som klar.",
+        },
+        interestLeads: {
+          title: "Intresseanmälningar utan säljare",
+          hint: "Webbleads i pipelinen som ingen säljare har och som inte fått någon offert.",
+        },
+        interestIncomplete: {
+          title: "Intresseanmälningar som stannade efter steg 1",
+          hint: "Senaste 14 dagarna. De har lämnat telefonnummer men aldrig förening, så de blev ingen lead.",
+        },
+      },
+    },
+    en: {
+      title: "Today",
+      subtitle: "Hi {name}. Here is everything waiting for a person.",
+      loading: "Loading what is waiting…",
+      loadError: "Could not load Today. Please try again shortly.",
+      allClearTitle: "Nothing is waiting right now",
+      allClearBody: "All queues are empty. Check back later.",
+      demoNote: "Demo account: only counts are shown, no names or addresses.",
+      waiting: "{count} waiting",
+      oldest: "oldest {age}",
+      ageUnderHour: "under an hour",
+      ageHours: "{count} h",
+      ageOneDay: "1 day",
+      ageDays: "{count} days",
+      open: "Open",
+      moreRows: "+{count} more",
+      emptyGroups: "Done ({count})",
+      emptyGroupsHint: "Nothing is waiting here right now.",
+      endedOn: "End date {date}",
+      call: "Call",
+      approve: "Approve",
+      approveTitle: "Approve {name}?",
+      approveBody:
+        "The club can then accept payments from the public, and whatever was waiting for approval is released at once: the campaign starts and invitations and notices are emailed. Check the name and contact person under Review if you are unsure.",
+      approveConfirm: "Yes, approve",
+      payoutPENDING: "Waiting",
+      payoutINVOICED: "Invoiced",
+      typeforening: "Club",
+      typelag: "Team",
+      typegrundskola: "Primary school",
+      typegymnasium: "Upper secondary school",
+      groups: {
+        stuckRefunds: {
+          title: "Refunds that got stuck",
+          hint: "The attempt never finished. Open the order and fetch the refunds from Stripe.",
+        },
+        reconcileIssues: {
+          title: "Deviations from Stripe",
+          hint: "The reconciliation found something that does not match. The order does not go to the warehouse until someone has looked.",
+        },
+        unpaidCheckStripe: {
+          title: "Unpaid card orders, check against Stripe",
+          hint: "The payment page closed more than two hours ago without an outcome. Most are abandoned purchases, but one may be paid without us knowing.",
+        },
+        payoutsFlagged: {
+          title: "Flagged payouts",
+          hint: "An order was refunded after the payout was invoiced or paid. Settle it with the club and mark it as handled.",
+        },
+        warehouseStale: {
+          title: "At the warehouse for more than three days",
+          hint: "Handed to the warehouse but not marked as shipped.",
+        },
+        warehouseQueue: {
+          title: "Orders waiting for the warehouse",
+          hint: "Paid and not yet sent to the warehouse. Reconcile and approve the pick list.",
+        },
+        orgReview: {
+          title: "Clubs to review",
+          hint: "Approve them before they can accept payments from the public.",
+        },
+        payoutsPending: {
+          title: "Payouts to pay",
+          hint: "Settled but not marked as paid. Payment is always made by a person.",
+        },
+        campaignsOverdue: {
+          title: "Campaigns that should have ended",
+          hint: "Still active although the end date has passed. They must end before settlement.",
+        },
+        contactMessages: {
+          title: "Unanswered contact messages",
+          hint: "Not marked as handled.",
+        },
+        feedback: {
+          title: "New feedback",
+          hint: "Submitted and not marked as done.",
+        },
+        interestLeads: {
+          title: "Interest sign-ups without a seller",
+          hint: "Web leads in the pipeline that no seller owns and that have no quote.",
+        },
+        interestIncomplete: {
+          title: "Interest sign-ups that stopped after step 1",
+          hint: "Last 14 days. They left a phone number but never a club, so they did not become a lead.",
+        },
+      },
     },
   },
 

@@ -387,6 +387,12 @@ export const fundraisingPages = {
       clubShare: "Föreningens andel",
       clubShareHint: "{pct} % av {gross}",
       nextStartCampaign: "Starta en kampanj",
+      nextQuickStart: "Lägg upp lagen och starta",
+      campaignWaitingApproval: "Startar när föreningen är godkänd",
+      campaignDraftCreated:
+        'Kampanjen "{name}" är upplagd och startar när vi har godkänt föreningen.',
+      homeDeliverySoon:
+        "Hemleverans kommer snart. Tills dess levereras beställningarna samlat till föreningen.",
       nextInviteTeams: "Bjud in lag",
       nextSettlement: "Se avräkningen",
       manageTeams: "Hantera lag",
@@ -440,6 +446,12 @@ export const fundraisingPages = {
       clubShare: "Club share",
       clubShareHint: "{pct}% of {gross}",
       nextStartCampaign: "Start a campaign",
+      nextQuickStart: "Add your teams and start",
+      campaignWaitingApproval: "Starts once the club is approved",
+      campaignDraftCreated:
+        'Campaign "{name}" is set up and starts once we have approved the club.',
+      homeDeliverySoon:
+        "Home delivery is coming soon. Until then, orders are delivered together to the club.",
       nextInviteTeams: "Invite teams",
       nextSettlement: "View the payout statement",
       manageTeams: "Manage teams",
@@ -469,6 +481,79 @@ export const fundraisingPages = {
     }
   ),
 
+  quickStart: d(
+    {
+      title: "Vilka lag ska sälja?",
+      intro:
+        "Skriv lagens namn och vem som leder dem. Vi skapar försäljningen och mejlar inbjudan till varje lagledare.",
+      introPending:
+        "Skriv lagens namn och vem som leder dem. Inbjudningarna går iväg automatiskt när vi har godkänt föreningen, oftast samma dag.",
+      teamName: "Lagets namn",
+      teamNamePlaceholder: "T.ex. P14 Blå",
+      leaderEmail: "Lagledarens e-post",
+      leaderEmailPlaceholder: "namn@exempel.se (valfritt)",
+      addTeam: "Lägg till lag",
+      removeTeam: "Ta bort {team}",
+      endsOn: "Försäljningen pågår till {date}.",
+      changeEnd: "Ändra",
+      endDate: "Sista försäljningsdag",
+      submit: "Starta försäljningen",
+      submitPending: "Lägg upp lagen",
+      submitting: "Lägger upp…",
+      needOneTeam: "Skriv namnet på minst ett lag.",
+      doneTitle: "Klart! Lagen är upplagda.",
+      donePending:
+        "Vi godkänner föreningen så snart vi tittat på uppgifterna. Då startar försäljningen och inbjudningarna mejlas automatiskt.",
+      doneActive: "Försäljningen är igång. Lagledarna har fått sin inbjudan.",
+      doneActivePartial:
+        "Försäljningen är igång. Dela länken själv till de lag som inte fick något mejl.",
+      inviteAlready: "Redan inbjuden",
+      inviteFailed: "Kunde inte mejlas – dela länken",
+      inviteSent: "Inbjudan mejlad",
+      inviteQueued: "Mejlas när föreningen är godkänd",
+      inviteNoEmail: "Ingen e-post – dela länken själv",
+      copyLink: "Kopiera länk",
+      copied: "Kopierad",
+      addMore: "Lägg till fler lag",
+      failed: "Det gick inte att lägga upp lagen. Försök igen.",
+    },
+    {
+      title: "Which teams will sell?",
+      intro:
+        "Enter the team names and who leads them. We create the sale and email an invite to each team leader.",
+      introPending:
+        "Enter the team names and who leads them. The invites go out automatically once we have approved the club, usually the same day.",
+      teamName: "Team name",
+      teamNamePlaceholder: "E.g. U14 Blue",
+      leaderEmail: "Team leader's email",
+      leaderEmailPlaceholder: "name@example.com (optional)",
+      addTeam: "Add team",
+      removeTeam: "Remove {team}",
+      endsOn: "The sale runs until {date}.",
+      changeEnd: "Change",
+      endDate: "Last day of the sale",
+      submit: "Start the sale",
+      submitPending: "Add the teams",
+      submitting: "Adding…",
+      needOneTeam: "Enter the name of at least one team.",
+      doneTitle: "Done! The teams are set up.",
+      donePending:
+        "We approve the club as soon as we have looked at the details. Then the sale starts and the invites are emailed automatically.",
+      doneActive: "The sale is running. The team leaders have received their invites.",
+      doneActivePartial:
+        "The sale is running. Share the link yourself with the teams that did not get an email.",
+      inviteAlready: "Already invited",
+      inviteFailed: "Could not be emailed – share the link",
+      inviteSent: "Invite emailed",
+      inviteQueued: "Emailed once the club is approved",
+      inviteNoEmail: "No email – share the link yourself",
+      copyLink: "Copy link",
+      copied: "Copied",
+      addMore: "Add more teams",
+      failed: "Could not add the teams. Please try again.",
+    }
+  ),
+
   getStarted: d(
     {
       welcomeBadge: "Välkommen till Roots",
@@ -477,6 +562,8 @@ export const fundraisingPages = {
       completedBody: "Allt på checklistan är klart — föreningen är igång!",
       introBody:
         "Sex snabba steg så är ni redo att sälja. Hoppa runt i vilken ordning ni vill.",
+      introQuickStart:
+        "Börja med lagen här nedanför. Resten i listan kan ni göra när det passar.",
       progressOf: "{done} av {total} klara",
       progressAria: "Onboarding-progress",
       checklistAria: "Onboarding-checklista",
@@ -528,6 +615,8 @@ export const fundraisingPages = {
       completedBody: "Everything on the checklist is done — the club is live!",
       introBody:
         "Six quick steps and you are ready to sell. Jump around in any order you like.",
+      introQuickStart:
+        "Start with your teams below. The rest of the list can wait until it suits you.",
       progressOf: "{done} of {total} done",
       progressAria: "Onboarding progress",
       checklistAria: "Onboarding checklist",
@@ -829,9 +918,15 @@ export const fundraisingPages = {
       copyLink: "Kopiera länk",
       notStartedTitle: "Har inte kommit igång",
       notStartedHint:
-        "De här spelarna har inte sålt något än. Skicka en påminnelse med deras egen shop-länk.",
+        "De här spelarna har inte sålt något än. Ett tryck skickar en påminnelse med deras egen shop-länk.",
       copyReminder: "Kopiera påminnelse",
       reminderCopied: "Kopierad",
+      remindAll: "Påminn alla",
+      remindAllMessage:
+        "Hej alla! Glöm inte att dela er shop med familj och vänner. Varje köp går till laget. Er länk finns här när ni loggat in: {url}",
+      remindVia: "Påminn {name} via {channel}",
+      inviteMoreTitle: "Bjud in fler spelare",
+      inviteShow: "Visa QR-kod och länk",
       reminderMessage:
         "Hej {name}! Glöm inte att dela din shop med familj och vänner. Varje köp går till laget: {url}",
     },
@@ -858,9 +953,15 @@ export const fundraisingPages = {
       copyLink: "Copy link",
       notStartedTitle: "Not started yet",
       notStartedHint:
-        "These players haven't sold anything yet. Send a reminder with their own shop link.",
+        "These players haven't sold anything yet. One tap sends a reminder with their own shop link.",
       copyReminder: "Copy reminder",
       reminderCopied: "Copied",
+      remindAll: "Remind everyone",
+      remindAllMessage:
+        "Hi everyone! Don't forget to share your shop with family and friends. Every purchase supports the team. Your link is here once you've signed in: {url}",
+      remindVia: "Remind {name} via {channel}",
+      inviteMoreTitle: "Invite more players",
+      inviteShow: "Show QR code and link",
       reminderMessage:
         "Hi {name}! Don't forget to share your shop with family and friends. Every purchase supports the team: {url}",
     }
@@ -1081,6 +1182,9 @@ export const fundraisingPages = {
       shareShop: "Dela",
       shareHeroHint:
         "QR-koden och länken är din shop. Dela dem — statistiken kommer under.",
+      welcomeTitle: "Klart, {firstName}! Ditt konto är skapat.",
+      welcomeBody:
+        "Nu är det bara att dela din länk. Varje köp hjälper laget.",
       copyLink: "Kopiera länk",
       qrAlt: "QR-kod till din shop",
       shareSocial: "Dela via SMS/sociala medier",
@@ -1105,6 +1209,8 @@ export const fundraisingPages = {
       shareShop: "Share",
       shareHeroHint:
         "The QR code and the link are your shop. Share them — the stats sit below.",
+      welcomeTitle: "Done, {firstName}! Your account is ready.",
+      welcomeBody: "Now just share your link. Every purchase helps the team.",
       copyLink: "Copy link",
       qrAlt: "QR code to your shop",
       shareSocial: "Share via SMS/social media",

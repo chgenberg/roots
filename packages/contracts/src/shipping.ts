@@ -53,6 +53,22 @@ export function isHomeDeliveryAvailable(settings: ShippingSettings): boolean {
 }
 
 /**
+ * Leveranssätten kunden kan välja: kampanjens inställning (BULK, DIRECT eller
+ * BOTH), och för hemleverans att Roots har bestämt en fraktavgift. Kassan,
+ * shoppen och API:t läser samma regel.
+ */
+export function offeredDeliveryTypes(
+  campaignDeliveryType: string | null | undefined,
+  settings: ShippingSettings
+): { bulk: boolean; home: boolean } {
+  const type = campaignDeliveryType ?? "BULK";
+  return {
+    bulk: type !== "DIRECT",
+    home: type !== "BULK" && isHomeDeliveryAvailable(settings),
+  };
+}
+
+/**
  * Frakten för en order. Kassan och API:t räknar med samma funktion, så att
  * kunden ser exakt det belopp som sedan dras.
  *

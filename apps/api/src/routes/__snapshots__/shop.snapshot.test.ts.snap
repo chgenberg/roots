@@ -2,6 +2,7 @@
 
 exports[`GET /v1/shop/by-slug/:slug > returns full shop payload for an active seller (snapshot) 1`] = `
 {
+  "acceptsOrders": true,
   "bundles": [
     {
       "createdAt": "2026-01-01T00:00:00.000Z",
@@ -17,6 +18,7 @@ exports[`GET /v1/shop/by-slug/:slug > returns full shop payload for an active se
     },
   ],
   "campaign": {
+    "deliveryDate": "2026-06-15",
     "deliveryType": "PICKUP",
     "description": "Köp gott och stöd laget.",
     "endDate": "2026-06-01T00:00:00.000Z",
@@ -28,6 +30,8 @@ exports[`GET /v1/shop/by-slug/:slug > returns full shop payload for an active se
     "status": "ACTIVE",
     "story": "Vi samlar pengar till nytt cuplag.",
   },
+  "closedReason": null,
+  "clubSharePercent": 35,
   "organization": {
     "brand": null,
     "name": "IFK Roots",

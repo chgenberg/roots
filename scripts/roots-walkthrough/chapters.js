@@ -154,6 +154,7 @@ export async function chapterShop(ctx) {
     await pause(200);
     await typeSlow(page.locator("#email"), "karin.holm@example.com");
     await pause(200);
+    await click(page.getByRole("button", { name: /Lägg till telefon/i }).first());
     await typeSlow(page.locator("#phone"), "0701234567");
     await pause(1800);
   });

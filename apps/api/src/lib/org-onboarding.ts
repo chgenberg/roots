@@ -1,0 +1,110 @@
+import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { db } from "@roots/db";
+import { campaigns, organizations, teamInvites, users } from "@roots/db/schema";
+import { getEmailSender, isRealEmailSend } from "./email";
+import { associationApprovedEmail, withLocalePath } from "./email/templates";
+import { childLogger } from "./logger";
+import { pauseBetweenSends, sendTeamLeaderInvite } from "./team-invite-email";
+
+const log = childLogger("org-onboarding");
+
+const INVITE_VALID_MS = 14 * 24 * 60 * 60 * 1000;
+
+export type OrgApprovalEffects = {
+  campaignsActivated: number;
+  invitesSent: number;
+  adminsNotified: number;
+};
+
+/**
+ * Det som ska hända när Roots godkänner en förening: kampanjen som lagts
+ * upp i väntan aktiveras och lagledarnas inbjudningar mejlas. Det är säkert
+ * att köra flera gånger, så ett nytt godkännande släpper det som fastnat.
+ * Föreningen får besked bara vid första godkännandet.
+ */
+export async function onOrgApproved(
+  orgId: string,
+  opts: { notifyAssociation: boolean }
+): Promise<OrgApprovalEffects> {
+  const effects: OrgApprovalEffects = { campaignsActivated: 0, invitesSent: 0, adminsNotified: 0 };
+
+  const activated = await db
+    .update(campaigns)
+    .set({ status: "ACTIVE", updatedAt: new Date() })
+    .where(and(eq(campaigns.orgId, orgId), eq(campaigns.status, "DRAFT")))
+    .returning({ id: campaigns.id });
+  effects.campaignsActivated = activated.length;
+
+  // Giltighetstiden räknas från när mejlet går, inte från när föreningen
+  // lade upp laget.
+  const queued = await db
+    .select({ id: teamInvites.id, expiresAt: teamInvites.expiresAt })
+    .from(teamInvites)
+    .where(
+      and(
+        eq(teamInvites.orgId, orgId),
+        isNull(teamInvites.usedAt),
+        isNull(teamInvites.emailSentAt),
+        isNotNull(teamInvites.invitedEmail),
+        gt(teamInvites.expiresAt, new Date())
+      )
+    );
+  const freshExpiry = new Date(Date.now() + INVITE_VALID_MS);
+  const toExtend = queued.filter((q) => q.expiresAt < freshExpiry).map((q) => q.id);
+  if (toExtend.length > 0) {
+    await db
+      .update(teamInvites)
+      .set({ expiresAt: freshExpiry })
+      .where(inArray(teamInvites.id, toExtend));
+  }
+  for (const [i, invite] of queued.entries()) {
+    if (i > 0) await pauseBetweenSends();
+    if (await sendTeamLeaderInvite({ inviteId: invite.id, inviterUserId: null, locale: "sv" })) {
+      effects.invitesSent += 1;
+    }
+  }
+
+  if (!opts.notifyAssociation) {
+    log.info({ orgId, ...effects }, "organisation approval re-run: released pending items");
+    return effects;
+  }
+
+  try {
+    const [org] = await db
+      .select({ name: organizations.name })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+      .limit(1);
+    const admins = await db
+      .select({ email: users.email, contactName: users.contactName })
+      .from(users)
+      .where(
+        and(
+          eq(users.orgId, orgId),
+          eq(users.role, "ASSOCIATION_ADMIN"),
+          isNull(users.deletedAt)
+        )
+      );
+    const dashboardUrl = `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", "sv")}`;
+    for (const [i, admin] of admins.entries()) {
+      if (i > 0 || effects.invitesSent > 0) await pauseBetweenSends();
+      const result = await getEmailSender().sendEmail({
+        to: admin.email,
+        ...associationApprovedEmail({
+          contactName: admin.contactName,
+          orgName: org?.name ?? "föreningen",
+          dashboardUrl,
+          invitesSent: effects.invitesSent,
+          campaignActivated: effects.campaignsActivated > 0,
+        }),
+      });
+      if (isRealEmailSend(result)) effects.adminsNotified += 1;
+    }
+  } catch (err) {
+    log.warn({ err, orgId }, "approval notice to association failed");
+  }
+
+  log.info({ orgId, ...effects }, "organisation approved: onboarding effects");
+  return effects;
+}

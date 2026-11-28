@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, Copy, MessageCircle, Share2 } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronDown, Copy, MessageCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,9 +27,12 @@ async function copyText(text: string): Promise<boolean> {
 export function TeamInviteCard({
   inviteUrl,
   campaignName,
+  collapsed = false,
 }: {
   inviteUrl: string;
   campaignName: string;
+  /** När laget redan är igång räcker en rad; QR och länk fälls ut vid behov. */
+  collapsed?: boolean;
 }) {
   const { locale } = useLocale();
   const t = fundraisingPages.teamDashboard[locale];
@@ -37,6 +40,7 @@ export function TeamInviteCard({
   const { toast } = useToast();
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(!collapsed);
   const message = tFill(t.inviteMessage, { campaign: campaignName, url: inviteUrl });
 
   useEffect(() => {
@@ -63,11 +67,32 @@ export function TeamInviteCard({
       try {
         await navigator.share({ text: message });
         return;
-      } catch {
-        /* avbruten delning: fall tillbaka till kopiering */
+      } catch (err) {
+        // Avbruten delning är ett val; annat fel faller tillbaka till kopiering.
+        if (err instanceof DOMException && err.name === "AbortError") return;
       }
     }
     if (await copyText(message)) toast(t.reminderCopied, "success");
+  }
+
+  if (!open) {
+    return (
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 px-5 py-4">
+        <p className="text-sm font-medium text-foreground">{t.inviteMoreTitle}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <a href={shareHref("WHATSAPP", message) ?? "#"} target="_blank" rel="noopener noreferrer">
+              <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
+              WhatsApp
+            </a>
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-expanded={false}>
+            <ChevronDown className="mr-1.5 h-3.5 w-3.5" />
+            {t.inviteShow}
+          </Button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -129,10 +154,14 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
   const idle = sellers.filter((s) => s.status !== "INACTIVE" && s.orderCount === 0);
   if (idle.length === 0) return null;
 
-  async function copyReminder(seller: Seller) {
+  function reminderFor(seller: Seller): string {
     const url = absoluteLocaleUrl(getPublicSiteUrl(), `/shop/${seller.shopSlug}`, locale);
     const firstName = seller.displayName.split(/\s+/)[0] || seller.displayName;
-    if (await copyText(tFill(t.reminderMessage, { name: firstName, url }))) {
+    return tFill(t.reminderMessage, { name: firstName, url });
+  }
+
+  async function copyReminder(seller: Seller) {
+    if (await copyText(reminderFor(seller))) {
       setCopiedId(seller.id);
       setTimeout(() => setCopiedId((cur) => (cur === seller.id ? null : cur)), 2000);
     } else {
@@ -140,34 +169,81 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
     }
   }
 
+  // Lagets gemensamma påminnelse namnger ingen: den går ofta till hela
+  // föräldragruppen.
+  const allMessage = tFill(t.remindAllMessage, {
+    url: absoluteLocaleUrl(getPublicSiteUrl(), "/min-shop", locale),
+  });
+
+  async function remindAll() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ text: allMessage });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    window.open(shareHref("WHATSAPP", allMessage) ?? "#", "_blank", "noopener,noreferrer");
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">
-          {t.notStartedTitle} ({idle.length})
-        </CardTitle>
-        <p className="mt-1 text-xs text-muted-foreground">{t.notStartedHint}</p>
+    <Card className="border-brand-300">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0">
+          <CardTitle className="text-base">
+            {t.notStartedTitle} ({idle.length})
+          </CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">{t.notStartedHint}</p>
+        </div>
+        <Button size="sm" onClick={() => void remindAll()} className="shrink-0">
+          <BellRing className="mr-1.5 h-3.5 w-3.5" />
+          {t.remindAll}
+        </Button>
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
-          {idle.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-              <p className="min-w-0 truncate text-sm font-medium">{s.displayName}</p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 shrink-0 text-xs"
-                onClick={() => void copyReminder(s)}
-              >
-                {copiedId === s.id ? (
-                  <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
-                ) : (
-                  <Copy className="mr-1 h-3.5 w-3.5" />
-                )}
-                {copiedId === s.id ? t.reminderCopied : t.copyReminder}
-              </Button>
-            </li>
-          ))}
+          {idle.map((s) => {
+            const message = reminderFor(s);
+            return (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+                <p className="min-w-0 truncate text-sm font-medium">{s.displayName}</p>
+                <div className="flex shrink-0 gap-1.5">
+                  <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" asChild>
+                    <a
+                      href={shareHref("WHATSAPP", message) ?? "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={tFill(t.remindVia, { name: s.displayName, channel: "WhatsApp" })}
+                    >
+                      WhatsApp
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" asChild>
+                    <a
+                      href={shareHref("SMS", message) ?? "#"}
+                      aria-label={tFill(t.remindVia, { name: s.displayName, channel: "SMS" })}
+                    >
+                      SMS
+                    </a>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 w-8 p-0"
+                    onClick={() => void copyReminder(s)}
+                    aria-label={copiedId === s.id ? t.reminderCopied : t.copyReminder}
+                  >
+                    {copiedId === s.id ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
     </Card>

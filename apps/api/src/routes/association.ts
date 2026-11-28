@@ -15,12 +15,16 @@
  */
 
 import { Hono } from "hono";
-import { eq, and, sql, gt, isNull, inArray } from "drizzle-orm";
+import { eq, and, sql, gt, isNull, inArray, desc } from "drizzle-orm";
 import {
   LOCKED_MARGIN_PERCENT,
   REVENUE_ORDER_STATUSES,
+  isHomeDeliveryAvailable,
   resolveCanonicalSiteUrl,
 } from "@roots/contracts";
+import { getShippingSettings } from "../lib/platform-settings";
+import { pauseBetweenSends, sendTeamLeaderInvite } from "../lib/team-invite-email";
+import { onOrgApproved } from "../lib/org-onboarding";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { hash } from "@node-rs/argon2";
 import { randomBytes } from "crypto";
@@ -442,55 +446,20 @@ association.post("/team-invites", async (c) => {
       },
     });
 
-    // MASTERPLAN_01 KC3.3: skicka invite-email om admin angett en
-    // adress. Fire-and-forget: ett mailfel ska INTE blocka invite-
-    // creation (admin har fortfarande en URL att copy-pasta).
+    // Före godkännandet sparas inbjudan men mejlas inte: en förening vi
+    // inte granskat ska inte kunna skicka mejl från vår domän. Kön töms när
+    // Roots godkänner föreningen (lib/org-onboarding.ts).
     let emailSent = false;
+    let emailQueued = false;
     if (invitedEmail) {
-      try {
-        const [org] = await db
-          .select({ name: organizations.name })
-          .from(organizations)
-          .where(eq(organizations.id, campaign.orgId))
-          .limit(1);
-
-        const [inviter] = session.userId
-          ? await db
-              .select({ contactName: users.contactName, email: users.email })
-              .from(users)
-              .where(eq(users.id, session.userId))
-              .limit(1)
-          : [];
-
-        const inviterName =
-          inviter?.contactName ||
-          inviter?.email?.split("@")[0] ||
-          (locale === "en" ? "Club admin" : "Föreningsadmin");
-
-        const inviteUrl = `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${invite.token}`, locale)}`;
-
-        const result = await getEmailSender().sendEmail({
-          to: invitedEmail,
-          ...teamLeaderInviteEmail({
-            inviterName,
-            orgName: localizeDemoOrgName(
-              locale,
-              org?.name ?? (locale === "en" ? "the club" : "föreningen")
-            ),
-            campaignName: localizeDemoCampaignName(
-              locale,
-              campaign.name,
-              campaign.slug
-            ),
-            teamName: localizeDemoTeamName(locale, invite.teamName),
-            inviteUrl,
-            expiresAt: invite.expiresAt,
-            locale,
-          }),
+      if (await isOrgApprovedForPublicSales(campaign.orgId)) {
+        emailSent = await sendTeamLeaderInvite({
+          inviteId: invite.id,
+          inviterUserId: session.userId,
+          locale,
         });
-        emailSent = isRealEmailSend(result);
-      } catch (err) {
-        log.warn({ err, inviteId: invite.id }, "team-leader invite email prep failed");
+      } else {
+        emailQueued = true;
       }
     }
 
@@ -502,6 +471,7 @@ association.post("/team-invites", async (c) => {
         campaignId: invite.campaignId,
         expiresAt: invite.expiresAt.toISOString(),
         emailSent,
+        emailQueued,
       },
       201
     );
@@ -878,6 +848,9 @@ association.post("/team-invites/:id/resend", async (c) => {
         400
       );
     }
+    if (!(await isOrgApprovedForPublicSales(invite.orgId))) {
+      return c.json({ error: uiError(locale, "invitesWaitForApproval") }, 409);
+    }
 
     const [campaign] = await db
       .select({ name: campaigns.name, orgId: campaigns.orgId })
@@ -935,7 +908,12 @@ association.post("/team-invites/:id/resend", async (c) => {
       }),
     });
     const emailSent = isRealEmailSend(result);
-    if (!emailSent) {
+    if (emailSent) {
+      await db
+        .update(teamInvites)
+        .set({ emailSentAt: new Date() })
+        .where(eq(teamInvites.id, invite.id));
+    } else {
       log.error(
         { inviteId: invite.id, error: result?.error },
         "team-leader invite resend email failed"
@@ -958,6 +936,270 @@ association.post("/team-invites/:id/resend", async (c) => {
   } catch (err) {
     log.error({ err }, "team invite resend failed");
     return c.json({ error: uiError(locale, "couldNotSendInvite") }, 500);
+  }
+});
+
+// ── POST /quick-start ────────────────────────────────────────────
+/**
+ * Snabbstart: föreningen anger bara vilka lag som ska sälja och vem som
+ * leder dem. Kampanjen skapas med standardval (två veckor från i dag,
+ * samlad leverans), eller så läggs lagen till i den kampanj som redan
+ * finns. Före godkännandet blir kampanjen ett utkast och inbjudningarna
+ * väntar; båda släpps när Roots godkänner föreningen.
+ */
+const QUICK_START_MAX_TEAMS = 30;
+const QUICK_START_DEFAULT_DAYS = 14;
+
+function stockholmDate(offsetDays = 0): string {
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  return date.toISOString().slice(0, 10);
+}
+
+function defaultCampaignName(startDate: string, locale: UiLocale): string {
+  const [year, month] = startDate.split("-").map(Number);
+  const spring = month <= 6;
+  return locale === "en"
+    ? `Roots sale ${spring ? "spring" : "autumn"} ${year}`
+    : `Roots-försäljning ${spring ? "våren" : "hösten"} ${year}`;
+}
+
+association.post("/quick-start", async (c) => {
+  const session = await requireSession(c);
+  let locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (session.role !== "ASSOCIATION_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotCreateCampaigns") }, 403);
+  }
+  const orgId = session.orgId;
+
+  type Body = {
+    teams?: Array<{ name?: string; leaderEmail?: string }>;
+    endDate?: string;
+    locale?: unknown;
+  };
+  let body: Body;
+  try {
+    body = await c.req.json<Body>();
+  } catch {
+    return c.json({ error: uiError(locale, "invalidJson") }, 400);
+  }
+  locale = resolveUiLocale(c, body.locale);
+
+  const rows = Array.isArray(body.teams) ? body.teams : [];
+  const teamsIn = rows
+    .map((r) => ({
+      // Lagnamnet hamnar i mejlens ämnesrad; inga radbrytningar eller styrtecken.
+      name: Array.from(r?.name ?? "", (ch) => {
+        const code = ch.charCodeAt(0);
+        return code < 32 || code === 127 ? " " : ch;
+      })
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim(),
+      email: (r?.leaderEmail ?? "").trim().toLowerCase() || null,
+    }))
+    .filter((r) => r.name || r.email);
+  if (teamsIn.length === 0 || teamsIn.length > QUICK_START_MAX_TEAMS) {
+    return c.json({ error: uiError(locale, "quickStartTeamCount") }, 400);
+  }
+  const seenNames = new Set<string>();
+  const seenEmails = new Set<string>();
+  for (const t of teamsIn) {
+    if (t.name.length < 2 || t.name.length > 255) {
+      return c.json({ error: uiError(locale, "teamNameLength") }, 400);
+    }
+    if (t.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.email)) {
+      return c.json({ error: uiError(locale, "invalidEmail") }, 400);
+    }
+    const key = t.name.toLowerCase();
+    if (seenNames.has(key)) {
+      return c.json({ error: uiError(locale, "quickStartDuplicateTeam") }, 400);
+    }
+    seenNames.add(key);
+    // En e-post kan bara ta emot en lagledarroll.
+    if (t.email) {
+      if (seenEmails.has(t.email)) {
+        return c.json({ error: uiError(locale, "quickStartDuplicateEmail") }, 400);
+      }
+      seenEmails.add(t.email);
+    }
+  }
+
+  const startDate = stockholmDate();
+  const endDate = body.endDate ?? stockholmDate(QUICK_START_DEFAULT_DAYS);
+  const endParsed = new Date(`${endDate}T00:00:00Z`);
+  const isRealDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
+    !Number.isNaN(endParsed.getTime()) &&
+    endParsed.toISOString().slice(0, 10) === endDate;
+  if (!isRealDate || endDate < startDate || endDate > stockholmDate(366)) {
+    return c.json({ error: uiError(locale, "endDateAfterStart") }, 400);
+  }
+
+  const approved = await isOrgApprovedForPublicSales(orgId);
+
+  try {
+    const created = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(campaigns)
+        .where(
+          and(eq(campaigns.orgId, orgId), inArray(campaigns.status, ["DRAFT", "ACTIVE"]))
+        )
+        .orderBy(desc(campaigns.createdAt))
+        .limit(1);
+
+      let campaign = existing;
+      if (!campaign) {
+        const name = defaultCampaignName(startDate, locale);
+        const slug = await ensureUniqueSlug(slugify(name));
+        [campaign] = await tx
+          .insert(campaigns)
+          .values({
+            orgId,
+            name,
+            slug,
+            description: "",
+            story: "",
+            status: approved ? "ACTIVE" : "DRAFT",
+            goalType: "AMOUNT",
+            goalValue: 0,
+            startDate,
+            endDate,
+            deliveryDate: null,
+            allowSalesOutsidePeriod: true,
+            deliveryType: "BULK",
+            marginPercent: LOCKED_MARGIN_PERCENT,
+          })
+          .returning();
+      }
+
+      // Ett nytt försök (dubbelklick, timeout) ska inte ge samma lagledare en
+      // andra inbjudan: en öppen inbjudan till samma adress återanvänds.
+      const emails = teamsIn.map((t) => t.email).filter((e): e is string => Boolean(e));
+      const open = emails.length
+        ? await tx
+            .select()
+            .from(teamInvites)
+            .where(
+              and(
+                eq(teamInvites.orgId, orgId),
+                inArray(teamInvites.invitedEmail, emails),
+                isNull(teamInvites.usedAt),
+                gt(teamInvites.expiresAt, new Date())
+              )
+            )
+        : [];
+      const openByEmail = new Map(open.map((i) => [i.invitedEmail, i]));
+      const fresh = teamsIn.filter((t) => !t.email || !openByEmail.has(t.email));
+
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+      const inserted = fresh.length
+        ? await tx
+            .insert(teamInvites)
+            .values(
+              fresh.map((t) => ({
+                orgId,
+                campaignId: campaign.id,
+                teamName: t.name,
+                invitedEmail: t.email,
+                token: generateToken(),
+                createdByUserId: session.userId ?? null,
+                expiresAt,
+              }))
+            )
+            .returning()
+        : [];
+      const insertedIds = new Set(inserted.map((i) => i.id));
+      const invites = teamsIn.map((t) => {
+        const existingInvite = t.email ? openByEmail.get(t.email) : undefined;
+        if (existingInvite) return existingInvite;
+        const row = inserted.find((i) => i.teamName === t.name && i.invitedEmail === t.email);
+        if (!row) throw new Error("quick start: inserted invite missing");
+        return row;
+      });
+      return { campaign, campaignCreated: !existing, invites, insertedIds };
+    });
+
+    const results = [];
+    let sends = 0;
+    for (const invite of created.invites) {
+      const isNew = created.insertedIds.has(invite.id);
+      let emailSent = false;
+      if (approved && isNew && invite.invitedEmail) {
+        if (sends > 0) await pauseBetweenSends();
+        sends += 1;
+        emailSent = await sendTeamLeaderInvite({
+          inviteId: invite.id,
+          inviterUserId: session.userId,
+          locale,
+        });
+      }
+      results.push({
+        id: invite.id,
+        teamName: invite.teamName,
+        invitedEmail: invite.invitedEmail,
+        token: invite.token,
+        inviteUrl: `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${invite.token}`, locale)}`,
+        emailSent,
+        emailQueued: !approved && isNew && Boolean(invite.invitedEmail),
+        alreadyInvited: !isNew,
+      });
+    }
+
+    // Godkändes föreningen medan lagen lades upp har aktiveringen redan
+    // körts utan den här kampanjen. Släpp den nu i stället för att vänta
+    // på nästa godkännande.
+    if (!approved && (await isOrgApprovedForPublicSales(orgId))) {
+      await onOrgApproved(orgId, { notifyAssociation: false }).catch((err) =>
+        log.warn({ err, orgId }, "quick start: release after late approval failed")
+      );
+    }
+
+    void auditLog({
+      userId: session.userId,
+      action: "association.quick_start",
+      entityType: "campaign",
+      entityId: created.campaign.id,
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        orgId,
+        campaignCreated: created.campaignCreated,
+        teams: results.length,
+        approved,
+      },
+    });
+    for (const r of results) void noteConductorEvent("invite.created", r.id);
+
+    return c.json(
+      {
+        campaign: {
+          id: created.campaign.id,
+          name: created.campaign.name,
+          status: created.campaign.status,
+          startDate: created.campaign.startDate,
+          endDate: created.campaign.endDate,
+        },
+        campaignCreated: created.campaignCreated,
+        awaitingApproval: !approved,
+        invites: results,
+      },
+      201
+    );
+  } catch (err) {
+    log.error({ err }, "quick start failed");
+    return c.json({ error: uiError(locale, "couldNotCreateCampaign") }, 500);
   }
 });
 
@@ -1037,11 +1279,9 @@ association.post("/campaigns", async (c) => {
         : "BULK";
   const marginPercent = LOCKED_MARGIN_PERCENT;
 
-  // Kampanjen skapas direkt som ACTIVE nedan, så den här vägen måste ha
-  // samma spärr som tRPC-aktiveringen — annars är den ett kryphål.
-  if (!(await isOrgApprovedForPublicSales(session.orgId))) {
-    return c.json({ error: uiError(locale, "orgNotApprovedForPublicSales") }, 403);
-  }
+  // Före godkännandet blir kampanjen ett utkast som aktiveras när Roots
+  // godkänner föreningen. Kassan har dessutom en egen spärr.
+  const approved = await isOrgApprovedForPublicSales(session.orgId);
 
   try {
     const slug = await ensureUniqueSlug(slugify(name));
@@ -1053,7 +1293,7 @@ association.post("/campaigns", async (c) => {
         slug,
         description: (body.description ?? "").slice(0, 1000),
         story: (body.story ?? "").slice(0, 4000),
-        status: "ACTIVE",
+        status: approved ? "ACTIVE" : "DRAFT",
         goalType,
         goalValue,
         startDate,
@@ -1082,6 +1322,7 @@ association.post("/campaigns", async (c) => {
         slug: campaign.slug,
         name: campaign.name,
         status: campaign.status,
+        awaitingApproval: !approved,
       },
       201
     );
@@ -1123,7 +1364,9 @@ association.get("/org", async (c) => {
       .limit(1);
 
     if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    const homeDeliveryAvailable = isHomeDeliveryAvailable(await getShippingSettings());
     return c.json({
+      homeDeliveryAvailable,
       organization: {
         ...org,
         name: localizeDemoOrgName(locale, org.name),

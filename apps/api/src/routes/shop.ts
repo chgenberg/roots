@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import { eq, and, sql, inArray } from "drizzle-orm";
-import { REVENUE_ORDER_STATUSES, isHomeDeliveryAvailable } from "@roots/contracts";
+import {
+  LOCKED_MARGIN_PERCENT,
+  REVENUE_ORDER_STATUSES,
+  isHomeDeliveryAvailable,
+} from "@roots/contracts";
 import { db } from "@roots/db";
 import {
   sellers,
@@ -18,6 +22,9 @@ import { resolveCampaignCatalog, catalogToList } from "../lib/campaign-catalog";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { loadOrgBrand } from "../lib/club-brand";
 import { getShippingSettings } from "../lib/platform-settings";
+import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import { shopOrderAvailability } from "../lib/shop-availability";
+import { stockholmDateIso } from "../lib/date";
 import {
   localizedProductDescription,
   localizedProductName,
@@ -168,6 +175,12 @@ shop.get("/by-slug/:slug", async (c) => {
       : null;
 
     const shippingSettings = await getShippingSettings();
+    const ordering = shopOrderAvailability({
+      campaign: team && campaign ? campaign : null,
+      orgApproved: team ? await isOrgApprovedForPublicSales(team.orgId) : false,
+      shipping: shippingSettings,
+      today: stockholmDateIso(),
+    });
 
     return c.json({
       seller: {
@@ -187,12 +200,20 @@ shop.get("/by-slug/:slug", async (c) => {
             description: demoCampaign!.description,
             startDate: campaign.startDate,
             endDate: campaign.endDate,
+            deliveryDate: campaign.deliveryDate ?? null,
             goalType: campaign.goalType,
             goalValue: campaign.goalValue,
             deliveryType: campaign.deliveryType,
             status: campaign.status,
           }
         : null,
+      // Kassans spärrar räknade i förväg, så att shoppen bara visar köpknappar
+      // när köpet går igenom. Skälet är en kod som webben översätter.
+      acceptsOrders: ordering.acceptsOrders,
+      closedReason: ordering.reason,
+      // Föreningens andel av varupriset, samma procent som kassan låser på
+      // ordern. Bara för visning.
+      clubSharePercent: LOCKED_MARGIN_PERCENT,
       // Frakten vid hemleverans är Roots inställning och samma för alla
       // kampanjer. Kassan räknar med de här värdena, och API:t räknar om
       // med samma funktion när ordern skapas.

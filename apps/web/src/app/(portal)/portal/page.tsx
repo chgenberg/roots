@@ -2,11 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataSourceBadge } from "@/components/data-source-badge";
 import { portalFetch } from "@/lib/portal-api";
-import { apiFetch } from "@/lib/api";
 import { LoadError } from "@/components/load-error";
 import {
   Users,
@@ -17,24 +15,21 @@ import {
   Target,
   FileText,
   Building2,
-  Activity,
   ArrowRight,
   CheckCircle2,
-  Clock,
-  Zap,
-  Handshake,
-  ShieldAlert,
 } from "lucide-react";
 import { usePortalUser } from "@/lib/portal-context";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { TodayView } from "./today-view";
 
 /**
  * Formen på `/portal/dashboard`. Backend returnerar olika fält beroende på
- * rollen (klubb, sälj, admin), så allt är optional och varje dashboard läser
+ * rollen (klubb, sälj), så allt är optional och varje dashboard läser
  * bara sina egna fält — men vi slipper `any` och får stavfel fångade.
+ * Intern admin startar på Idag (today-view.tsx) och läser inte härifrån.
  */
 type DashboardStats = {
   // Klubb
@@ -50,19 +45,6 @@ type DashboardStats = {
   pipelineValue?: string;
   pipeline?: Array<{ stage: string; count: number; active: boolean }>;
   topClubs?: Array<{ name: string; orders: number; revenue: string }>;
-  // Intern admin
-  totalOrders?: number;
-  totalClubs?: number;
-  mrr?: string;
-  hairConversion?: string;
-  leaderboard?: Array<{
-    name: string;
-    clubs: number;
-    revenue: string;
-    trend: string;
-  }>;
-  systemHealth?: Array<{ name: string; status: string; ok: boolean }>;
-  recentActivity?: Array<{ text: string; time: string; type: string }>;
 };
 
 type DashboardResponse = {
@@ -500,317 +482,6 @@ function SalesDashboard({ name }: { name: string }) {
   );
 }
 
-function adminActivityIcon(type: string) {
-  switch (type) {
-    case "order":
-      return ShoppingCart;
-    case "deal":
-      return Handshake;
-    case "club":
-      return Building2;
-    case "ai":
-      return Sparkles;
-    default:
-      return Clock;
-  }
-}
-
-/* ─── Admin Dashboard ──────────────────────────────────────── */
-
-function AdminDashboard({ name }: { name: string }) {
-  const { locale } = useLocale();
-  const t = portalPages.overview[locale];
-  const [stats, setStats] = useState<StatCard[]>([]);
-  const [leaderboard, setLeaderboard] = useState<
-    Array<{ name: string; clubs: number; revenue: string; trend: string }>
-  >([]);
-  const [systemHealth, setSystemHealth] = useState<
-    Array<{ name: string; status: string; ok: boolean }>
-  >([
-    { name: "API", status: "—", ok: true },
-    { name: "Redis", status: "—", ok: true },
-    { name: "AI / Open Claw", status: "—", ok: true },
-  ]);
-  const [recentActivity, setRecentActivity] = useState<
-    Array<{ text: string; time: string; type: string }>
-  >([]);
-  const [isDemo, setIsDemo] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    setStats([
-      { label: t.totalOrders, value: "—", icon: ShoppingCart },
-      { label: t.mrrPaid, value: "—", icon: TrendingUp },
-      { label: t.activeClubs, value: "—", icon: Building2 },
-      { label: t.hairConversion, value: "—", icon: Zap },
-    ]);
-  }, [t]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const data = await portalFetch<DashboardResponse>("/dashboard");
-        if (cancelled) return;
-        setIsDemo(data.isDemo ?? false);
-        if (data.stats) {
-          const s = data.stats;
-          if (s.totalOrders !== undefined) {
-            setStats([
-              {
-                label: t.totalOrders,
-                value: String(s.totalOrders ?? 0),
-                icon: ShoppingCart,
-              },
-              {
-                label: t.mrrPaid,
-                value: s.mrr ?? "—",
-                icon: TrendingUp,
-              },
-              {
-                label: t.activeClubs,
-                value: String(s.activeClubs ?? s.totalClubs ?? 0),
-                icon: Building2,
-              },
-              {
-                label: t.hairConversion,
-                value: s.hairConversion ?? "—",
-                icon: Zap,
-              },
-            ]);
-          }
-          if (s.leaderboard?.length) setLeaderboard(s.leaderboard);
-          if (s.systemHealth?.length) setSystemHealth(s.systemHealth);
-          if (s.recentActivity?.length) setRecentActivity(s.recentActivity);
-        }
-      } catch {
-        if (!cancelled) setLoadError(true);
-      }
-    }
-
-    async function loadPending() {
-      try {
-        const res = await apiFetch<{ organizations?: unknown[] }>(
-          "/v1/admin/organizations/pending"
-        );
-        if (!cancelled && res.ok) {
-          setPendingCount(res.data.organizations?.length ?? 0);
-        }
-      } catch {
-        // non-fatal — the dedicated page still works
-      }
-    }
-
-    void load();
-    void loadPending();
-    return () => {
-      cancelled = true;
-    };
-  }, [t]);
-
-  return (
-    <div className="page-enter space-y-8">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {tFill(t.adminHello, { name })}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t.adminSubtitle}</p>
-        </div>
-        <DataSourceBadge demo={isDemo} />
-      </div>
-
-      {loadError && <LoadError message={t.loadError} inline />}
-
-      {pendingCount !== null && pendingCount > 0 && (
-        <Card className="border-warning-edge bg-warning-surface/40">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning-strong" />
-              <div>
-                <p className="font-semibold text-warning-strong">
-                  {tFill(
-                    pendingCount === 1
-                      ? t.pendingReviewOne
-                      : t.pendingReviewMany,
-                    { count: pendingCount }
-                  )}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t.pendingReviewBody}
-                </p>
-              </div>
-            </div>
-            <Button size="sm" asChild>
-              <LocaleLink href="/portal/granskning">{t.openReview}</LocaleLink>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label}>
-            <CardContent className="p-5">
-              <div className="flex items-center gap-2">
-                <s.icon className="h-4 w-4 text-brand-400" />
-                <span className="text-sm text-muted-foreground">{s.label}</span>
-              </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight">{s.value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardContent className="p-5">
-              <h2 className="font-semibold">{t.sellersLeaderboard}</h2>
-              {leaderboard.length === 0 && (
-                <p className="mt-3 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  {t.sellersEmpty}
-                </p>
-              )}
-              <div className="mt-4 divide-y divide-border">
-                {leaderboard.map((s, i) => (
-                  <div
-                    key={s.name}
-                    className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-medium text-brand-500">
-                        {i + 1}
-                      </span>
-                      <div>
-                        <p className="text-sm font-medium">{s.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {tFill(t.clubsCount, { count: s.clubs })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold">{s.revenue}</p>
-                      <Badge variant="success" className="text-[10px]">
-                        {s.trend}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-5">
-              <h2 className="font-semibold">{t.recentEvents}</h2>
-              {recentActivity.length === 0 && (
-                <p className="mt-3 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  {t.recentEventsEmpty}
-                </p>
-              )}
-              <div className="mt-3 divide-y divide-border">
-                {recentActivity.map((a) => {
-                  const Icon = adminActivityIcon(a.type);
-                  return (
-                    <div
-                      key={a.text}
-                      className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Icon className="h-4 w-4 text-brand-400" />
-                        <span className="text-sm">{a.text}</span>
-                      </div>
-                      <span className="shrink-0 pl-4 text-xs tabular-nums text-muted-foreground">
-                        {a.time}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="space-y-6">
-          <Card>
-            <CardContent className="p-5">
-              <h2 className="font-semibold">{t.systemStatus}</h2>
-              <div className="mt-4 space-y-3">
-                {systemHealth.map((s) => (
-                  <div
-                    key={s.name}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div
-                        className={`h-2 w-2 rounded-full ${s.ok ? "bg-success" : "bg-destructive"}`}
-                      />
-                      <span className="text-sm">{s.name}</span>
-                    </div>
-                    <Badge
-                      variant={s.ok ? "success" : "destructive"}
-                      className="text-[10px]"
-                    >
-                      {s.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {!isDemo && (
-            <Card className="border-l-2 border-l-brand-300">
-              <CardContent className="p-5">
-                <div className="flex items-start gap-3">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                  <div>
-                    <h3 className="text-sm font-semibold">{t.aiSummaryTitle}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {t.aiSummaryBody}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardContent className="p-5">
-              <h2 className="font-semibold">{t.quickLinks}</h2>
-              <div className="mt-4 space-y-2">
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  asChild
-                >
-                  <LocaleLink href="/portal/system">
-                    <Activity className="h-4 w-4" />
-                    {t.systemOverview}
-                  </LocaleLink>
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  asChild
-                >
-                  <LocaleLink href="/portal/saljare">
-                    <Users className="h-4 w-4" />
-                    {t.manageSellers}
-                  </LocaleLink>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ─── Main Page ────────────────────────────────────────────── */
 
 export default function PortalDashboard() {
@@ -823,5 +494,5 @@ export default function PortalDashboard() {
   if (user.role === "SALES_REP" || user.role === "SALES_ADMIN") {
     return <SalesDashboard name={firstName} />;
   }
-  return <AdminDashboard name={firstName} />;
+  return <TodayView name={firstName} />;
 }

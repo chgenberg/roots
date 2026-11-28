@@ -54,7 +54,18 @@ export default function SellerDashboard() {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const [welcome, setWelcome] = useState(false);
   const { toast } = useToast();
+
+  // Kommer säljaren direkt från registreringen visas en välkomstrad i
+  // dela-rutan. Parametern tas bort så att en omladdning inte visar den igen.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("valkommen") !== "1") return;
+    setWelcome(true);
+    url.searchParams.delete("valkommen");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
 
   const load = useCallback(async (silent = false) => {
     try {
@@ -107,24 +118,26 @@ export default function SellerDashboard() {
     }
   }
 
-  function share() {
+  async function share() {
     if (!data?.seller?.shopSlug) return;
     const url = absoluteLocaleUrl(
       getPublicSiteUrl(),
       `/shop/${data.seller.shopSlug}`,
       locale
     );
+    if (!navigator.share) {
+      copyLink();
+      return;
+    }
     try {
-      if (navigator.share) {
-        navigator.share({
-          title: tFill(t.shareTitle, { name: data.seller.displayName }),
-          text: data.campaign?.story || t.shareText,
-          url,
-        });
-      } else {
-        copyLink();
-      }
-    } catch {
+      await navigator.share({
+        title: tFill(t.shareTitle, { name: data.seller.displayName }),
+        text: data.campaign?.story || t.shareText,
+        url,
+      });
+    } catch (err) {
+      // Avbruten delning är ett val, inte ett fel.
+      if (err instanceof DOMException && err.name === "AbortError") return;
       copyLink();
     }
   }
@@ -190,6 +203,16 @@ export default function SellerDashboard() {
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-6 sm:p-8">
+        {welcome ? (
+          <div className="mb-5" role="status">
+            <p className="text-xl font-bold text-foreground">
+              {tFill(t.welcomeTitle, {
+                firstName: data.seller.displayName.split(" ")[0] ?? "",
+              })}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t.welcomeBody}</p>
+          </div>
+        ) : null}
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">
           {t.shareShop}
         </p>

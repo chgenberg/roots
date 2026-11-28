@@ -1,10 +1,20 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { CheckCircle2, Clock, Loader2, Share2, AlertCircle } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Loader2,
+  MessageCircle,
+  Share2,
+  Smartphone,
+} from "lucide-react";
 import { LocaleLink } from "@/components/locale-link";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
@@ -13,6 +23,7 @@ import { formatKr } from "@/lib/format";
 import { shop } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
+import { clubShareOre } from "@/lib/shop-ordering";
 
 const API_URL = getBrowserApiBase();
 
@@ -38,6 +49,23 @@ interface OrderConfirmation {
  *   - status FAILED/CANCELLED → "Din betalning gick inte igenom"
  */
 type ErrorKind = null | "missing" | "not-found" | "server" | "failed-payment";
+
+/** Det kvittot behöver ur shoppen: vem som säljer, för vilket lag, och andelen. */
+interface ShopSummary {
+  seller: { displayName: string };
+  team: { name: string } | null;
+  organization: { name: string } | null;
+  clubSharePercent?: number;
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // P2.28 (audit 2026-05-26): Next 15 kräver att useSearchParams ligger
 // bakom <Suspense>. Default-exporten gör wrap:en, inner gör jobbet.
@@ -71,6 +99,31 @@ function ConfirmationPageInner() {
   const [loading, setLoading] = useState(true);
   const [errorKind, setErrorKind] = useState<ErrorKind>(null);
   const [pollExhausted, setPollExhausted] = useState(false);
+
+  const [shopSummary, setShopSummary] = useState<ShopSummary | null>(null);
+  const [goodsOre, setGoodsOre] = useState<number | null>(null);
+  const [canShare, setCanShare] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [copyFallback, setCopyFallback] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
+    return () => clearTimeout(copiedTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    rootsFetch(`${API_URL}/v1/shop/by-slug/${slug}`, { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<ShopSummary>) : null))
+      .then((data) => {
+        if (data) setShopSummary(data);
+      })
+      .catch(() => {
+        /* kvittot fungerar utan namnen */
+      });
+    return () => controller.abort();
+  }, [slug]);
 
   const errorCopy: Record<
     Exclude<ErrorKind, null>,
@@ -168,6 +221,16 @@ function ConfirmationPageInner() {
           if (cartClearable && cartHydrated) {
             clearCart();
           }
+          // Namn och e-post sparas bara för att en avbruten betalning ska
+          // slippa skrivas om. Efter ett köp ska nästa köpare på samma
+          // telefon inte få dem ifyllda.
+          if (cartClearable) {
+            try {
+              sessionStorage.removeItem(`roots.buyer:${slug}`);
+            } catch {
+              /* privat läge utan lagring */
+            }
+          }
         }
       } catch (err) {
         if (cancelled || (err as Error)?.name === "AbortError") return;
@@ -184,6 +247,36 @@ function ConfirmationPageInner() {
       if (timer) clearTimeout(timer);
     };
   }, [orderId, urlToken, clearCart, cartHydrated]);
+
+  const settledOrderId =
+    order && (order.status === "PAID" || order.status === "CONFIRMED")
+      ? order.orderId
+      : null;
+  const settledToken = settledOrderId ? (order?.viewToken ?? null) : null;
+
+  // Varuvärdet utan frakt, som föreningens andel räknas på.
+  useEffect(() => {
+    if (!settledOrderId || !settledToken) return;
+    const controller = new AbortController();
+    rootsFetch(
+      `${API_URL}/v1/checkout/order-status/${settledOrderId}?t=${encodeURIComponent(settledToken)}`,
+      { signal: controller.signal }
+    )
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{ totalOre?: number; shippingOre?: number }>)
+          : null
+      )
+      .then((data) => {
+        if (data && typeof data.totalOre === "number") {
+          setGoodsOre(Math.max(0, data.totalOre - (data.shippingOre ?? 0)));
+        }
+      })
+      .catch(() => {
+        /* tacket visas utan belopp */
+      });
+    return () => controller.abort();
+  }, [settledOrderId, settledToken]);
 
   if (loading) {
     return (
@@ -234,6 +327,45 @@ function ConfirmationPageInner() {
 
   const isPending = order.status === "PENDING" || order.status === "DRAFT";
 
+  const clubName =
+    shopSummary?.team?.name || shopSummary?.organization?.name || null;
+  const sharePercent = shopSummary?.clubSharePercent ?? null;
+  const thankYouLine =
+    !isPending && clubName && sharePercent !== null && goodsOre !== null && goodsOre > 0
+      ? tFill(t.thankYouShare, {
+          amount: formatKr(clubShareOre(goodsOre, sharePercent), locale),
+          club: clubName,
+        })
+      : null;
+  const sellerFirstName =
+    shopSummary?.seller.displayName.trim().split(/\s+/)[0] || null;
+  const shopUrl = `${typeof window === "undefined" ? "" : window.location.origin}${href(`/shop/${slug}`)}`;
+  const shareText =
+    clubName && sellerFirstName
+      ? tFill(t.shareText, { club: clubName, seller: sellerFirstName })
+      : t.shareTextFallback;
+  const shareMessage = `${shareText} ${shopUrl}`;
+
+  async function copyMessage() {
+    if (await copyToClipboard(shareMessage)) {
+      setCopyFallback(false);
+      setCopied(true);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2500);
+    } else {
+      setCopyFallback(true);
+    }
+  }
+
+  async function shareShop() {
+    try {
+      await navigator.share({ title: t.shareTitle, text: shareText, url: shopUrl });
+    } catch (err) {
+      // Att stänga delningsrutan är ett val, inte ett fel.
+      if ((err as Error)?.name !== "AbortError") await copyMessage();
+    }
+  }
+
   return (
     <div className="min-h-screen bg-brand-50/30">
       <main className="mx-auto flex max-w-lg flex-col items-center px-4 py-16">
@@ -246,8 +378,8 @@ function ConfirmationPageInner() {
             ) : (
               <CheckCircle2 className="h-14 w-14 text-success" />
             )}
-            <h1 className="text-2xl font-semibold">
-              {isPending ? t.paymentProcessing : t.thankYou}
+            <h1 className="text-balance text-center text-2xl font-semibold">
+              {isPending ? t.paymentProcessing : (thankYouLine ?? t.thankYou)}
             </h1>
             {isPending && pollExhausted && (
               <p className="text-center text-sm text-muted-foreground">
@@ -286,25 +418,62 @@ function ConfirmationPageInner() {
                   {t.seeOrderStatus}
                 </Button>
               </LocaleLink>
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  const url = `${window.location.origin}${href(`/shop/${slug}`)}`;
-                  try {
-                    if (navigator.share) {
-                      navigator.share({ title: t.shareTitle, url });
-                    } else {
-                      navigator.clipboard.writeText(url);
-                    }
-                  } catch {
-                    /* Silently handle permission/cancel errors */
-                  }
-                }}
-              >
-                <Share2 className="mr-2 h-4 w-4" />
-                {t.shareShop}
-              </Button>
+              <div className="mt-2 w-full space-y-2 rounded-xl border border-brand-100 p-4">
+                {canShare ? (
+                  <Button className="w-full" onClick={() => void shareShop()}>
+                    <Share2 className="h-4 w-4" aria-hidden />
+                    {t.shareShop}
+                  </Button>
+                ) : (
+                  <p className="text-center text-sm font-medium">{t.shareShop}</p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" className="px-3" asChild>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden />
+                      {t.shareWhatsApp}
+                    </a>
+                  </Button>
+                  <Button variant="outline" className="px-3" asChild>
+                    <a href={`sms:?&body=${encodeURIComponent(shareMessage)}`}>
+                      <Smartphone className="h-4 w-4" aria-hidden />
+                      {t.shareSms}
+                    </a>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="col-span-2 px-3"
+                    onClick={() => void copyMessage()}
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4" aria-hidden />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden />
+                    )}
+                    {copied ? t.copied : t.copyMessage}
+                  </Button>
+                </div>
+                <span className="sr-only" aria-live="polite">
+                  {copied ? t.copied : ""}
+                </span>
+                {copyFallback && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">{t.copyManually}</p>
+                    <textarea
+                      readOnly
+                      value={shareMessage}
+                      onFocus={(e) => e.currentTarget.select()}
+                      rows={3}
+                      aria-label={t.copyManually}
+                      className="w-full rounded-lg border border-border bg-background p-2 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
               <LocaleLink href={`/shop/${slug}`} className="w-full">
                 <Button variant="ghost" className="w-full">
                   {t.backToShop}

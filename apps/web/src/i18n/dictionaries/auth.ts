@@ -214,6 +214,15 @@ export const auth = {
       passwordHint: "Minst 12 tecken",
       errorGeneric: "Något gick fel. Försök igen.",
       errorServer: "Kunde inte nå servern. Försök igen.",
+      singleTitle: "Skapa konto för föreningen",
+      singleIntro:
+        "Tar en minut. Sedan lägger ni upp lagen direkt, och vi godkänner föreningen så snart vi tittat på uppgifterna.",
+      orgNumberOptional: "Organisationsnummer (valfritt)",
+      orgNumberHint: "Snabbar upp vår granskning av föreningen.",
+      phoneOptional: "Mobil (valfritt)",
+      moreDetails: "Fler uppgifter om föreningen (valfritt)",
+      missingRequired:
+        "Fyll i föreningens namn, ditt namn, e-post och ett lösenord på minst {minLength} tecken.",
     },
     en: {
       metaTitle: "Register",
@@ -275,6 +284,15 @@ export const auth = {
       passwordHint: "At least 12 characters",
       errorGeneric: "Something went wrong. Please try again.",
       errorServer: "Could not reach the server. Please try again.",
+      singleTitle: "Create an account for your club",
+      singleIntro:
+        "Takes a minute. Then you add your teams straight away, and we approve the club as soon as we have looked at the details.",
+      orgNumberOptional: "Organisation number (optional)",
+      orgNumberHint: "Speeds up our review of the club.",
+      phoneOptional: "Mobile (optional)",
+      moreDetails: "More details about the club (optional)",
+      missingRequired:
+        "Enter the club name, your name, email and a password of at least {minLength} characters.",
     },
   },
 

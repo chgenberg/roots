@@ -225,6 +225,13 @@
       "when": 1792502000000,
       "tag": "0031_warehouse",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792505000000,
+      "tag": "0032_team_invite_email_sent",
+      "breakpoints": true
     }
   ]
 }

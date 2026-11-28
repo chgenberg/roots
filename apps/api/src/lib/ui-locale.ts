@@ -864,6 +864,22 @@ const ERRORS = {
     sv: "Ange betalningsreferens (t.ex. banköverföringens OCR/meddelande) när Fortnox inte är aktiverat.",
     en: "Enter a payment reference (e.g. the bank transfer OCR/message) when Fortnox is not enabled.",
   },
+  invitesWaitForApproval: {
+    sv: "Inbjudan skickas automatiskt när vi har godkänt föreningen. Länken går att dela redan nu.",
+    en: "The invite is sent automatically once we have approved the club. You can share the link already now.",
+  },
+  quickStartTeamCount: {
+    sv: "Lägg till minst ett lag (högst 30 åt gången).",
+    en: "Add at least one team (at most 30 at a time).",
+  },
+  quickStartDuplicateTeam: {
+    sv: "Två lag har samma namn. Ge varje lag ett eget namn.",
+    en: "Two teams have the same name. Give each team its own name.",
+  },
+  quickStartDuplicateEmail: {
+    sv: "Samma e-post står på två lag. En person kan leda ett lag per e-postadress.",
+    en: "The same email is on two teams. One person can lead one team per email address.",
+  },
   orgNotApprovedForPublicSales: {
     sv: "Föreningen är inte godkänd för publik försäljning ännu. Vi hör av oss så snart vi granskat uppgifterna.",
     en: "The organisation is not yet approved for public sales. We will get in touch once we have reviewed the details.",

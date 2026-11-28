@@ -122,6 +122,9 @@ function AssociationDashboardInner() {
 
   const { toast } = useToast();
   const [onboarding, setOnboarding] = useState<OnboardingStatus | null>(null);
+  // Hemleverans erbjuds bara när Roots har satt en fraktavgift; annars
+  // skulle kassan avvisa varje köp i kampanjen.
+  const [homeDeliveryAvailable, setHomeDeliveryAvailable] = useState(false);
 
   async function load(silent = false) {
     try {
@@ -130,6 +133,11 @@ function AssociationDashboardInner() {
         apiFetch<OnboardingStatus>("/v1/association/onboarding-status").then(
           ({ ok, data: status }) => {
             if (ok && status) setOnboarding(status);
+          }
+        ),
+        apiFetch<{ homeDeliveryAvailable?: boolean }>("/v1/association/org").then(
+          ({ ok, data: org }) => {
+            if (ok) setHomeDeliveryAvailable(Boolean(org?.homeDeliveryAvailable));
           }
         ),
       ]);
@@ -173,6 +181,7 @@ function AssociationDashboardInner() {
       const res = await apiFetch<{
         id?: string;
         name?: string;
+        awaitingApproval?: boolean;
         error?: string;
       }>("/v1/association/campaigns", {
         method: "POST",
@@ -184,12 +193,17 @@ function AssociationDashboardInner() {
           endDate: newEndDate,
           deliveryDate: newDeliveryDate || undefined,
           allowSalesOutsidePeriod: newAllowOutside,
-          deliveryType: newDeliveryType,
+          deliveryType: homeDeliveryAvailable ? newDeliveryType : "BULK",
           marginPercent: LOCKED_MARGIN_PERCENT,
         },
       });
       if (res.ok && res.data?.id) {
-        toast(tFill(t.campaignActive, { name: res.data.name ?? "" }), "success");
+        toast(
+          tFill(res.data.awaitingApproval ? t.campaignDraftCreated : t.campaignActive, {
+            name: res.data.name ?? "",
+          }),
+          "success"
+        );
         setCampaignDialogOpen(false);
         setNewName("");
         await load();
@@ -225,9 +239,12 @@ function AssociationDashboardInner() {
   const teams: TeamData[] = data?.teams || [];
   const totalSales = data?.stats?.totalSalesOre || 0;
   const totalOrders = data?.stats?.totalOrders || 0;
-  const activeCampaign = data?.campaigns?.find(
-    (c: Campaign) => c.status === "ACTIVE"
-  );
+  // En kampanj som lagts upp före godkännandet är ett utkast tills Roots
+  // godkänner föreningen; den visas som föreningens kampanj ändå.
+  const activeCampaign =
+    data?.campaigns?.find((c: Campaign) => c.status === "ACTIVE") ??
+    data?.campaigns?.find((c: Campaign) => c.status === "DRAFT");
+  const awaitingApproval = activeCampaign?.status === "DRAFT";
   const campaignGoal = activeCampaign?.goalValue || 0;
   const isPackageGoal = activeCampaign?.goalType === "PACKAGES";
   const progress =
@@ -243,8 +260,9 @@ function AssociationDashboardInner() {
       : 0;
 
   const daysLeft = daysUntil(activeCampaign?.endDate ?? null);
-  const timeLeft =
-    daysLeft === null
+  const timeLeft = awaitingApproval
+    ? t.campaignWaitingApproval
+    : daysLeft === null
       ? null
       : daysLeft < 0
         ? t.campaignEnded
@@ -302,7 +320,15 @@ function AssociationDashboardInner() {
           gross: formatKr(totalSales, locale),
         })}
       >
-        {nextStep === "campaign" ? (
+        {nextStep === "campaign" && teams.length === 0 ? (
+          <LocaleLink
+            href="/forening/kom-igang"
+            className={forestHeroActionClassName()}
+          >
+            {t.nextQuickStart}
+            <ArrowRight className="h-4 w-4" />
+          </LocaleLink>
+        ) : nextStep === "campaign" ? (
           <button
             type="button"
             onClick={() => setCampaignDialogOpen(true)}
@@ -630,9 +656,18 @@ function AssociationDashboardInner() {
                   className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
                 >
                   <option value="BULK">{t.deliveryBulkOption}</option>
-                  <option value="DIRECT">{t.deliveryDirectOption}</option>
-                  <option value="BOTH">{t.deliveryBothOption}</option>
+                  {homeDeliveryAvailable ? (
+                    <>
+                      <option value="DIRECT">{t.deliveryDirectOption}</option>
+                      <option value="BOTH">{t.deliveryBothOption}</option>
+                    </>
+                  ) : null}
                 </select>
+                {!homeDeliveryAvailable ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t.homeDeliverySoon}
+                  </p>
+                ) : null}
               </div>
             </div>
             <label className="flex items-start gap-2.5 rounded-lg border p-3 text-sm">

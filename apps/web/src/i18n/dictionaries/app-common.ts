@@ -28,6 +28,8 @@ export const appCommon = {
     serverTimeout: "Servern svarade inte i tid. Försök igen.",
     serverUnreachable: "Kunde inte nå servern. Försök igen.",
     fetchFailed: "Uppgifterna gick inte att hämta. Försök igen.",
+    showPassword: "Visa lösenord",
+    hidePassword: "Dölj lösenord",
   },
   en: {
     retry: "Try again",
@@ -56,5 +58,7 @@ export const appCommon = {
     serverTimeout: "The server did not respond in time. Please try again.",
     serverUnreachable: "Could not reach the server. Please try again.",
     fetchFailed: "Could not load data. Please try again.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
   },
 } as const satisfies Record<Locale, Record<string, string>>;

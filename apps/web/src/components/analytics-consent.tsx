@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
-import { isTrackable } from "@/lib/trackable-path";
+import { isGaTrackable } from "@/lib/trackable-path";
 
 /**
  * Cookiebanner + Google Analytics 4.
@@ -14,8 +14,8 @@ import { isTrackable } from "@/lib/trackable-path";
  * laddas förrän besökaren aktivt klickat Acceptera. Neka laddar ingenting.
  * Annonssignalerna i Consent Mode v2 är alltid nekade.
  *
- * GA får bara se publika sidor utan personuppgifter i adressen, se
- * `lib/trackable-path.ts`.
+ * GA får bara se publika sidor utan personuppgifter i adressen, och aldrig
+ * butiken, se `lib/trackable-path.ts`.
  */
 
 const STORAGE_KEY = "roots-consent-v1";
@@ -145,7 +145,7 @@ export function AnalyticsConsent({ measurementId }: { measurementId: string }) {
     return () => window.removeEventListener(OPEN_CONSENT_EVENT, reopen);
   }, []);
 
-  const trackable = isTrackable(pathname, ready ? location.search : "");
+  const trackable = isGaTrackable(pathname, ready ? location.search : "");
 
   useEffect(() => {
     if (!ready) return;

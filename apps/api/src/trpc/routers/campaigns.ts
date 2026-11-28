@@ -169,25 +169,15 @@ export const campaignsRouter = router({
 
   update: associationMutation
     .input(
+      // Status ändras bara via activate (spärrad till godkända föreningar),
+      // avslut och avräkning. En fri status här lät en förening öppna en
+      // avräknad kampanj igen, så att nya ordrar hamnade efter utbetalningen.
       UpdateCampaignSchema.extend({
         id: z.string().uuid(),
-        status: z.enum(["DRAFT", "ACTIVE", "ENDED", "SETTLED"]).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const { id, marginPercent: _ignoredMargin, ...updates } = input;
-
-      // Samma spärr som i activate — annars vore `update({ status: "ACTIVE" })`
-      // en väg runt den.
-      if (
-        updates.status === "ACTIVE" &&
-        !(await isOrgApprovedForPublicSales(ctx.orgId))
-      ) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: uiError(ctx.locale, "orgNotApprovedForPublicSales"),
-        });
-      }
 
       const [updated] = await db
         .update(campaigns)

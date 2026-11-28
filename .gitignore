@@ -42,4 +42,7 @@ backups/
 # innehåller belopp och villkor i klartext, så att undanta bara .md och .pdf
 # lämnade förhandlingsunderlaget kvar i diffen.
 docs/ersattning/
+# Lanseringsgenomgångar pekar ut säkerhetsluckor med fil och rad innan de är
+# lagade. Repot är publikt.
+docs/lansering/
 apps/web/public/images/_archive-*/

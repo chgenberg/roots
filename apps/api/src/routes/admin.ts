@@ -35,6 +35,7 @@ import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { pendingOrgReviewWhere } from "../lib/org-approval";
+import { onOrgApproved, type OrgApprovalEffects } from "../lib/org-onboarding";
 import {
   getShippingSettingsMeta,
   setShippingSettings,
@@ -261,19 +262,50 @@ admin.post("/organizations/:orgId/approve", async (c) => {
   const approved = body.approved !== false;
 
   try {
-    const [updated] = await db
-      .update(organizations)
-      .set({
-        verified: approved,
-        verifiedAt: approved ? new Date() : null,
-        verifiedByUserId: approved ? guard.session.userId : null,
-        updatedAt: new Date(),
-      })
-      .where(eq(organizations.id, orgId))
-      .returning();
+    // Övergången avgörs i samma uppdatering, så att två samtidiga klick inte
+    // båda tror att de godkände först.
+    const [firstApproval] = approved
+      ? await db
+          .update(organizations)
+          .set({
+            verified: true,
+            verifiedAt: new Date(),
+            verifiedByUserId: guard.session.userId,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(organizations.id, orgId), eq(organizations.verified, false)))
+          .returning()
+      : [];
+
+    const [updated] = firstApproval
+      ? [firstApproval]
+      : approved
+        ? await db.select().from(organizations).where(eq(organizations.id, orgId)).limit(1)
+        : await db
+            .update(organizations)
+            .set({
+              verified: false,
+              verifiedAt: null,
+              verifiedByUserId: null,
+              updatedAt: new Date(),
+            })
+            .where(eq(organizations.id, orgId))
+            .returning();
 
     if (!updated) {
       return c.json({ error: uiError(locale, "associationNotFoundPeriod") }, 404);
+    }
+
+    // Kampanj i väntan och köade inbjudningar släpps vid varje godkännande,
+    // så att ett nytt klick löser det som fastnat. Föreningen får besked
+    // bara första gången.
+    let onboarding: OrgApprovalEffects | null = null;
+    if (approved) {
+      try {
+        onboarding = await onOrgApproved(orgId, { notifyAssociation: Boolean(firstApproval) });
+      } catch (err) {
+        log.error({ err, orgId }, "onboarding effects after approval failed");
+      }
     }
 
     void auditLog({
@@ -286,6 +318,7 @@ admin.post("/organizations/:orgId/approve", async (c) => {
       meta: {
         ...requestContext((n) => c.req.header(n)),
         orgName: updated.name,
+        ...(onboarding ?? {}),
       },
     });
 
@@ -297,6 +330,7 @@ admin.post("/organizations/:orgId/approve", async (c) => {
         verified: updated.verified,
         verifiedAt: updated.verifiedAt,
       },
+      onboarding,
     });
   } catch (err) {
     log.error({ err, orgId }, "organization approval failed");

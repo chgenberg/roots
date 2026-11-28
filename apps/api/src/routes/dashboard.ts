@@ -25,6 +25,7 @@ import { requireSession } from "../lib/http-session";
 import { getAchievedMilestones, getNextMilestone, getSellerGrade } from "../lib/milestones";
 import { getEmailSender } from "../lib/email";
 import { welcomeEmail } from "../lib/email/templates";
+import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { childLogger } from "../lib/logger";
 import { stockholmDateIso } from "../lib/date";
 import { goodsSumSql } from "../lib/order-money";
@@ -511,7 +512,7 @@ dashboard.get("/team/:teamId", async (c) => {
       .select()
       .from(customerOrders)
       .where(eq(customerOrders.teamId, teamId))
-      .orderBy(customerOrders.createdAt);
+      .orderBy(desc(customerOrders.createdAt));
 
     const totalSales = salesBySeller.reduce((s, r) => s + Number(r.total), 0);
     const totalOrderCount = salesBySeller.reduce((s, r) => s + Number(r.count), 0);
@@ -862,12 +863,16 @@ dashboard.post("/team/:teamId/sellers", async (c) => {
       return { user, seller };
     });
 
-    getEmailSender()
-      .sendEmail({
-        to: result.user.email,
-        ...welcomeEmail(displayName, "SELLER", locale),
-      })
-      .catch((e) => log.error({ err: e }, "Seller invite email failed"));
+    // En förening som Roots inte har granskat ska inte kunna få vår domän att
+    // mejla. Kontot skapas ändå; säljaren loggar in med lagledarens uppgifter.
+    if (await isOrgApprovedForPublicSales(team.orgId)) {
+      getEmailSender()
+        .sendEmail({
+          to: result.user.email,
+          ...welcomeEmail(displayName, "SELLER", locale),
+        })
+        .catch((e) => log.error({ err: e }, "Seller invite email failed"));
+    }
 
     return c.json({
       ok: true,
@@ -1076,8 +1081,10 @@ dashboard.post("/team/:teamId/sellers/import", async (c) => {
       }
     }
 
-    // Välkomstmail (best-effort, blockar inte svaret).
-    for (const w of welcomeQueue) {
+    // Välkomstmail (best-effort, blockar inte svaret). Bara för föreningar som
+    // Roots har granskat, annars kan en import mejla tusentals adresser.
+    const mayEmail = await isOrgApprovedForPublicSales(team.orgId);
+    for (const w of mayEmail ? welcomeQueue : []) {
       getEmailSender()
         .sendEmail({
           to: w.email,
@@ -1338,7 +1345,7 @@ dashboard.get("/seller", async (c) => {
       .select()
       .from(customerOrders)
       .where(eq(customerOrders.sellerId, seller.id))
-      .orderBy(customerOrders.createdAt);
+      .orderBy(desc(customerOrders.createdAt));
 
     const totalSalesOre = Number(salesResult[0]?.total || 0);
     const orderCount = Number(salesResult[0]?.count || 0);

@@ -138,9 +138,9 @@ async function main() {
     await page.waitForURL("**/kassa**", { timeout: 20000 });
     await help.fillQuiet(page.locator("#name"), BUYER.name);
     await help.fillQuiet(page.locator("#email"), BUYER.email);
+    await page.getByRole("button", { name: /Lägg till telefon/i }).first().click();
     await help.fillQuiet(page.locator("#phone"), BUYER.phone);
-    const terms = page.locator('input[type="checkbox"][required]').first();
-    await terms.check();
+    // Villkoren godkänns med betalknappen; kryssrutan finns inte längre.
     await page.getByRole("button", { name: /Gå till betalning/i }).first().click();
     try {
       await payStripe(page);

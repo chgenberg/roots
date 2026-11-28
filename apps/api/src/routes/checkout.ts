@@ -36,6 +36,7 @@ import {
 import { checkoutCreateRateLimit } from "../lib/rate-limit";
 import { resolveCampaignCatalog } from "../lib/campaign-catalog";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import { isWithinSalesPeriod } from "../lib/shop-availability";
 import {
   VAT_RATE_BASIS_POINTS,
   vatOfGrossOre,
@@ -634,9 +635,7 @@ checkout.post("/create", async (c) => {
     // start/slut. `date`-kolumnerna kommer tillbaka som ISO-strängar så
     // lexikografisk jämförelse är korrekt. Vi räknar i Europe/Stockholm
     // så perioden inte glider en dag fel kring midnatt (UTC-offset).
-    const todayStr = stockholmDateIso();
-    const withinPeriod =
-      campaign.startDate <= todayStr && todayStr <= campaign.endDate;
+    const withinPeriod = isWithinSalesPeriod(campaign, stockholmDateIso());
     if (!withinPeriod && !campaign.allowSalesOutsidePeriod) {
       // Föreningen har stängt försäljning mellan perioderna.
       return c.json(

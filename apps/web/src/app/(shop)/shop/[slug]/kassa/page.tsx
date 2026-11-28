@@ -12,13 +12,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, Loader2, Package, Truck } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Package, Plus, Truck } from "lucide-react";
 import { LocaleLink } from "@/components/locale-link";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { useCart } from "@/lib/use-cart";
 import { formatKr } from "@/lib/format";
 import {
+  offeredDeliveryTypes,
   oreLeftToFreeShipping,
   shippingOreForOrder,
   vatOfGrossOre,
@@ -29,6 +30,7 @@ import { products as productDict } from "@/i18n/dictionaries/products";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import type { ProductSlug } from "@/i18n/get-dictionary";
+import { closedReasonText, type ShopClosedReason } from "@/lib/shop-ordering";
 
 const API_URL = getBrowserApiBase();
 
@@ -55,13 +57,44 @@ interface CheckoutShop {
   campaign: {
     status: string;
     deliveryType?: string | null;
+    startDate?: string;
+    endDate?: string;
   } | null;
+  /** Kassans spärrar räknade av API:t. Saknas fältet gäller kampanjens status. */
+  acceptsOrders?: boolean;
+  closedReason?: ShopClosedReason | null;
   /** Roots fraktinställning vid hemleverans. Saknas avgift går hemleverans inte att välja. */
   shipping?: {
     homeDeliveryAvailable: boolean;
     homeDeliveryFeeOre: number | null;
     freeShippingThresholdOre: number | null;
   } | null;
+}
+
+type FieldKey = "name" | "email" | "address" | "postalCode" | "city";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+/** Fältens id, i den ordning de står i formuläret. Första felet får fokus. */
+const FIELD_ORDER: FieldKey[] = ["name", "email", "address", "postalCode", "city"];
+
+// Samma kontroller som POST /v1/checkout/create gör, så att felet syns vid
+// fältet i stället för som ett svar från servern.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const POSTAL_PATTERN = /^\d{5}$/;
+
+const buyerStorageKey = (slug: string) => `roots.buyer:${slug}`;
+
+// En ring och inte en kantfärg: globals.css sätter kantfärgen på alla element
+// utanför Tailwinds lager, så border-färger från klasser slår inte igenom.
+const INVALID_FIELD = "ring-2 ring-destructive/50";
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-sm text-destructive">
+      {message}
+    </p>
+  );
 }
 
 // P2.28 (audit 2026-05-26): useSearchParams kräver <Suspense>-wrap i
@@ -109,9 +142,8 @@ function CheckoutPageInner() {
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [note, setNote] = useState("");
-  // MASTERPLAN_01 KC4.5: distansavtalslagen + e-handelslagen kräver
-  // explicit godkännande av villkor + integritetspolicy före köp.
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [showExtras, setShowExtras] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -130,6 +162,38 @@ function CheckoutPageInner() {
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
+
+  // Namn och e-post finns kvar i fliken, så att den som avbryter betalningen
+  // hos Stripe och kommer tillbaka inte behöver skriva dem igen.
+  const [buyerHydrated, setBuyerHydrated] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(buyerStorageKey(slug));
+      const saved = raw ? (JSON.parse(raw) as { name?: unknown; email?: unknown }) : null;
+      if (typeof saved?.name === "string") {
+        const name = saved.name;
+        setCustomerName((prev) => prev || name);
+      }
+      if (typeof saved?.email === "string") {
+        const email = saved.email;
+        setCustomerEmail((prev) => prev || email);
+      }
+    } catch {
+      /* privat läge eller trasigt värde: fälten börjar tomma */
+    }
+    setBuyerHydrated(true);
+  }, [slug]);
+  useEffect(() => {
+    if (!buyerHydrated) return;
+    try {
+      sessionStorage.setItem(
+        buyerStorageKey(slug),
+        JSON.stringify({ name: customerName, email: customerEmail })
+      );
+    } catch {
+      /* privat läge */
+    }
+  }, [buyerHydrated, slug, customerName, customerEmail]);
 
   // MASTERPLAN_01 KC4.1: hydra från sessionStorage när URL saknar
   // ?item_*. Tidigare visade kassan "tom varukorg" vid refresh /
@@ -192,12 +256,16 @@ function CheckoutPageInner() {
 
   const subtotalOre = resolvedLines.reduce((s, l) => s + l.totalOre, 0);
 
-  // Vilka leveranssätt som går att välja: kampanjens inställning, och för
-  // hemleverans att Roots har bestämt en fraktavgift.
-  const campaignDelivery = shopData?.campaign?.deliveryType ?? "BULK";
-  const bulkOffered = campaignDelivery !== "DIRECT";
-  const homeOffered =
-    campaignDelivery !== "BULK" && shopData?.shipping?.homeDeliveryAvailable === true;
+  // MASTERPLAN_01 KC4.2: frakten räknas med samma funktion som API:t
+  // använder när ordern skapas, så kunden ser det belopp som sedan dras.
+  const shippingSettings: ShippingSettings = {
+    homeDeliveryFeeOre: shopData?.shipping?.homeDeliveryFeeOre ?? null,
+    freeShippingThresholdOre: shopData?.shipping?.freeShippingThresholdOre ?? null,
+  };
+  const { bulk: bulkOffered, home: homeOffered } = offeredDeliveryTypes(
+    shopData?.campaign?.deliveryType,
+    shippingSettings
+  );
   const noDeliveryOffered = shopData !== null && !bulkOffered && !homeOffered;
 
   useEffect(() => {
@@ -209,12 +277,6 @@ function CheckoutPageInner() {
     }
   }, [shopData, deliveryType, homeOffered, bulkOffered]);
 
-  // MASTERPLAN_01 KC4.2: frakten räknas med samma funktion som API:t
-  // använder när ordern skapas, så kunden ser det belopp som sedan dras.
-  const shippingSettings: ShippingSettings = {
-    homeDeliveryFeeOre: shopData?.shipping?.homeDeliveryFeeOre ?? null,
-    freeShippingThresholdOre: shopData?.shipping?.freeShippingThresholdOre ?? null,
-  };
   const shippingFee = shippingSettings.homeDeliveryFeeOre;
   const shippingThreshold = shippingSettings.freeShippingThresholdOre;
   const shippingOre =
@@ -227,11 +289,58 @@ function CheckoutPageInner() {
   // Priserna är inklusive moms. Samma helper som API:t och orderbekräftelsen
   // använder, så kunden, Stripe och bokföringen ser samma öre.
   const vatOre = vatOfGrossOre(totalOre);
-  const campaignAcceptsOrders = shopData?.campaign?.status === "ACTIVE";
+  const acceptsOrders =
+    shopData?.acceptsOrders ?? shopData?.campaign?.status === "ACTIVE";
+  const storefrontCopy = shop.storefront[locale];
+
+  function validate(): FieldErrors {
+    const errs: FieldErrors = {};
+    if (!customerName.trim()) errs.name = t.errorName;
+    const email = customerEmail.trim();
+    if (!email) errs.email = t.errorEmailMissing;
+    else if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+      errs.email = t.errorEmailInvalid;
+    }
+    if (deliveryType === "DIRECT") {
+      if (addressLine1.trim().length < 2) errs.address = t.errorAddress;
+      if (!POSTAL_PATTERN.test(postalCode.replace(/\s+/g, ""))) {
+        errs.postalCode = t.errorPostal;
+      }
+      if (city.trim().length < 2) errs.city = t.errorCity;
+    }
+    return errs;
+  }
+
+  const clearFieldError = (key: FieldKey) =>
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
+    if (!shopData) {
+      if (shopError) setError(t.shopLoadFailed);
+      return;
+    }
+    if (!acceptsOrders || noDeliveryOffered) return;
+    if (resolvedLines.length === 0) {
+      setError(t.emptyCart);
+      return;
+    }
+    const errs = validate();
+    setFieldErrors(errs);
+    const firstInvalid = FIELD_ORDER.find((key) => errs[key]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
     setLoading(true);
 
     try {
@@ -249,9 +358,9 @@ function CheckoutPageInner() {
           headers: { "Idempotency-Key": idempotencyKeyRef.current },
           body: {
             sellerSlug: slug,
-            customerName,
-            customerEmail,
-            customerPhone: customerPhone || undefined,
+            customerName: customerName.trim(),
+            customerEmail: customerEmail.trim(),
+            customerPhone: customerPhone.trim() || undefined,
             deliveryType,
             shippingAddressLine1:
               deliveryType === "DIRECT" ? addressLine1 : undefined,
@@ -259,11 +368,12 @@ function CheckoutPageInner() {
             shippingPostalCode:
               deliveryType === "DIRECT" ? postalCode : undefined,
             items,
-            note: note || undefined,
+            note: note.trim() || undefined,
             locale,
-            // Servern loggar vilken version av villkoren kunden godkände;
-            // kryssrutan här är beviset som skickas med.
-            acceptTerms: termsAccepted,
+            // Köparen godkänner villkoren genom att trycka på knappen, och
+            // raden ovanför knappen säger det. Servern sparar tidpunkt och
+            // villkorsversion på ordern.
+            acceptTerms: true,
           },
         }
       );
@@ -299,6 +409,18 @@ function CheckoutPageInner() {
     }
   }
 
+  const homeHint =
+    shippingFee === null
+      ? t.homeHint
+      : shippingFee === 0
+        ? t.homeHintFree
+        : shippingThreshold !== null
+          ? tFill(t.homeHintFeeFreeOver, {
+              amount: formatKr(shippingFee, locale),
+              threshold: formatKr(shippingThreshold, locale),
+            })
+          : tFill(t.homeHintFee, { amount: formatKr(shippingFee, locale) });
+
   return (
     <div className="min-h-screen bg-brand-50/30">
       <header className="border-b bg-background">
@@ -315,11 +437,6 @@ function CheckoutPageInner() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-8">
-        {error && (
-          <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
         {paymentCancelled && !error && (
           <div
             role="status"
@@ -329,7 +446,21 @@ function CheckoutPageInner() {
           </div>
         )}
 
-        <form onSubmit={handleCheckout} className="space-y-6">
+        <form
+          onSubmit={handleCheckout}
+          noValidate
+          className="space-y-6"
+          onKeyDown={(e) => {
+            // Villkoren godkänns genom att köparen trycker på betalknappen,
+            // där villkorsraden står. Enter i ett fält flyttar dit i stället
+            // för att skicka direkt.
+            if (e.key !== "Enter" || (e.target as HTMLElement).tagName !== "INPUT") return;
+            e.preventDefault();
+            const pay = document.getElementById("checkout-pay");
+            pay?.scrollIntoView({ block: "center", behavior: "smooth" });
+            pay?.focus();
+          }}
+        >
           {/* Order summary — the supporter can verify what they are about
               to pay for before being redirected to Stripe. */}
           <Card>
@@ -449,259 +580,307 @@ function CheckoutPageInner() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t.yourDetails}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* MASTERPLAN_01 KC6.7: autoComplete-tokens enligt WHATWG.
-                  På iOS/Android fyller browsern PII automatiskt — på
-                  mobil där supportrar konverterar är det skillnaden
-                  mellan 30 s checkout och abandon. */}
-              <div className="space-y-2">
-                <Label htmlFor="name">{t.nameLabel}</Label>
-                <Input
-                  id="name"
-                  required
-                  autoComplete="name"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder={t.namePlaceholder}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">{t.emailLabel}</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  inputMode="email"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder={t.emailPlaceholder}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">{t.phoneLabel}</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder={t.phonePlaceholder}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t.delivery}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {noDeliveryOffered && (
-                <p className="text-pretty rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                  {t.noDeliveryAvailable}
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {bulkOffered && (
-                <button
-                  type="button"
-                  onClick={() => setDeliveryType("BULK")}
-                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
-                    deliveryType === "BULK"
-                      ? "border-brand-700 bg-brand-50/50"
-                      : "hover:border-brand-300"
-                  }`}
-                >
-                  <Package className="mt-0.5 h-5 w-5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm">{t.bulkTitle}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t.bulkHint}
-                    </p>
-                  </div>
-                </button>
-                )}
-                {homeOffered && (
-                <button
-                  type="button"
-                  onClick={() => setDeliveryType("DIRECT")}
-                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
-                    deliveryType === "DIRECT"
-                      ? "border-brand-700 bg-brand-50/50"
-                      : "hover:border-brand-300"
-                  }`}
-                >
-                  <Truck className="mt-0.5 h-5 w-5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm">{t.homeTitle}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {shippingFee === null
-                        ? t.homeHint
-                        : shippingFee === 0
-                          ? t.homeHintFree
-                          : shippingThreshold !== null
-                            ? tFill(t.homeHintFeeFreeOver, {
-                                amount: formatKr(shippingFee, locale),
-                                threshold: formatKr(shippingThreshold, locale),
-                              })
-                            : tFill(t.homeHintFee, {
-                                amount: formatKr(shippingFee, locale),
-                              })}
-                    </p>
-                  </div>
-                </button>
-                )}
-              </div>
-
-              {deliveryType === "DIRECT" && (
-                <div className="space-y-3 animate-fade-in">
+          {(!shopData || acceptsOrders) && (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t.yourDetails}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* MASTERPLAN_01 KC6.7: autoComplete-tokens enligt WHATWG.
+                      På iOS/Android fyller browsern PII automatiskt — på
+                      mobil där supportrar konverterar är det skillnaden
+                      mellan 30 s checkout och abandon. */}
                   <div className="space-y-2">
-                    <Label htmlFor="address">{t.addressLabel}</Label>
+                    <Label htmlFor="name">{t.nameLabel}</Label>
                     <Input
-                      id="address"
+                      id="name"
                       required
-                      autoComplete="street-address"
-                      value={addressLine1}
-                      onChange={(e) => setAddressLine1(e.target.value)}
-                      placeholder={t.addressPlaceholder}
+                      autoComplete="name"
+                      value={customerName}
+                      onChange={(e) => {
+                        setCustomerName(e.target.value);
+                        clearFieldError("name");
+                      }}
+                      placeholder={t.namePlaceholder}
+                      aria-invalid={fieldErrors.name ? true : undefined}
+                      aria-describedby={fieldErrors.name ? "name-error" : undefined}
+                      className={fieldErrors.name ? INVALID_FIELD : undefined}
                     />
+                    <FieldError id="name-error" message={fieldErrors.name} />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="postalCode">{t.postalLabel}</Label>
-                      <Input
-                        id="postalCode"
-                        required
-                        autoComplete="postal-code"
-                        inputMode="numeric"
-                        pattern="\d{3}\s?\d{2}"
-                        value={postalCode}
-                        onChange={(e) => setPostalCode(e.target.value)}
-                        placeholder="123 45"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="city">{t.cityLabel}</Label>
-                      <Input
-                        id="city"
-                        required
-                        autoComplete="address-level2"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder={t.cityPlaceholder}
-                      />
-                    </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="email">{t.emailLabel}</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      inputMode="email"
+                      value={customerEmail}
+                      onChange={(e) => {
+                        setCustomerEmail(e.target.value);
+                        clearFieldError("email");
+                      }}
+                      placeholder={t.emailPlaceholder}
+                      aria-invalid={fieldErrors.email ? true : undefined}
+                      aria-describedby={fieldErrors.email ? "email-error" : undefined}
+                      className={fieldErrors.email ? INVALID_FIELD : undefined}
+                    />
+                    <FieldError id="email-error" message={fieldErrors.email} />
                   </div>
-                </div>
+
+                  {/* Ett leveranssätt visas som text. Två blir ett val nedan. */}
+                  {!(bulkOffered && homeOffered) && (bulkOffered || homeOffered) && (
+                    <div className="flex items-start gap-3 rounded-lg bg-brand-50/60 p-3 text-sm">
+                      {bulkOffered ? (
+                        <Package className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      ) : (
+                        <Truck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      )}
+                      <p>
+                        <span className="font-medium">
+                          {bulkOffered ? t.bulkTitle : t.homeTitle}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {" · "}
+                          {bulkOffered ? t.bulkHint : homeHint}
+                        </span>
+                      </p>
+                    </div>
+                  )}
+
+                  {showExtras ? (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">{t.phoneLabel}</Label>
+                        <Input
+                          id="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          inputMode="tel"
+                          value={customerPhone}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          placeholder={t.phonePlaceholder}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="note">{t.noteTitle}</Label>
+                        <Input
+                          id="note"
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          placeholder={t.notePlaceholder}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowExtras(true)}
+                      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
+                      {t.addPhoneOrNote}
+                    </button>
+                  )}
+                </CardContent>
+              </Card>
+
+              {(noDeliveryOffered ||
+                (bulkOffered && homeOffered) ||
+                (deliveryType === "DIRECT" && homeOffered)) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">{t.delivery}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {noDeliveryOffered && (
+                      <p className="text-pretty rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                        {t.noDeliveryAvailable}
+                      </p>
+                    )}
+                    {bulkOffered && homeOffered && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryType("BULK")}
+                          aria-pressed={deliveryType === "BULK"}
+                          className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+                            deliveryType === "BULK"
+                              ? "border-brand-700 bg-brand-50/50"
+                              : "hover:border-brand-300"
+                          }`}
+                        >
+                          <Package className="mt-0.5 h-5 w-5 shrink-0" />
+                          <div>
+                            <p className="font-medium text-sm">{t.bulkTitle}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {t.bulkHint}
+                            </p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryType("DIRECT")}
+                          aria-pressed={deliveryType === "DIRECT"}
+                          className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+                            deliveryType === "DIRECT"
+                              ? "border-brand-700 bg-brand-50/50"
+                              : "hover:border-brand-300"
+                          }`}
+                        >
+                          <Truck className="mt-0.5 h-5 w-5 shrink-0" />
+                          <div>
+                            <p className="font-medium text-sm">{t.homeTitle}</p>
+                            <p className="text-xs text-muted-foreground">{homeHint}</p>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+
+                    {deliveryType === "DIRECT" && homeOffered && (
+                      <div className="space-y-3 animate-fade-in">
+                        <div className="space-y-2">
+                          <Label htmlFor="address">{t.addressLabel}</Label>
+                          <Input
+                            id="address"
+                            required
+                            autoComplete="street-address"
+                            value={addressLine1}
+                            onChange={(e) => {
+                              setAddressLine1(e.target.value);
+                              clearFieldError("address");
+                            }}
+                            placeholder={t.addressPlaceholder}
+                            aria-invalid={fieldErrors.address ? true : undefined}
+                            aria-describedby={fieldErrors.address ? "address-error" : undefined}
+                            className={fieldErrors.address ? INVALID_FIELD : undefined}
+                          />
+                          <FieldError id="address-error" message={fieldErrors.address} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-2">
+                            <Label htmlFor="postalCode">{t.postalLabel}</Label>
+                            <Input
+                              id="postalCode"
+                              required
+                              autoComplete="postal-code"
+                              inputMode="numeric"
+                              value={postalCode}
+                              onChange={(e) => {
+                                setPostalCode(e.target.value);
+                                clearFieldError("postalCode");
+                              }}
+                              placeholder="123 45"
+                              aria-invalid={fieldErrors.postalCode ? true : undefined}
+                              aria-describedby={
+                                fieldErrors.postalCode ? "postalCode-error" : undefined
+                              }
+                              className={fieldErrors.postalCode ? INVALID_FIELD : undefined}
+                            />
+                            <FieldError id="postalCode-error" message={fieldErrors.postalCode} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="city">{t.cityLabel}</Label>
+                            <Input
+                              id="city"
+                              required
+                              autoComplete="address-level2"
+                              value={city}
+                              onChange={(e) => {
+                                setCity(e.target.value);
+                                clearFieldError("city");
+                              }}
+                              placeholder={t.cityPlaceholder}
+                              aria-invalid={fieldErrors.city ? true : undefined}
+                              aria-describedby={fieldErrors.city ? "city-error" : undefined}
+                              className={fieldErrors.city ? INVALID_FIELD : undefined}
+                            />
+                            <FieldError id="city-error" message={fieldErrors.city} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               )}
-            </CardContent>
-          </Card>
+            </>
+          )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t.noteTitle}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t.notePlaceholder}
-                aria-label={t.noteTitle}
-              />
-            </CardContent>
-          </Card>
+          {error && (
+            <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
 
-          <Separator />
-
-          {/* MASTERPLAN_01 KC4.5: explicit checkbox krävs för giltigt
-              distansavtal. Default unchecked, submit blockas tills
-              kryssad. Länkar öppnas i nytt fönster så användaren inte
-              tappar kassa-state. */}
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm">
-            <input
-              type="checkbox"
-              required
-              checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
-              aria-describedby="terms-help"
-              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-700"
-            />
-            <span
-              id="terms-help"
-              className="leading-relaxed text-muted-foreground"
-            >
-              {t.termsPrefix}
-              <LocaleLink
-                href="/villkor"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                {t.termsLink}
-              </LocaleLink>
-              {t.termsAnd}
-              <LocaleLink
-                href="/integritet"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                {t.privacyLink}
-              </LocaleLink>
-              {t.termsSuffix}
-            </span>
-          </label>
-
-          {shopData && !campaignAcceptsOrders && (
+          {shopData && !acceptsOrders ? (
             <p
               role="alert"
               className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
             >
-              {t.campaignInactive}
-            </p>
-          )}
-
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              {tFill(t.productCount, {
-                count: items.reduce((s, i) => s + i.qty, 0),
-              })}
-            </p>
-            <Button
-              type="submit"
-              size="lg"
-              disabled={
-                loading ||
-                !customerName ||
-                !customerEmail ||
-                items.length === 0 ||
-                !termsAccepted ||
-                (shopData !== null && !campaignAcceptsOrders) ||
-                noDeliveryOffered ||
-                // KC4.3 spegel: vid hemleverans måste alla tre adressfält
-                // vara ifyllda — annars går servern bara att blockera 400.
-                (deliveryType === "DIRECT" &&
-                  (!addressLine1.trim() ||
-                    !city.trim() ||
-                    !/^\d{3}\s?\d{2}$/.test(postalCode.trim())))
-              }
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t.preparing}
-                </>
-              ) : (
-                t.goToPayment
+              {closedReasonText(
+                storefrontCopy,
+                locale,
+                shopData.closedReason,
+                shopData.campaign
               )}
-            </Button>
-          </div>
+            </p>
+          ) : !noDeliveryOffered ? (
+            <div className="space-y-3">
+              {/* Villkoren godkänns med knappen. Länkarna öppnas i ny flik så
+                  att kassan finns kvar. */}
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                {t.termsPrefix}
+                <LocaleLink
+                  href="/villkor"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  {t.termsLink}
+                </LocaleLink>
+                {t.termsAnd}
+                <LocaleLink
+                  href="/integritet"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  {t.privacyLink}
+                </LocaleLink>
+                {t.termsSuffix}
+              </p>
+              <Button
+                id="checkout-pay"
+                type="submit"
+                size="lg"
+                className="h-auto min-h-13 w-full whitespace-normal px-4 py-3"
+                disabled={loading}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t.preparing}
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4" aria-hidden />
+                    {resolvedLines.length > 0
+                      ? tFill(t.goToPaymentAmount, {
+                          amount: formatKr(totalOre, locale),
+                        })
+                      : t.goToPayment}
+                  </>
+                )}
+              </Button>
+              {hasFieldErrors && (
+                <p role="alert" className="text-center text-sm text-destructive">
+                  {t.fixFields}
+                </p>
+              )}
+            </div>
+          ) : null}
         </form>
       </main>
     </div>

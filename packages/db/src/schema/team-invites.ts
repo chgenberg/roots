@@ -45,6 +45,7 @@ export const teamInvites = pgTable(
     usedByTeamId: uuid("used_by_team_id").references(() => teams.id),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     expiresAt: timestamp("expires_at").notNull(),
+    emailSentAt: timestamp("email_sent_at"),
   },
   (table) => [
     index("team_invites_org_id_idx").on(table.orgId),

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { FormField } from "@/components/ui/form-field";
 import {
   Card,
@@ -12,7 +13,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { Loader2, CheckCircle2, ShoppingBag, ExternalLink, LayoutDashboard } from "lucide-react";
+import { Loader2, ShoppingBag } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
 import { GUARDIAN_CONSENT_AGE } from "@roots/contracts";
@@ -31,7 +32,8 @@ const MIN_PASSWORD_LENGTH = 12;
 export default function SellerRegistrationPage() {
   const params = useParams();
   const inviteToken = params.token as string;
-  const { locale } = useLocale();
+  const { locale, href } = useLocale();
+  const router = useRouter();
   const t = auth.registerSeller[locale];
 
   const [displayName, setDisplayName] = useState("");
@@ -45,7 +47,6 @@ export default function SellerRegistrationPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [shopSlug, setShopSlug] = useState("");
   const [club, setClub] = useState<{
     teamName: string;
     orgName: string | null;
@@ -113,13 +114,10 @@ export default function SellerRegistrationPage() {
         return;
       }
 
-      setShopSlug(res.data?.shopSlug || "");
+      // Registreringen loggar in säljaren. Första skärmen ska vara dela-rutan,
+      // inte en mellanskärm med en länk som inte går att dela.
       setSuccess(true);
-      // MASTERPLAN_01 KC3.8: tidigare auto-redirectade vi efter 2s till
-      // /min-shop utan att visa shop-länk. Användaren tappar control —
-      // särskilt på mobil där en hastig redirect känns som en bugg.
-      // Nu visar vi success-skärmen med två tydliga CTA:s och låter
-      // sellern välja själv.
+      router.replace(href("/min-shop?valkommen=1"));
     } catch {
       setError(t.errorServer);
     } finally {
@@ -131,43 +129,10 @@ export default function SellerRegistrationPage() {
     return (
       <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
         <CardContent className="flex flex-col items-center gap-4 py-10">
-          <CheckCircle2 className="h-12 w-12 text-success" />
-          <h2 className="text-xl font-semibold">
-            {tFill(t.welcome, { firstName: displayName.split(" ")[0] })}
-          </h2>
+          <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
           <p className="text-sm text-muted-foreground text-center">
-            {t.successBody}
+            {tFill(t.welcome, { firstName: displayName.split(" ")[0] })}
           </p>
-
-          {shopSlug && (
-            <div className="w-full rounded-lg bg-brand-50 p-3 text-center">
-              <p className="text-xs text-muted-foreground">{t.shopLinkLabel}</p>
-              <p className="mt-1 break-all font-mono text-xs text-foreground">
-                {locale === "en" ? `/en/shop/${shopSlug}` : `/shop/${shopSlug}`}
-              </p>
-            </div>
-          )}
-
-          <div className="mt-2 flex w-full flex-col gap-2">
-            {shopSlug && (
-              <LocaleLink
-                href={`/shop/${shopSlug}`}
-                target="_blank"
-                className="w-full"
-              >
-                <Button className="w-full">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  {t.viewShop}
-                </Button>
-              </LocaleLink>
-            )}
-            <LocaleLink href="/min-shop" className="w-full">
-              <Button variant="outline" className="w-full">
-                <LayoutDashboard className="mr-2 h-4 w-4" />
-                {t.goToDashboard}
-              </Button>
-            </LocaleLink>
-          </div>
         </CardContent>
       </Card>
     );
@@ -233,8 +198,7 @@ export default function SellerRegistrationPage() {
             })}
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               placeholder={tFill(t.passwordPlaceholder, {
                 minLength: MIN_PASSWORD_LENGTH,
               })}

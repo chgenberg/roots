@@ -77,102 +77,119 @@ async function callShop(path: string) {
   return { status: res.status, body: await res.json() };
 }
 
+function shopQueue(opts: { orgVerified: boolean }): unknown[] {
+  return [
+    // sellers
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000111",
+        userId: "00000000-0000-0000-0000-000000000222",
+        teamId: "00000000-0000-0000-0000-000000000333",
+        campaignId: "00000000-0000-0000-0000-000000000444",
+        shopSlug: "anna-roots-2026",
+        displayName: "Anna",
+        individualGoal: 5000,
+        status: "ACTIVE",
+        publicAlias: null,
+        hideFromLeaderboard: false,
+        personalMessage: "Vi springer för en bra sak!",
+        createdAt: new Date("2026-04-01T10:00:00.000Z"),
+        updatedAt: new Date("2026-04-01T10:00:00.000Z"),
+        inviteToken: null,
+      },
+    ],
+    // teams
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000333",
+        orgId: "00000000-0000-0000-0000-000000000555",
+        name: "P10 Svart",
+      },
+    ],
+    // campaigns
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000444",
+        name: "Vårkampanj 2026",
+        story: "Vi samlar pengar till nytt cuplag.",
+        description: "Köp gott och stöd laget.",
+        startDate: new Date("2026-04-01T00:00:00.000Z"),
+        endDate: new Date("2026-06-01T00:00:00.000Z"),
+        goalType: "AMOUNT",
+        goalValue: 100_000,
+        deliveryType: "PICKUP",
+        status: "ACTIVE",
+        allowSalesOutsidePeriod: true,
+        deliveryDate: "2026-06-15",
+      },
+    ],
+    // organizations
+    [{ name: "IFK Roots" }],
+    // campaign_products — tom, så katalogen faller tillbaka till hela
+    // den aktiva produktlistan (se resolveCampaignCatalog).
+    [],
+    // products
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000aa1",
+        sku: "ROOTS-001",
+        name: "Roots Granola 500g",
+        slug: "roots-granola-500g",
+        description: "Hemkrossad havre och nötter.",
+        priceOre: 12900,
+        currency: "SEK",
+        active: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    ],
+    // bundles
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000bb1",
+        name: "Familjepaket",
+        slug: "familjepaket",
+        description: "Två granola, en kaffe.",
+        priceOre: 24900,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    ],
+    // bundleProducts
+    [
+      {
+        id: "00000000-0000-0000-0000-000000000cc1",
+        bundleId: "00000000-0000-0000-0000-000000000bb1",
+        productId: "00000000-0000-0000-0000-000000000aa1",
+      },
+    ],
+    // soldResult
+    [{ total: 38700 }],
+    // orderCountResult
+    [{ count: 3 }],
+    // platform_settings (frakt vid hemleverans, Roots inställning)
+    [{ value: { homeDeliveryFeeOre: 5500, freeShippingThresholdOre: 80000 } }],
+    // organizations.verified (godkänd för publik försäljning)
+    [{ verified: opts.orgVerified }],
+  ];
+}
+
 describe("GET /v1/shop/by-slug/:slug", () => {
   it("returns full shop payload for an active seller (snapshot)", async () => {
-    dbHandle.reset([
-      // sellers
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000111",
-          userId: "00000000-0000-0000-0000-000000000222",
-          teamId: "00000000-0000-0000-0000-000000000333",
-          campaignId: "00000000-0000-0000-0000-000000000444",
-          shopSlug: "anna-roots-2026",
-          displayName: "Anna",
-          individualGoal: 5000,
-          status: "ACTIVE",
-          publicAlias: null,
-          hideFromLeaderboard: false,
-          personalMessage: "Vi springer för en bra sak!",
-          createdAt: new Date("2026-04-01T10:00:00.000Z"),
-          updatedAt: new Date("2026-04-01T10:00:00.000Z"),
-          inviteToken: null,
-        },
-      ],
-      // teams
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000333",
-          orgId: "00000000-0000-0000-0000-000000000555",
-          name: "P10 Svart",
-        },
-      ],
-      // campaigns
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000444",
-          name: "Vårkampanj 2026",
-          story: "Vi samlar pengar till nytt cuplag.",
-          description: "Köp gott och stöd laget.",
-          startDate: new Date("2026-04-01T00:00:00.000Z"),
-          endDate: new Date("2026-06-01T00:00:00.000Z"),
-          goalType: "AMOUNT",
-          goalValue: 100_000,
-          deliveryType: "PICKUP",
-          status: "ACTIVE",
-        },
-      ],
-      // organizations
-      [{ name: "IFK Roots" }],
-      // campaign_products — tom, så katalogen faller tillbaka till hela
-      // den aktiva produktlistan (se resolveCampaignCatalog).
-      [],
-      // products
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000aa1",
-          sku: "ROOTS-001",
-          name: "Roots Granola 500g",
-          slug: "roots-granola-500g",
-          description: "Hemkrossad havre och nötter.",
-          priceOre: 12900,
-          currency: "SEK",
-          active: true,
-          createdAt: new Date("2026-01-01T00:00:00.000Z"),
-          updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-        },
-      ],
-      // bundles
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000bb1",
-          name: "Familjepaket",
-          slug: "familjepaket",
-          description: "Två granola, en kaffe.",
-          priceOre: 24900,
-          createdAt: new Date("2026-01-01T00:00:00.000Z"),
-          updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-        },
-      ],
-      // bundleProducts
-      [
-        {
-          id: "00000000-0000-0000-0000-000000000cc1",
-          bundleId: "00000000-0000-0000-0000-000000000bb1",
-          productId: "00000000-0000-0000-0000-000000000aa1",
-        },
-      ],
-      // soldResult
-      [{ total: 38700 }],
-      // orderCountResult
-      [{ count: 3 }],
-      // platform_settings (frakt vid hemleverans, Roots inställning)
-      [{ value: { homeDeliveryFeeOre: 5500, freeShippingThresholdOre: 80000 } }],
-    ]);
+    dbHandle.reset(shopQueue({ orgVerified: true }));
 
     const out = await callShop("/by-slug/anna-roots-2026");
     expect(out.status).toBe(200);
     expect(out.body).toMatchSnapshot();
+  });
+
+  it("stänger köpet när föreningen inte är godkänd, som kassan gör", async () => {
+    dbHandle.reset(shopQueue({ orgVerified: false }));
+
+    const out = await callShop("/by-slug/anna-roots-2026");
+    expect(out.status).toBe(200);
+    expect(out.body.acceptsOrders).toBe(false);
+    expect(out.body.closedReason).toBe("ORG_NOT_APPROVED");
   });
 
   it("returns 404 when slug is unknown", async () => {

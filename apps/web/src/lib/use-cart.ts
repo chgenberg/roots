@@ -51,6 +51,15 @@ function writeStorage(slug: string, cart: Cart) {
   }
 }
 
+/** Kassans adressform för en korg: `item_<productId>=<qty>`. */
+export function cartQueryString(cart: Cart): string {
+  const params = new URLSearchParams();
+  for (const [id, qty] of Object.entries(cart)) {
+    if (qty > 0) params.set(`item_${id}`, String(qty));
+  }
+  return params.toString();
+}
+
 export function useCart(slug: string) {
   const [cart, setCart] = useState<Cart>({});
   const [hydrated, setHydrated] = useState(false);
@@ -79,17 +88,24 @@ export function useCart(slug: string) {
     });
   }, []);
 
+  // Skrivs direkt och inte via effekten ovan: anroparen går till kassan i
+  // samma klick, och kassan läser korgen härifrån när köparen kommer tillbaka
+  // från en avbruten betalning.
+  const ensureItem = useCallback(
+    (productId: string) => {
+      if ((cart[productId] ?? 0) > 0) return;
+      const next = { ...cart, [productId]: 1 };
+      writeStorage(slug, next);
+      setCart(next);
+    },
+    [cart, slug]
+  );
+
   const clear = useCallback(() => setCart({}), []);
 
   const totalItems = Object.values(cart).reduce((s, q) => s + q, 0);
 
-  const toQueryString = useCallback(() => {
-    const params = new URLSearchParams();
-    for (const [id, qty] of Object.entries(cart)) {
-      if (qty > 0) params.set(`item_${id}`, String(qty));
-    }
-    return params.toString();
-  }, [cart]);
+  const toQueryString = useCallback(() => cartQueryString(cart), [cart]);
 
-  return { cart, update, clear, totalItems, toQueryString, hydrated };
+  return { cart, update, ensureItem, clear, totalItems, toQueryString, hydrated };
 }

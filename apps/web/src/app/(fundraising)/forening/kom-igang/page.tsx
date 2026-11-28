@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
@@ -17,6 +17,7 @@ import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
+import { AssociationQuickStart } from "@/components/association-quick-start";
 
 type StepId =
   | "approval"
@@ -115,6 +116,10 @@ function KomIgangInner() {
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Bestäms vid första laddningen och ändras inte när checklistan laddas om,
+  // så att kvittot från snabbstarten ligger kvar på skärmen.
+  const [showQuickStart, setShowQuickStart] = useState<boolean | null>(null);
+  const hasStatus = useRef(false);
 
   async function load() {
     setError(null);
@@ -122,13 +127,20 @@ function KomIgangInner() {
       OnboardingStatus & { error?: string }
     >("/v1/association/onboarding-status");
     if (!ok) {
-      setError(
-        data?.error ?? tFill(t.loadFailed, { status: httpStatus })
-      );
+      // En omladdning vid fokus som misslyckas ska inte ta bort det som redan
+      // syns, till exempel lagen som skrivits in i snabbstarten.
+      if (!hasStatus.current) {
+        setError(data?.error ?? tFill(t.loadFailed, { status: httpStatus }));
+      }
       setLoading(false);
       return;
     }
-    setStatus(data as OnboardingStatus);
+    const next = data as OnboardingStatus;
+    hasStatus.current = true;
+    setStatus(next);
+    setShowQuickStart(
+      (prev) => prev ?? !next.steps.some((s) => s.id === "team" && s.completed)
+    );
     setLoading(false);
   }
 
@@ -184,9 +196,24 @@ function KomIgangInner() {
             : t.title}
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">
-          {status.completed ? t.completedBody : t.introBody}
+          {status.completed
+            ? t.completedBody
+            : showQuickStart
+              ? t.introQuickStart
+              : t.introBody}
         </p>
       </header>
+
+      {showQuickStart ? (
+        <AssociationQuickStart
+          hasCampaign={status.steps.some((s) => s.id === "campaign" && s.completed)}
+          approved={
+            status.orgApproved ??
+            status.steps.some((s) => s.id === "approval" && s.completed)
+          }
+          onDone={() => void load()}
+        />
+      ) : null}
 
       <Card>
         <CardContent className="space-y-3 p-5">

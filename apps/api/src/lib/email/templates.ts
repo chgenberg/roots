@@ -4,6 +4,19 @@ const BRAND_COLOR = "#1C1410";
 
 export type EmailLocale = "sv" | "en";
 
+/**
+ * Text som användare skrivit in (namn, förening, lag) hamnar i mejl från
+ * vår domän. Den tvättas så att ingen kan lägga in egna länkar eller HTML.
+ */
+function esc(value: string | null | undefined): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function siteUrl(): string {
   return resolveCanonicalSiteUrl();
 }
@@ -100,7 +113,7 @@ export function welcomeEmail(
       subject: `Welcome to Roots, ${name}!`,
       html: wrap(
         `
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Welcome, ${name}!</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Welcome, ${esc(name)}!</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
         You are now registered as a <strong>${roleLabel}</strong> with Roots.
       </p>
@@ -138,7 +151,7 @@ export function welcomeEmail(
   return {
     subject: `Välkommen till Roots, ${name}!`,
     html: wrap(`
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Välkommen, ${name}!</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Välkommen, ${esc(name)}!</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
         Du är nu registrerad som <strong>${roleLabel}</strong> hos Roots.
       </p>
@@ -204,7 +217,7 @@ export function orderConfirmationEmail(params: {
       subject: `Order confirmation — ${orderShortId}`,
       html: wrap(
         `
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Thank you for your order, ${params.customerName}!</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Thank you for your order, ${esc(params.customerName)}!</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 8px">
         Order number: <strong>${orderShortId}</strong>
       </p>
@@ -263,7 +276,7 @@ export function orderConfirmationEmail(params: {
   return {
     subject: `Orderbekräftelse — ${orderShortId}`,
     html: wrap(`
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Tack för din beställning, ${params.customerName}!</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Tack för din beställning, ${esc(params.customerName)}!</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 8px">
         Ordernummer: <strong>${orderShortId}</strong>
       </p>
@@ -329,12 +342,12 @@ export function teamLeaderInviteEmail(params: {
       html: wrap(
         `
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        You are invited to lead ${params.teamName}
+        You are invited to lead ${esc(params.teamName)}
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        ${params.inviterName} from <strong>${params.orgName}</strong> has invited
+        ${esc(params.inviterName)} from <strong>${esc(params.orgName)}</strong> has invited
         you to be team leader for the campaign
-        <strong>${params.campaignName}</strong>.
+        <strong>${esc(params.campaignName)}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
         As team leader you invite sellers to your team, track results and
@@ -358,12 +371,12 @@ export function teamLeaderInviteEmail(params: {
     subject: `Du är inbjuden att leda ${params.teamName} — ${params.orgName}`,
     html: wrap(`
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        Du är inbjuden att leda ${params.teamName}
+        Du är inbjuden att leda ${esc(params.teamName)}
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        ${params.inviterName} från <strong>${params.orgName}</strong> har bjudit in
+        ${esc(params.inviterName)} från <strong>${esc(params.orgName)}</strong> har bjudit in
         dig att vara lagansvarig för kampanjen
-        <strong>${params.campaignName}</strong>.
+        <strong>${esc(params.campaignName)}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
         Som lagansvarig bjuder du in säljare till ditt lag, följer
@@ -403,12 +416,12 @@ export function teamLeaderClaimedEmail(params: {
       html: wrap(
         `
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        Done! ${params.teamName} has a team leader.
+        Done! ${esc(params.teamName)} has a team leader.
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.adminName}, <strong>${params.leaderName}</strong>
-        (${params.leaderEmail}) has accepted your invitation for the
-        campaign <strong>${params.campaignName}</strong>.
+        Hello ${esc(params.adminName)}, <strong>${esc(params.leaderName)}</strong>
+        (${esc(params.leaderEmail)}) has accepted your invitation for the
+        campaign <strong>${esc(params.campaignName)}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
         Next step: the team can start inviting sellers. You can follow
@@ -427,12 +440,12 @@ export function teamLeaderClaimedEmail(params: {
     subject: `${params.leaderName} har accepterat och leder nu ${params.teamName}`,
     html: wrap(`
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        Klart! ${params.teamName} har en lagansvarig.
+        Klart! ${esc(params.teamName)} har en lagansvarig.
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.adminName}, <strong>${params.leaderName}</strong>
-        (${params.leaderEmail}) har accepterat din inbjudan till
-        kampanjen <strong>${params.campaignName}</strong>.
+        Hej ${esc(params.adminName)}, <strong>${esc(params.leaderName)}</strong>
+        (${esc(params.leaderEmail)}) har accepterat din inbjudan till
+        kampanjen <strong>${esc(params.campaignName)}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
         Nästa steg: laget kan börja bjuda in säljare. Du följer
@@ -483,11 +496,11 @@ export function payoutPaidEmail(params: {
       html: wrap(
         `
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        ${amountLabel} is on its way to ${params.orgName}
+        ${amountLabel} is on its way to ${esc(params.orgName)}
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.adminName}, today (${dateFmt}) we paid out your share
-        for the campaign <strong>${params.campaignName}</strong>.
+        Hello ${esc(params.adminName)}, today (${dateFmt}) we paid out your share
+        for the campaign <strong>${esc(params.campaignName)}</strong>.
       </p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
         <tr>
@@ -502,7 +515,7 @@ export function payoutPaidEmail(params: {
           params.paymentReference
             ? `<tr>
                  <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Reference</td>
-                 <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${params.paymentReference}</td>
+                 <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${esc(params.paymentReference)}</td>
                </tr>`
             : ""
         }
@@ -525,11 +538,11 @@ export function payoutPaidEmail(params: {
     subject: `Utbetalning ${amountSek} kr från Roots — ${params.campaignName}`,
     html: wrap(`
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        ${amountSek} kr är på väg till ${params.orgName}
+        ${amountSek} kr är på väg till ${esc(params.orgName)}
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.adminName}, vi har idag (${dateFmt}) betalat ut er andel
-        för kampanjen <strong>${params.campaignName}</strong>.
+        Hej ${esc(params.adminName)}, vi har idag (${dateFmt}) betalat ut er andel
+        för kampanjen <strong>${esc(params.campaignName)}</strong>.
       </p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
         <tr>
@@ -544,7 +557,7 @@ export function payoutPaidEmail(params: {
           params.paymentReference
             ? `<tr>
                  <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Referens</td>
-                 <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${params.paymentReference}</td>
+                 <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${esc(params.paymentReference)}</td>
                </tr>`
             : ""
         }
@@ -590,7 +603,7 @@ export function deletionRequestEmail(params: {
         We have received your request
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.name}, we have registered that you want to delete your
+        Hello ${esc(params.name)}, we have registered that you want to delete your
         Roots account. We will delete the account on <strong>${dateFmt}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
@@ -623,7 +636,7 @@ export function deletionRequestEmail(params: {
         Vi har tagit emot din begäran
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.name}, vi har registrerat att du vill radera ditt
+        Hej ${esc(params.name)}, vi har registrerat att du vill radera ditt
         Roots-konto. Vi raderar kontot <strong>${dateFmt}</strong>.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
@@ -668,7 +681,7 @@ export function deletionCancelledEmail(params: {
         Everything is as usual
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.name}, we have cancelled the deletion of your
+        Hello ${esc(params.name)}, we have cancelled the deletion of your
         Roots account. You can continue using the account as usual.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 0">
@@ -689,7 +702,7 @@ export function deletionCancelledEmail(params: {
         Allt är som vanligt
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.name}, vi har avbrutit raderingen av ditt
+        Hej ${esc(params.name)}, vi har avbrutit raderingen av ditt
         Roots-konto. Du kan fortsätta använda kontot som vanligt.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 0">
@@ -724,7 +737,7 @@ export function memberInviteEmail(params: {
         Welcome to Roots
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.name}, ${params.orgName} has invited you to their
+        Hello ${esc(params.name)}, ${esc(params.orgName)} has invited you to their
         Roots portal. Choose a password to get started.
       </p>
       <a href="${params.inviteUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
@@ -748,7 +761,7 @@ export function memberInviteEmail(params: {
         Välkommen till Roots
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.name}, ${params.orgName} har bjudit in dig till sin
+        Hej ${esc(params.name)}, ${esc(params.orgName)} har bjudit in dig till sin
         Roots-portal. Välj ett lösenord för att komma igång.
       </p>
       <a href="${params.inviteUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
@@ -786,9 +799,9 @@ export function guardianConsentNoticeEmail(params: {
         Consent has been given in your name
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.guardianName}, <strong>${params.sellerName}</strong> has
-        registered as a seller in ${params.teamName}
-        (${params.associationName}) and stated that you, as their guardian,
+        Hello ${esc(params.guardianName)}, <strong>${esc(params.sellerName)}</strong> has
+        registered as a seller in ${esc(params.teamName)}
+        (${esc(params.associationName)}) and stated that you, as their guardian,
         approve this.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
@@ -819,9 +832,9 @@ export function guardianConsentNoticeEmail(params: {
         Ett samtycke har lämnats i ditt namn
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.guardianName}, <strong>${params.sellerName}</strong> har
-        registrerat sig som säljare i ${params.teamName}
-        (${params.associationName}) och angett att du som vårdnadshavare
+        Hej ${esc(params.guardianName)}, <strong>${esc(params.sellerName)}</strong> har
+        registrerat sig som säljare i ${esc(params.teamName)}
+        (${esc(params.associationName)}) och angett att du som vårdnadshavare
         godkänner det.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
@@ -860,7 +873,7 @@ export function passwordResetEmail(params: {
         Reset your password
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${params.name}, someone has requested a password reset for
+        Hello ${esc(params.name)}, someone has requested a password reset for
         your Roots account. Click the button below to choose a new one.
       </p>
       <a href="${params.resetUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
@@ -884,7 +897,7 @@ export function passwordResetEmail(params: {
         Återställ ditt lösenord
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${params.name}, någon har begärt en återställning av lösenordet
+        Hej ${esc(params.name)}, någon har begärt en återställning av lösenordet
         för ditt Roots-konto. Klicka på knappen nedan för att välja ett nytt.
       </p>
       <a href="${params.resetUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
@@ -912,9 +925,9 @@ export function milestoneEmail(params: {
       subject: `${params.teamName} — ${params.milestoneLabel}`,
       html: wrap(
         `
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${params.milestoneLabel}</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${esc(params.milestoneLabel)}</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Congratulations <strong>${params.teamName}</strong>! You have reached a new milestone.
+        Congratulations <strong>${esc(params.teamName)}</strong>! You have reached a new milestone.
       </p>
       <div style="background:#f9f7f5;border-radius:8px;padding:16px;text-align:center;margin:0 0 24px">
         <p style="margin:0;color:#888;font-size:13px">Total sales</p>
@@ -930,15 +943,57 @@ export function milestoneEmail(params: {
   return {
     subject: `${params.teamName} — ${params.milestoneLabel}`,
     html: wrap(`
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${params.milestoneLabel}</h2>
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${esc(params.milestoneLabel)}</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Grattis <strong>${params.teamName}</strong>! Ni har nått en ny milstolpe.
+        Grattis <strong>${esc(params.teamName)}</strong>! Ni har nått en ny milstolpe.
       </p>
       <div style="background:#f9f7f5;border-radius:8px;padding:16px;text-align:center;margin:0 0 24px">
         <p style="margin:0;color:#888;font-size:13px">Total försäljning</p>
         <p style="margin:4px 0 0;font-size:24px;font-weight:700;color:${BRAND_COLOR}">${params.totalSales}</p>
       </div>
       <p style="color:#444;line-height:1.6;margin:0">Fortsätt det fantastiska arbetet!</p>
+    `),
+  };
+}
+
+/**
+ * Besked till föreningen när Roots har godkänt den. Utan det väntar
+ * föreningen utan att veta att butiken nu kan ta emot betalningar.
+ */
+export function associationApprovedEmail(params: {
+  contactName: string | null;
+  orgName: string;
+  dashboardUrl: string;
+  invitesSent: number;
+  campaignActivated: boolean;
+}): { subject: string; html: string } {
+  const greeting = params.contactName
+    ? `Hej ${esc(params.contactName.split(" ")[0])}!`
+    : "Hej!";
+  const invitesLine =
+    params.invitesSent > 0
+      ? `<p style="color:#444;line-height:1.6;margin:0 0 16px">
+        Vi har skickat inbjudan till ${params.invitesSent === 1 ? "lagledaren" : `${params.invitesSent} lagledare`}.
+        När de har skapat sina konton bjuder de in sina spelare.
+      </p>`
+      : `<p style="color:#444;line-height:1.6;margin:0 0 16px">
+        Nästa steg är att lägga upp lagen som ska sälja och bjuda in lagledarna.
+      </p>`;
+  return {
+    subject: `${params.orgName} är godkänd – nu kan ni sälja Roots`,
+    html: wrap(`
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${greeting}</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        Vi har gått igenom uppgifterna och <strong>${esc(params.orgName)}</strong> är godkänd.
+        ${params.campaignActivated ? "Er försäljning är startad och butikerna kan ta emot beställningar." : "Nu kan ni starta er försäljning."}
+      </p>
+      ${invitesLine}
+      <a href="${params.dashboardUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Till föreningens sida
+      </a>
+      <p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">
+        Frågor? Svara på det här mejlet eller skriv till hej@roots.nu.
+      </p>
     `),
   };
 }

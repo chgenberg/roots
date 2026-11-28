@@ -33,6 +33,8 @@ import {
   Send,
   Inbox,
   Network,
+  ListChecks,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -87,25 +89,35 @@ function buildSalesNav(t: (typeof portalDict)[Locale]): NavItem[] {
   ];
 }
 
-function buildAdminNav(t: (typeof portalDict)[Locale]): NavItem[] {
-  return [
-    { href: "/portal", label: t.navOverview, icon: LayoutDashboard },
-    { href: "/portal/granskning", label: t.navReview, icon: ShieldAlert },
-    { href: "/portal/feedback", label: t.navFeedback, icon: Inbox },
-    { href: "/portal/utbetalningar", label: t.navPayouts, icon: FileText },
-    { href: "/portal/kundordrar", label: t.navCustomerOrders, icon: PackageCheck },
-    { href: "/portal/klubbar", label: t.navAllClubs, icon: Building2 },
-    { href: "/portal/lead-mejl", label: t.navLeadMail, icon: Send },
-    { href: "/portal/saljare", label: t.navSellers, icon: Users },
-    { href: "/portal/bestallningar", label: t.navOrders, icon: ShoppingCart },
-    { href: "/portal/statistik", label: t.navKpiStats, icon: BarChart3 },
-    { href: "/portal/trafik", label: t.navTraffic, icon: Radio },
-    { href: "/portal/system", label: t.navSystem, icon: Activity },
-    { href: "/portal/agenten", label: t.navAgenten, icon: Network },
-    { href: "/portal/audit-log", label: t.navAuditLog, icon: ShieldCheck },
-    { href: "/portal/ai", label: t.navAi, icon: MessageCircle },
-    { href: "/portal/installningar", label: t.navSettings, icon: Settings },
-  ];
+type NavSections = { main: NavItem[]; more: NavItem[] };
+
+/**
+ * Intern admin startar på Idag och har det dagliga arbetet i huvudmenyn.
+ * Resten ligger under "Mer" så att sidorna fortfarande nås.
+ */
+function buildAdminNav(t: (typeof portalDict)[Locale]): NavSections {
+  return {
+    main: [
+      { href: "/portal", label: t.navToday, icon: ListChecks },
+      { href: "/portal/kundordrar", label: t.navCustomerOrders, icon: PackageCheck },
+      { href: "/portal/utbetalningar", label: t.navPayouts, icon: FileText },
+      { href: "/portal/granskning", label: t.navReview, icon: ShieldAlert },
+      { href: "/portal/klubbar", label: t.navAssociations, icon: Building2 },
+      { href: "/portal/lead-mejl", label: t.navLeadMail, icon: Send },
+      { href: "/portal/statistik", label: t.navStats, icon: BarChart3 },
+      { href: "/portal/agenten", label: t.navAgenten, icon: Network },
+      { href: "/portal/installningar", label: t.navSettings, icon: Settings },
+    ],
+    more: [
+      { href: "/portal/feedback", label: t.navFeedback, icon: Inbox },
+      { href: "/portal/saljare", label: t.navSellers, icon: Users },
+      { href: "/portal/bestallningar", label: t.navOrders, icon: ShoppingCart },
+      { href: "/portal/trafik", label: t.navTraffic, icon: Radio },
+      { href: "/portal/system", label: t.navSystem, icon: Activity },
+      { href: "/portal/audit-log", label: t.navAuditLog, icon: ShieldCheck },
+      { href: "/portal/ai", label: t.navAi, icon: MessageCircle },
+    ],
+  };
 }
 
 /**
@@ -141,22 +153,53 @@ function MfaEnrollmentBanner() {
   );
 }
 
-function getNavItems(role: string, t: (typeof portalDict)[Locale]): NavItem[] {
-  if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER") return buildClubNav(t);
+function getNavSections(role: string, t: (typeof portalDict)[Locale]): NavSections {
+  if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER") return { main: buildClubNav(t), more: [] };
   if (role === "SALES_REP") {
     // Säljarens siffror ligger på Pipeline. /portal/statistik bygger på
     // orderintäkter som en säljare inte äger — API:et svarar 403 för rollen,
     // så länken ledde till en sida som aldrig kunde fyllas med data.
-    return buildSalesNav(t).filter((i) => i.href !== "/portal/statistik");
+    return {
+      main: buildSalesNav(t).filter((i) => i.href !== "/portal/statistik"),
+      more: [],
+    };
   }
-  if (role === "SALES_ADMIN") return buildSalesNav(t);
+  if (role === "SALES_ADMIN") return { main: buildSalesNav(t), more: [] };
   return buildAdminNav(t);
 }
+
+const NO_NAV: NavSections = { main: [], more: [] };
 
 function getRoleLabel(role: string, t: (typeof portalDict)[Locale]) {
   if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER") return t.roleClub;
   if (role === "SALES_REP" || role === "SALES_ADMIN") return t.roleSeller;
   return t.roleAdmin;
+}
+
+function NavLink({
+  item,
+  active,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  onNavigate: () => void;
+}) {
+  return (
+    <LocaleLink
+      href={item.href}
+      onClick={onNavigate}
+      className={cn(
+        "flex items-center gap-3 rounded-lg border-l-2 py-2 pl-3 pr-3 text-sm transition-colors",
+        active
+          ? "border-inverse-surface bg-brand-50 font-medium text-foreground"
+          : "border-transparent text-muted-foreground hover:bg-brand-50/50 hover:text-foreground"
+      )}
+    >
+      <item.icon className="h-4 w-4" />
+      {item.label}
+    </LocaleLink>
+  );
 }
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
@@ -216,10 +259,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   }, [router, href]);
   useCrossTabLogout(onCrossTabLogout);
 
-  const navItems = useMemo(
-    () => (user ? getNavItems(user.role, t) : []),
+  const nav = useMemo(
+    () => (user ? getNavSections(user.role, t) : NO_NAV),
     [user, t]
   );
+  const navItems = useMemo(() => [...nav.main, ...nav.more], [nav]);
+  const isActive = (item: NavItem) =>
+    item.href === "/portal" ? barePath === "/portal" : barePath.startsWith(item.href);
+  // "Mer" står öppen när sidan man är på ligger där, tills man själv fäller ihop den.
+  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
+  const showMore = moreOpen ?? nav.more.some(isActive);
   const pageTitle = titleFromNav(pathname || "/", navItems, "Portal");
   useDocumentTitle(pageTitle);
 
@@ -299,28 +348,40 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="flex-1 space-y-0.5 px-3 py-4" aria-label={c.mainMenu}>
-            {navItems.map((item) => {
-              const active =
-                item.href === "/portal"
-                  ? barePath === "/portal"
-                  : barePath.startsWith(item.href);
-              return (
-                <LocaleLink
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg border-l-2 py-2 pl-3 pr-3 text-sm transition-colors",
-                    active
-                      ? "border-inverse-surface bg-brand-50 font-medium text-foreground"
-                      : "border-transparent text-muted-foreground hover:bg-brand-50/50 hover:text-foreground"
-                  )}
+            {nav.main.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                active={isActive(item)}
+                onNavigate={closeSidebar}
+              />
+            ))}
+            {nav.more.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(!showMore)}
+                  aria-expanded={showMore}
+                  aria-controls="portal-nav-more"
+                  className="mt-2 flex w-full items-center gap-3 rounded-lg border-l-2 border-transparent py-2 pl-3 pr-3 text-sm text-muted-foreground transition-colors hover:bg-brand-50/50 hover:text-foreground"
                 >
-                  <item.icon className="h-4 w-4" />
-                  {item.label}
-                </LocaleLink>
-              );
-            })}
+                  <ChevronDown
+                    className={cn("h-4 w-4 transition-transform", showMore ? "rotate-0" : "-rotate-90")}
+                  />
+                  {t.navMore}
+                </button>
+                <div id="portal-nav-more" hidden={!showMore} className="space-y-0.5">
+                  {nav.more.map((item) => (
+                    <NavLink
+                      key={item.href}
+                      item={item}
+                      active={isActive(item)}
+                      onNavigate={closeSidebar}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </nav>
 
           <div className="border-t border-border px-4 py-3">

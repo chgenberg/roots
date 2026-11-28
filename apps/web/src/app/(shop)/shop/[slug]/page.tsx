@@ -16,11 +16,13 @@ import {
   Loader2,
   Package,
   AlertCircle,
+  Heart,
 } from "lucide-react";
+import { offeredDeliveryTypes } from "@roots/contracts";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { useCart } from "@/lib/use-cart";
+import { cartQueryString, useCart } from "@/lib/use-cart";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/json-ld";
 import { LocaleLink } from "@/components/locale-link";
 import { formatKr } from "@/lib/format";
@@ -30,9 +32,16 @@ import {
   byCatalogOrder,
   bundlePartsPrice,
   isBundleSlug,
+  BUNDLE_SKU,
   BUNDLE_SLUG,
   PACKAGE_SLUGS,
 } from "@/lib/product-catalog";
+import {
+  clubShareOre,
+  closedReasonText,
+  formatDayMonth,
+  type ShopClosedReason,
+} from "@/lib/shop-ordering";
 import { shop } from "@/i18n/dictionaries/shop";
 import { products, type ProductCopy } from "@/i18n/dictionaries/products";
 import { tFill } from "@/i18n/format";
@@ -89,11 +98,19 @@ interface ShopData {
     name: string;
     story: string;
     description: string;
+    startDate?: string;
+    endDate?: string;
+    deliveryDate?: string | null;
     goalType: string;
     goalValue: number;
     deliveryType: string;
     status: string;
   } | null;
+  /** Kassans spärrar räknade av API:t. Saknas fältet gäller kampanjens status. */
+  acceptsOrders?: boolean;
+  closedReason?: ShopClosedReason | null;
+  /** Föreningens andel av varupriset i procent, för visning. */
+  clubSharePercent?: number;
   shipping?: {
     homeDeliveryAvailable: boolean;
     homeDeliveryFeeOre: number | null;
@@ -116,7 +133,13 @@ export default function SellerShopPage() {
   const [shopData, setShopData] = useState<ShopData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const { cart, update: updateCart, totalItems, toQueryString } = useCart(slug);
+  const {
+    cart,
+    update: updateCart,
+    ensureItem,
+    totalItems,
+    toQueryString,
+  } = useCart(slug);
 
   useEffect(() => {
     async function load() {
@@ -168,38 +191,21 @@ export default function SellerShopPage() {
     return saving;
   }, [sortedProducts]);
 
-  // Shop accepts orders only while the campaign is ACTIVE. Showing the
-  // campaign card and products is fine in any status so supporters can
-  // learn about the cause, but the CTA must be gated to prevent a failed
-  // checkout surfacing only at payment time.
-  const campaignStatus = shopData?.campaign?.status ?? null;
-  const campaignAcceptsOrders = campaignStatus === "ACTIVE";
+  // Snabbköpet: Premiumpaketet, annars kampanjens dyraste paket.
+  const quickBuyProduct = useMemo(() => {
+    const list = shopData?.products ?? [];
+    return (
+      list.find((p) => p.sku === BUNDLE_SKU) ??
+      list
+        .filter((p) => isBundleSlug(p.slug))
+        .sort((a, b) => b.priceOre - a.priceOre)[0] ??
+      null
+    );
+  }, [shopData?.products]);
 
-  const campaignGoal = shopData?.campaign?.goalValue ?? 0;
-  const isPackageGoal = shopData?.campaign?.goalType === "PACKAGES";
-  const campaignProgress =
-    campaignGoal > 0
-      ? Math.min(
-          100,
-          Math.round(
-            isPackageGoal
-              ? ((shopData?.stats.orderCount ?? 0) / campaignGoal) * 100
-              : ((shopData?.stats.totalSoldOre ?? 0) / (campaignGoal * 100)) *
-                  100
-          )
-        )
-      : null;
-  const sellerGoal = shopData?.seller.individualGoal ?? 0;
-  const sellerProgress =
-    sellerGoal > 0
-      ? Math.min(
-          100,
-          Math.round(
-            ((shopData?.stats.totalSoldOre ?? 0) / (sellerGoal * 100)) * 100
-          )
-        )
-      : null;
-  const goalProgress = campaignProgress ?? sellerProgress;
+  const campaignStatus = shopData?.campaign?.status ?? null;
+  const acceptsOrders =
+    shopData?.acceptsOrders ?? campaignStatus === "ACTIVE";
 
   if (loading) {
     return (
@@ -223,6 +229,28 @@ export default function SellerShopPage() {
 
   const brand = shopData.organization?.brand ?? null;
   const branded = Boolean(brand && (brand.color || brand.logoPath));
+
+  const sellerFirstName =
+    shopData.seller.displayName.trim().split(/\s+/)[0] || shopData.seller.displayName;
+  const clubName =
+    shopData.team?.name || shopData.organization?.name || t.clubFallback;
+  const sharePercent = shopData.clubSharePercent ?? null;
+  const quickBuyName = quickBuyProduct
+    ? (localizedCatalogCopy(quickBuyProduct.slug, locale)?.name ?? quickBuyProduct.name)
+        .replace(/^Roots\s+/, "")
+    : null;
+  const quickBuyCart =
+    quickBuyProduct && !(cart[quickBuyProduct.id] > 0)
+      ? { ...cart, [quickBuyProduct.id]: 1 }
+      : cart;
+
+  const offered = offeredDeliveryTypes(shopData.campaign?.deliveryType, {
+    homeDeliveryFeeOre: shopData.shipping?.homeDeliveryFeeOre ?? null,
+    freeShippingThresholdOre: shopData.shipping?.freeShippingThresholdOre ?? null,
+  });
+  const deliveryDay = offered.bulk
+    ? formatDayMonth(shopData.campaign?.deliveryDate, locale)
+    : null;
 
   return (
     <div className="min-h-screen bg-brand-50/30" style={clubThemeVars(brand)}>
@@ -256,12 +284,11 @@ export default function SellerShopPage() {
       })}
       <main
         className={`mx-auto max-w-3xl px-4 py-8 ${
-          totalItems > 0 && campaignAcceptsOrders ? "pb-32" : ""
+          totalItems > 0 && acceptsOrders ? "pb-32" : ""
         }`}
       >
-        {/* Campaign status banner — shown when the campaign is not accepting
-            orders so supporters see this up-front rather than at checkout. */}
-        {shopData.campaign && !campaignAcceptsOrders && (
+        {/* Skälet visas överst i stället för ett fel först i kassan. */}
+        {!acceptsOrders && (
           <div
             role="status"
             className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
@@ -269,9 +296,12 @@ export default function SellerShopPage() {
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-medium">
-                {campaignStatus === "ENDED" || campaignStatus === "SETTLED"
-                  ? t.campaignEnded
-                  : t.campaignNotStarted}
+                {closedReasonText(
+                  t,
+                  locale,
+                  shopData.closedReason,
+                  shopData.campaign
+                )}
               </p>
               <p className="mt-1 text-amber-900/80 dark:text-amber-100/80">
                 {t.campaignInactiveBody}
@@ -305,63 +335,121 @@ export default function SellerShopPage() {
                   })
                 : tFill(t.buyFrom, { name: shopData.seller.displayName })}
             </h1>
+
+            {acceptsOrders && quickBuyProduct && quickBuyName ? (
+              <div className="mt-5">
+                <Button
+                  size="lg"
+                  className="h-auto min-h-13 w-full whitespace-normal py-3 sm:w-auto"
+                  asChild
+                >
+                  <LocaleLink
+                    href={`/shop/${slug}/kassa?${cartQueryString(quickBuyCart)}`}
+                    onClick={() => ensureItem(quickBuyProduct.id)}
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    {tFill(t.quickBuy, {
+                      name: quickBuyName,
+                      price: formatKr(quickBuyProduct.priceOre, locale),
+                    })}
+                  </LocaleLink>
+                </Button>
+                {sharePercent !== null && (
+                  <p className="mt-3 flex items-start gap-2 text-sm font-medium">
+                    <Heart className="club-ink mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    {tFill(t.quickBuyShare, {
+                      amount: formatKr(
+                        clubShareOre(quickBuyProduct.priceOre, sharePercent),
+                        locale
+                      ),
+                      product: quickBuyName,
+                      club: clubName,
+                    })}
+                  </p>
+                )}
+                <a
+                  href="#produkter"
+                  className="mt-2 inline-block text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                  {t.otherProducts}
+                </a>
+              </div>
+            ) : acceptsOrders && sharePercent !== null ? (
+              <p className="mt-4 flex items-start gap-2 text-sm font-medium">
+                <Heart className="club-ink mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                {tFill(t.shareOfPrice, { percent: sharePercent, club: clubName })}
+              </p>
+            ) : null}
+
             {shopData.campaign?.story ? (
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
                 {shopData.campaign.story}
               </p>
             ) : shopData.campaign?.name ? (
-              <p className="mt-3 text-sm text-muted-foreground">
+              <p className="mt-5 text-sm text-muted-foreground">
                 {shopData.campaign.name}
               </p>
             ) : null}
 
-            {goalProgress !== null ? (
-              <div className="mt-6">
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium">
-                    {shopData.campaign?.name || t.goalHeading}
-                  </span>
-                  <span className="tabular-nums">{goalProgress}%</span>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-brand-100">
-                  <div
-                    className="club-meter h-full rounded-full transition-all duration-700"
-                    style={{ width: `${goalProgress}%` }}
-                  />
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {tFill(t.ordersSoFar, { count: shopData.stats.orderCount })}
+            {shopData.stats.totalSoldOre > 0 ? (
+              <div className="mt-6 rounded-xl bg-brand-50/60 px-4 py-3">
+                <p className="font-medium">
+                  {tFill(t.soldSoFar, {
+                    name: sellerFirstName,
+                    amount: formatKr(shopData.stats.totalSoldOre, locale),
+                  })}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {shopData.stats.orderCount === 1
+                    ? t.orderSoFarOne
+                    : tFill(t.ordersSoFar, { count: shopData.stats.orderCount })}
                 </p>
               </div>
+            ) : acceptsOrders ? (
+              <p className="mt-6 text-sm text-muted-foreground">
+                {tFill(t.firstCustomer, { name: sellerFirstName })}
+              </p>
             ) : null}
 
-            <p className="mt-6 text-sm text-muted-foreground">
-              {shopData.campaign?.deliveryType === "BULK" ||
-              (shopData.campaign?.deliveryType === "BOTH" &&
-                !shopData.shipping?.homeDeliveryAvailable)
-                ? t.deliveryBulk
-                : shopData.campaign?.deliveryType === "BOTH"
-                  ? t.deliveryChoice
-                  : shopData.shipping?.homeDeliveryAvailable
-                    ? t.deliveryDirect
-                    : ""}
-              {shopData.campaign?.deliveryType !== "BULK" &&
-              shopData.shipping?.homeDeliveryAvailable &&
-              shopData.shipping.homeDeliveryFeeOre &&
-              shopData.shipping.freeShippingThresholdOre
-                ? tFill(t.freeShippingOver, {
-                    amount: formatKr(
-                      shopData.shipping.freeShippingThresholdOre,
-                      locale
-                    ),
-                  })
-                : ""}
+            {shopData.campaign && (
+              <p className="mt-6 text-sm text-muted-foreground">
+                {offered.bulk && !offered.home
+                  ? t.deliveryBulk
+                  : offered.bulk && offered.home
+                    ? t.deliveryChoice
+                    : offered.home
+                      ? t.deliveryDirect
+                      : ""}
+                {offered.home &&
+                shopData.shipping?.homeDeliveryFeeOre &&
+                shopData.shipping.freeShippingThresholdOre
+                  ? tFill(t.freeShippingOver, {
+                      amount: formatKr(
+                        shopData.shipping.freeShippingThresholdOre,
+                        locale
+                      ),
+                    })
+                  : ""}
+              </p>
+            )}
+            {acceptsOrders && deliveryDay ? (
+              <p className="mt-2 text-sm font-medium">
+                {tFill(offered.home ? t.deliveryByIfBulk : t.deliveryBy, {
+                  name: sellerFirstName,
+                  date: deliveryDay,
+                })}
+              </p>
+            ) : null}
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              {t.aboutRoots}
             </p>
           </div>
         </section>
 
         {/* Products */}
-        <h2 className="mb-4 text-lg font-semibold">{t.productsHeading}</h2>
+        <h2 id="produkter" className="mb-4 scroll-mt-6 text-lg font-semibold">
+          {t.productsHeading}
+        </h2>
         <div className="grid gap-4">
           {sortedProducts.map((product) => {
             const qty = cart[product.id] || 0;
@@ -424,45 +512,41 @@ export default function SellerShopPage() {
                       {/* MASTERPLAN_01 KC6.1: qty-steppers behöver 44x44
                           så supportern (oftast på mobil) inte trycker
                           på fel knapp i shop-listan. */}
-                      <div className="flex items-center gap-1">
-                        {qty > 0 && (
+                      {acceptsOrders && (
+                        <div className="flex items-center gap-1">
+                          {qty > 0 && (
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              className="h-11 w-11"
+                              onClick={() => updateCart(product.id, -1)}
+                              aria-label={tFill(t.removeOne, {
+                                name: displayName,
+                              })}
+                            >
+                              <Minus className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {qty > 0 && (
+                            <span
+                              className="min-w-[2rem] text-center text-sm font-medium tabular-nums"
+                              aria-live="polite"
+                              aria-atomic="true"
+                            >
+                              {qty}
+                            </span>
+                          )}
                           <Button
                             size="icon"
-                            variant="outline"
+                            variant={qty > 0 ? "outline" : "default"}
                             className="h-11 w-11"
-                            onClick={() => updateCart(product.id, -1)}
-                            disabled={!campaignAcceptsOrders}
-                            aria-label={tFill(t.removeOne, {
-                              name: displayName,
-                            })}
+                            onClick={() => updateCart(product.id, 1)}
+                            aria-label={tFill(t.addOne, { name: displayName })}
                           >
-                            <Minus className="h-4 w-4" />
+                            <Plus className="h-4 w-4" />
                           </Button>
-                        )}
-                        {qty > 0 && (
-                          <span
-                            className="min-w-[2rem] text-center text-sm font-medium tabular-nums"
-                            aria-live="polite"
-                            aria-atomic="true"
-                          >
-                            {qty}
-                          </span>
-                        )}
-                        <Button
-                          size="icon"
-                          variant={qty > 0 ? "outline" : "default"}
-                          className="h-11 w-11"
-                          onClick={() => updateCart(product.id, 1)}
-                          disabled={!campaignAcceptsOrders}
-                          aria-label={
-                            campaignAcceptsOrders
-                              ? tFill(t.addOne, { name: displayName })
-                              : t.campaignInactiveAria
-                          }
-                        >
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      </div>
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </div>
@@ -473,7 +557,7 @@ export default function SellerShopPage() {
       </main>
 
       {/* Sticky cart bar */}
-      {totalItems > 0 && campaignAcceptsOrders && (
+      {totalItems > 0 && acceptsOrders && (
         <div
           className="fixed inset-x-0 bottom-0 border-t bg-background/95 backdrop-blur-sm"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}

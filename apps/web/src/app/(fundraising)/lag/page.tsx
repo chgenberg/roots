@@ -178,6 +178,8 @@ export default function TeamDashboard() {
         </p>
       </div>
 
+      <NotStartedCard sellers={sellers} />
+
       <ForestHero
         label={t.teamEarnings}
         value={formatKr(teamEarnings, locale)}
@@ -207,6 +209,7 @@ export default function TeamDashboard() {
         <TeamInviteCard
           inviteUrl={inviteUrl}
           campaignName={data.campaign?.name || data.team?.name || ""}
+          collapsed={sellers.length > 0}
         />
       )}
 
@@ -234,8 +237,6 @@ export default function TeamDashboard() {
           </CardContent>
         </Card>
       </div>
-
-      <NotStartedCard sellers={sellers} />
 
       {/* Seller leaderboard */}
       <Card>
