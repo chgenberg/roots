@@ -3,6 +3,7 @@ import { ClubLogos } from "@/components/sections/club-logos";
 import { ForForeningar } from "@/components/sections/for-foreningar";
 import { DemoTeaser } from "@/components/sections/demo-teaser";
 import { WelcomeBack } from "@/components/welcome-back";
+import { FilmLauncher } from "@/components/film-launcher";
 import { ProductsPreview } from "@/components/sections/products-preview";
 import { PackageShowcase } from "@/components/sections/package-showcase";
 import { Gamification } from "@/components/sections/gamification";
@@ -52,6 +53,7 @@ export default async function Home() {
       <PackageShowcase id="paket" className="bg-brand-50/40" />
       <Gamification />
       <WelcomeBack />
+      <FilmLauncher />
     </>
   );
 }
