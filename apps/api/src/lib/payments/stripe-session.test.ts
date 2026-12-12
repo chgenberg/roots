@@ -49,4 +49,45 @@ describe("createCheckoutSession", () => {
       )
     ).toBe(true);
   });
+
+  it("erbjuder bara kort, oavsett vad som är påslaget på Stripe-kontot", async () => {
+    await createCheckoutSession({
+      orderId: "order-2",
+      customerEmail: "kund@example.com",
+      locale: "sv",
+      lineItems: [{ name: "Roots Basicpaket", quantity: 1, unitAmountOre: 29_900 }],
+      successUrl: "https://roots.nu/ok",
+      cancelUrl: "https://roots.nu/avbrutet",
+      metadata: { site: "https://roots.nu" },
+    });
+
+    const params = create.mock.calls[0]![0];
+    expect(params.payment_method_types).toEqual(["card"]);
+    // Automatiska betalsätt och en egen lista går inte ihop hos Stripe.
+    expect(params.automatic_payment_methods).toBeUndefined();
+    expect(params.payment_method_configuration).toBeUndefined();
+  });
+
+  it("skapar en låtsassession i stubbläge utan att anropa Stripe", async () => {
+    delete process.env.STRIPE_SECRET_KEY;
+    const previousStub = process.env.ROOTS_STRIPE_STUB;
+    process.env.ROOTS_STRIPE_STUB = "true";
+    try {
+      const session = await createCheckoutSession({
+        orderId: "order-3",
+        customerEmail: "kund@example.com",
+        locale: "sv",
+        lineItems: [{ name: "Roots Basicpaket", quantity: 1, unitAmountOre: 29_900 }],
+        successUrl: "https://roots.nu/ok",
+        cancelUrl: "https://roots.nu/avbrutet",
+        metadata: { site: "https://roots.nu" },
+      });
+      expect(session.sessionId).toMatch(/^cs_test_stub_/);
+      expect(session.checkoutUrl).toBe("https://roots.nu/ok");
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      if (previousStub === undefined) delete process.env.ROOTS_STRIPE_STUB;
+      else process.env.ROOTS_STRIPE_STUB = previousStub;
+    }
+  });
 });

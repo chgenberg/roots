@@ -4,8 +4,15 @@
  * Datumet ska bumpas när /villkor eller /integritet ändras i sak. Ordern
  * sparar strängen, så vi kan svara på "vad godkände den här kunden?" även
  * efter att sidorna skrivits om.
+ *
+ * Samma datum ska stå som "Senast uppdaterad" på /villkor (`villkor.updated`
+ * i webbens ordbok `pages.ts`, svenska och engelska). Ändra båda samtidigt.
+ *
+ * 2026-12-12: leverans beskrivs som samlad leverans i första hand och
+ * hemleverans bara när den erbjuds i kassan; tvister hänvisas till ARN.
+ * 2026-08-01: föregående version.
  */
-export const TERMS_VERSION = "2026-08-01";
+export const TERMS_VERSION = "2026-12-12";
 
 /**
  * Version av målsmanssamtycket för säljare under 18. Samma resonemang:

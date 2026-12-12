@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { getBankIdAdapter, bankIdMode } from "../lib/bankid/adapter";
 import { childLogger } from "../lib/logger";
+import { clientIpFromHeaders, getClientIp } from "../lib/client-ip";
 import {
   bankidStartRateLimit,
   bankidCollectRateLimit,
@@ -19,8 +20,7 @@ async function enforceBankIdRateLimit(
   c: Context,
   kind: "start" | "collect",
 ): Promise<Response | null> {
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = kind === "collect"
     ? await bankidCollectRateLimit(ip)
     : await bankidStartRateLimit(ip);
@@ -46,8 +46,7 @@ bankid.post("/auth/start", async (c) => {
   if (limited) return limited;
 
   const locale = resolveUiLocale(c);
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+  const ip = clientIpFromHeaders((name) => c.req.header(name)) ?? "127.0.0.1";
 
   try {
     const adapter = getBankIdAdapter();

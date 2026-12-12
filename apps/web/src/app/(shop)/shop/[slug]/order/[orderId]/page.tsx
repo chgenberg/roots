@@ -14,10 +14,12 @@ import {
   ArrowLeft,
 } from "lucide-react";
 
+import { publicSellerName } from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { formatKr } from "@/lib/format";
+import { formatKrExact } from "@/lib/association-overview";
 import { shop } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
@@ -29,6 +31,8 @@ interface OrderData {
   status: string;
   totalOre: number;
   shippingOre: number;
+  /** Det som gått tillbaka till kortet. 0 när inget återbetalats. */
+  refundedOre?: number;
   customerName: string;
   deliveryType: string;
   createdAt: string;
@@ -165,6 +169,7 @@ function OrderStatusPageInner() {
     order.status === "REFUNDED";
   const isPending = order.status === "PENDING" || order.status === "DRAFT";
   const currentStep = getStepIndex(order.status);
+  const refundedOre = order.refundedOre ?? 0;
 
   return (
     <div className="min-h-screen bg-brand-50/30">
@@ -263,7 +268,9 @@ function OrderStatusPageInner() {
                   <p className="text-xs text-muted-foreground mt-2">
                     {t.seller}
                   </p>
-                  <p className="text-sm font-medium">{order.sellerName}</p>
+                  <p className="text-sm font-medium">
+                    {publicSellerName(order.sellerName)}
+                  </p>
                 </>
               )}
               <p className="text-xs text-muted-foreground mt-2">{t.ordered}</p>
@@ -299,11 +306,30 @@ function OrderStatusPageInner() {
                 </div>
               )}
               <div className="flex items-center justify-between pt-2">
-                <span className="font-semibold">{t.total}</span>
+                <span className="font-semibold">
+                  {refundedOre > 0 ? t.paid : t.total}
+                </span>
                 <span className="text-lg font-bold">
                   {formatKr(order.totalOre, locale)}
                 </span>
               </div>
+              {refundedOre > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">{t.refunded}</span>
+                    <span className="font-medium">
+                      −{formatKrExact(refundedOre, locale)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">{t.afterRefund}</span>
+                    <span className="font-medium">
+                      {formatKrExact(Math.max(0, order.totalOre - refundedOre), locale)}
+                    </span>
+                  </div>
+                  <p className="pt-1 text-xs text-muted-foreground">{t.refundNote}</p>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>

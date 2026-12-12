@@ -46,6 +46,33 @@ function fmtMoney(ore: number, locale: EmailLocale): string {
   return `${amount.toLocaleString("sv-SE")} kr`;
 }
 
+/** Beloppet med två decimaler, utan enhet: 558,25 / 558.25. */
+function fmtAmountExact(ore: number, locale: EmailLocale): string {
+  return (ore / 100).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** Belopp med ören och enhet, för moms och belopp exkl. moms: 319,20 kr. */
+function fmtMoneyExact(ore: number, locale: EmailLocale): string {
+  const amount = fmtAmountExact(ore, locale);
+  return locale === "en" ? `${amount} SEK` : `${amount} kr`;
+}
+
+/** Ett kalenderdatum (ÅÅÅÅ-MM-DD) som "15 januari 2027", utan tidszonsglidning. */
+function fmtCalendarDate(isoDate: string, locale: EmailLocale): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+  return date.toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function fmtDate(date: Date, locale: EmailLocale): string {
   return date.toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
     day: "numeric",
@@ -174,6 +201,20 @@ export function orderConfirmationEmail(params: {
   items: Array<{ name: string; qty: number; unitPriceOre: number }>;
   /** Frakt vid hemleverans. Visas som egen rad när kunden betalat frakt. */
   shippingOre?: number;
+  /** Samlad leverans via laget (BULK) eller hemleverans (DIRECT). */
+  deliveryType?: "BULK" | "DIRECT";
+  /** Adressen vid hemleverans. */
+  shippingAddress?: {
+    line1: string | null;
+    line2: string | null;
+    postalCode: string | null;
+    city: string | null;
+  } | null;
+  /** Säljarens förnamn och initial (`publicSellerName`), aldrig hela namnet. */
+  sellerName?: string | null;
+  teamName?: string | null;
+  /** Kampanjens leveransdatum till laget (ÅÅÅÅ-MM-DD), när det är satt. */
+  deliveryDate?: string | null;
   /**
    * P1.5 (audit 2026-05-26): signerad token som låser order-status-
    * länken till just den här kunden. Utan token är endpointen 401:ad.
@@ -182,7 +223,10 @@ export function orderConfirmationEmail(params: {
   locale?: EmailLocale;
 }): { subject: string; html: string } {
   const locale = params.locale ?? "sv";
+  const en = locale === "en";
   const orderShortId = params.orderId.slice(0, 8);
+  // MASTERPLAN_01 KC4: explicit momsrad. Svensk standardmoms 25 % på
+  // hårvård. Moms och belopp exkl. moms visas med ören.
   const vatOre = vatOfGrossOre(params.totalOre);
   const totalExVatOre = params.totalOre - vatOre;
   const url = siteUrl();
@@ -193,125 +237,140 @@ export function orderConfirmationEmail(params: {
   const orderUrl = `${url}${orderPath}?t=${encodeURIComponent(params.viewToken)}`;
   const termsPath = withLocalePath("/villkor", locale);
   const shippingOre = params.shippingOre ?? 0;
-  const shippingRow =
-    shippingOre > 0
-      ? `<tr>
-          <td style="padding:4px 0;color:#666;font-size:13px">${locale === "en" ? "Shipping, home delivery" : "Frakt, hemleverans"}</td>
-          <td style="padding:4px 0;text-align:right;color:#666;font-size:13px">${fmtMoney(shippingOre, locale)}</td>
-        </tr>`
-      : "";
+  const t = en
+    ? {
+        subject: "Order confirmation",
+        thanks: "Thank you for your order",
+        orderNumber: "Order number",
+        product: "Product",
+        qty: "Qty",
+        sum: "Total",
+        shipping: "Shipping, home delivery",
+        exVat: "Subtotal excl. VAT",
+        vat: "VAT (25%)",
+        totalPaid: "Total paid",
+        seller: "Seller",
+        team: "Team",
+        delivery: "Delivery",
+        bulk: "Group delivery via the team. You get your order from the seller or the team.",
+        direct: "Home delivery",
+        directTo: "Home delivery to",
+        deliveryDate: "Planned delivery to the team",
+        viewOrder: "View order status",
+        withdrawal:
+          "You have a 14-day right of withdrawal under the Distance Contracts Act, with an exception for opened hygiene packaging. More information at",
+      }
+    : {
+        subject: "Orderbekräftelse",
+        thanks: "Tack för din beställning",
+        orderNumber: "Ordernummer",
+        product: "Produkt",
+        qty: "Antal",
+        sum: "Summa",
+        shipping: "Frakt, hemleverans",
+        exVat: "Summa exkl. moms",
+        vat: "Moms (25 %)",
+        totalPaid: "Totalt betalt",
+        seller: "Säljare",
+        team: "Lag",
+        delivery: "Leverans",
+        bulk: "Samlad leverans via laget. Du får din beställning av säljaren eller laget.",
+        direct: "Hemleverans",
+        directTo: "Hemleverans till",
+        deliveryDate: "Planerad leverans till laget",
+        viewOrder: "Se orderstatus",
+        withdrawal:
+          "Du har 14 dagars ångerrätt enligt distansavtalslagen, med undantag för öppnade hygienförpackningar. Mer info på",
+      };
 
-  if (locale === "en") {
-    const itemRows = params.items
-      .map(
-        (item) =>
-          `<tr>
-          <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px">${item.name}</td>
-          <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px;text-align:center">${item.qty}</td>
-          <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px;text-align:right">${fmtMoney(item.unitPriceOre * item.qty, locale)}</td>
-        </tr>`
-      )
-      .join("");
+  const cell = "padding:4px 0;color:#666;font-size:13px";
+  const row = (label: string, value: string) =>
+    `<tr>
+          <td style="${cell};vertical-align:top;padding-right:12px">${label}</td>
+          <td style="${cell};text-align:right">${value}</td>
+        </tr>`;
 
-    return {
-      subject: `Order confirmation — ${orderShortId}`,
-      html: wrap(
-        `
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Thank you for your order, ${esc(params.customerName)}!</h2>
-      <p style="color:#444;line-height:1.6;margin:0 0 8px">
-        Order number: <strong>${orderShortId}</strong>
-      </p>
-      <table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0">
-        <tr style="border-bottom:2px solid #eee">
-          <th style="text-align:left;padding:8px 0;font-size:13px;color:#888">Product</th>
-          <th style="text-align:center;padding:8px 0;font-size:13px;color:#888">Qty</th>
-          <th style="text-align:right;padding:8px 0;font-size:13px;color:#888">Total</th>
-        </tr>
-        ${itemRows}
-      </table>
-      <table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 16px">
-        ${shippingRow}
-        <tr>
-          <td style="padding:4px 0;color:#666;font-size:13px">Subtotal excl. VAT</td>
-          <td style="padding:4px 0;text-align:right;color:#666;font-size:13px">${fmtMoney(totalExVatOre, locale)}</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;color:#666;font-size:13px">VAT (25%)</td>
-          <td style="padding:4px 0;text-align:right;color:#666;font-size:13px">${fmtMoney(vatOre, locale)}</td>
-        </tr>
-        <tr style="border-top:1px solid #eee">
-          <td style="padding:10px 0 0;color:${BRAND_COLOR};font-size:16px;font-weight:700">Total to pay</td>
-          <td style="padding:10px 0 0;text-align:right;color:${BRAND_COLOR};font-size:16px;font-weight:700">${fmtMoney(params.totalOre, locale)}</td>
-        </tr>
-      </table>
-      <a href="${orderUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
-        View order status
-      </a>
-      <p style="color:#888;font-size:12px;line-height:1.6;margin:24px 0 0">
-        You have a 14-day right of withdrawal under the Distance Contracts Act,
-        with an exception for opened hygiene packaging. More information at
-        <a href="${url}${termsPath}" style="color:#888">${url.replace(/^https?:\/\//, "")}${termsPath}</a>.
-      </p>
-    `,
-        locale
-      ),
-    };
-  }
-
-  // MASTERPLAN_01 KC4: visa explicit moms-rad enligt köplag. Roots
-  // använder svensk standardmoms 25% på hudvård/hårvård. Beloppen
-  // visas både exkl. och inkl. så att supportern ser exakt vad som
-  // går till skatten.
   const itemRows = params.items
     .map(
       (item) =>
         `<tr>
-          <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px">${item.name}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px">${esc(item.name)}</td>
           <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px;text-align:center">${item.qty}</td>
           <td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px;text-align:right">${fmtMoney(item.unitPriceOre * item.qty, locale)}</td>
         </tr>`
     )
     .join("");
 
+  // Vem kunden köpte av och hur beställningen kommer fram.
+  const address = params.shippingAddress;
+  const addressText = address
+    ? [
+        address.line1,
+        address.line2,
+        [address.postalCode, address.city].filter(Boolean).join(" "),
+      ]
+        .filter((part): part is string => !!part && part.trim().length > 0)
+        .map((part) => esc(part.trim()))
+        .join(", ")
+    : "";
+  const deliveryText =
+    params.deliveryType === "DIRECT"
+      ? addressText
+        ? `${t.directTo} ${addressText}`
+        : t.direct
+      : t.bulk;
+  const deliveryDate =
+    params.deliveryType !== "DIRECT" && params.deliveryDate
+      ? fmtCalendarDate(params.deliveryDate, locale)
+      : null;
+  const detailRows = [
+    params.sellerName ? row(t.seller, esc(params.sellerName)) : "",
+    params.teamName ? row(t.team, esc(params.teamName)) : "",
+    params.deliveryType ? row(t.delivery, deliveryText) : "",
+    deliveryDate ? row(t.deliveryDate, deliveryDate) : "",
+  ].join("");
+  const details = detailRows
+    ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 16px;border-top:1px solid #eee;padding-top:8px">
+        ${detailRows}
+      </table>`
+    : "";
+
   return {
-    subject: `Orderbekräftelse — ${orderShortId}`,
-    html: wrap(`
-      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Tack för din beställning, ${esc(params.customerName)}!</h2>
+    subject: `${t.subject} — ${orderShortId}`,
+    html: wrap(
+      `
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${t.thanks}, ${esc(params.customerName)}!</h2>
       <p style="color:#444;line-height:1.6;margin:0 0 8px">
-        Ordernummer: <strong>${orderShortId}</strong>
+        ${t.orderNumber}: <strong>${orderShortId}</strong>
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0">
         <tr style="border-bottom:2px solid #eee">
-          <th style="text-align:left;padding:8px 0;font-size:13px;color:#888">Produkt</th>
-          <th style="text-align:center;padding:8px 0;font-size:13px;color:#888">Antal</th>
-          <th style="text-align:right;padding:8px 0;font-size:13px;color:#888">Summa</th>
+          <th style="text-align:left;padding:8px 0;font-size:13px;color:#888">${t.product}</th>
+          <th style="text-align:center;padding:8px 0;font-size:13px;color:#888">${t.qty}</th>
+          <th style="text-align:right;padding:8px 0;font-size:13px;color:#888">${t.sum}</th>
         </tr>
         ${itemRows}
       </table>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 16px">
-        ${shippingRow}
-        <tr>
-          <td style="padding:4px 0;color:#666;font-size:13px">Summa exkl. moms</td>
-          <td style="padding:4px 0;text-align:right;color:#666;font-size:13px">${fmtMoney(totalExVatOre, locale)}</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;color:#666;font-size:13px">Moms (25 %)</td>
-          <td style="padding:4px 0;text-align:right;color:#666;font-size:13px">${fmtMoney(vatOre, locale)}</td>
-        </tr>
+        ${shippingOre > 0 ? row(t.shipping, fmtMoney(shippingOre, locale)) : ""}
+        ${row(t.exVat, fmtMoneyExact(totalExVatOre, locale))}
+        ${row(t.vat, fmtMoneyExact(vatOre, locale))}
         <tr style="border-top:1px solid #eee">
-          <td style="padding:10px 0 0;color:${BRAND_COLOR};font-size:16px;font-weight:700">Totalt att betala</td>
+          <td style="padding:10px 0 0;color:${BRAND_COLOR};font-size:16px;font-weight:700">${t.totalPaid}</td>
           <td style="padding:10px 0 0;text-align:right;color:${BRAND_COLOR};font-size:16px;font-weight:700">${fmtMoney(params.totalOre, locale)}</td>
         </tr>
       </table>
+      ${details}
       <a href="${orderUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
-        Se orderstatus
+        ${t.viewOrder}
       </a>
       <p style="color:#888;font-size:12px;line-height:1.6;margin:24px 0 0">
-        Du har 14 dagars ångerrätt enligt distansavtalslagen, med undantag för
-        öppnade hygienförpackningar. Mer info på
+        ${t.withdrawal}
         <a href="${url}${termsPath}" style="color:#888">${url.replace(/^https?:\/\//, "")}${termsPath}</a>.
       </p>
-    `),
+    `,
+      locale
+    ),
   };
 }
 
@@ -480,13 +539,8 @@ export function payoutPaidEmail(params: {
   locale?: EmailLocale;
 }): { subject: string; html: string } {
   const locale = params.locale ?? "sv";
-  const amountSek = (params.amountOre / 100).toLocaleString(
-    locale === "en" ? "en-GB" : "sv-SE",
-    {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }
-  );
+  // Med ören: det är exakt det beloppet som förts över.
+  const amountSek = fmtAmountExact(params.amountOre, locale);
   const amountLabel = locale === "en" ? `${amountSek} SEK` : `${amountSek} kr`;
   const dateFmt = fmtDate(params.paidAt, locale);
 
@@ -521,8 +575,8 @@ export function payoutPaidEmail(params: {
         }
       </table>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
-        The funds have been transferred to the account you provided at
-        registration. Depending on your bank, it may take 1–2 working days
+        The funds have been transferred to the account you provided under
+        Settings. Depending on your bank, it may take 1–2 working days
         before the amount appears.
       </p>
       <a href="${params.payoutsUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
@@ -563,7 +617,7 @@ export function payoutPaidEmail(params: {
         }
       </table>
       <p style="color:#444;line-height:1.6;margin:0 0 24px">
-        Pengarna är överförda till det konto ni angav vid registreringen.
+        Pengarna är överförda till det konto ni angav under Inställningar.
         Beroende på er bank kan det ta 1–2 arbetsdagar innan beloppet
         syns på kontot.
       </p>
@@ -957,6 +1011,53 @@ export function milestoneEmail(params: {
 }
 
 /**
+ * Internt besked till Roots när en förening har registrerat sig, så att
+ * någon kan granska och godkänna den samma dag.
+ */
+export function associationRegisteredNoticeEmail(params: {
+  orgName: string;
+  reviewUrl: string;
+}): { subject: string; html: string } {
+  const orgName = params.orgName.replace(/\s+/g, " ").trim().slice(0, 120);
+  return {
+    subject: `Ny förening väntar på granskning: ${orgName}`,
+    html: wrap(`
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">En ny förening har registrerat sig</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        <strong>${esc(orgName)}</strong> har skapat ett konto och väntar på att bli godkänd.
+        Försäljningen startar och inbjudningarna till lagledarna skickas först efter godkännandet.
+      </p>
+      <a href="${params.reviewUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Öppna granskningen
+      </a>
+    `),
+  };
+}
+
+/**
+ * Internt besked till Roots när en avvisad förening har rättat sina
+ * uppgifter och ligger i granskningen igen.
+ */
+export function associationResubmittedNoticeEmail(params: {
+  orgName: string;
+  reviewUrl: string;
+}): { subject: string; html: string } {
+  const orgName = params.orgName.replace(/\s+/g, " ").trim().slice(0, 120);
+  return {
+    subject: `Förening har rättat sina uppgifter: ${orgName}`,
+    html: wrap(`
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">En avvisad förening har skickat in igen</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        <strong>${esc(orgName)}</strong> har rättat sina uppgifter efter avvisningen och väntar på granskning igen.
+      </p>
+      <a href="${params.reviewUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Öppna granskningen
+      </a>
+    `),
+  };
+}
+
+/**
  * Besked till föreningen när Roots har godkänt den. Utan det väntar
  * föreningen utan att veta att butiken nu kan ta emot betalningar.
  */
@@ -966,19 +1067,33 @@ export function associationApprovedEmail(params: {
   dashboardUrl: string;
   invitesSent: number;
   campaignActivated: boolean;
+  /** Lag där lagledaren redan skapat sitt konto. */
+  teamCount?: number;
+  /** Öppna inbjudningar som inte mejlats: utan adress, eller mejlet gick inte iväg. */
+  unsentInvites?: number;
 }): { subject: string; html: string } {
   const greeting = params.contactName
     ? `Hej ${esc(params.contactName.split(" ")[0])}!`
     : "Hej!";
-  const invitesLine =
+  const teamCount = params.teamCount ?? 0;
+  const unsentInvites = params.unsentInvites ?? 0;
+  const paragraph = (text: string) =>
+    `<p style="color:#444;line-height:1.6;margin:0 0 16px">${text}</p>`;
+  // Nästa steg efter läget: mejlade inbjudningar, länkar som föreningen
+  // själv delar, lag som redan finns, eller inga lag alls än.
+  const sentence =
     params.invitesSent > 0
-      ? `<p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Vi har skickat inbjudan till ${params.invitesSent === 1 ? "lagledaren" : `${params.invitesSent} lagledare`}.
-        När de har skapat sina konton bjuder de in sina spelare.
-      </p>`
-      : `<p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Nästa steg är att lägga upp lagen som ska sälja och bjuda in lagledarna.
-      </p>`;
+      ? `Vi har skickat inbjudan till ${params.invitesSent === 1 ? "lagledaren" : `${params.invitesSent} lagledare`}. När de har skapat sina konton bjuder de in sina spelare.${
+          unsentInvites > 0
+            ? " Lag utan e-postadress får sin inbjudningslänk av er. Ni hittar länkarna under Lag."
+            : ""
+        }`
+      : unsentInvites > 0
+        ? "Lagen är upplagda. Dela inbjudningslänken med varje lagledare. Ni hittar länkarna under Lag."
+        : teamCount > 0
+          ? "Lagen är redan på plats. Nu kan lagledarna bjuda in sina spelare."
+          : "Nästa steg är att lägga upp lagen som ska sälja och bjuda in lagledarna.";
+  const invitesLine = paragraph(sentence);
   return {
     subject: `${params.orgName} är godkänd – nu kan ni sälja Roots`,
     html: wrap(`
@@ -995,5 +1110,135 @@ export function associationApprovedEmail(params: {
         Frågor? Svara på det här mejlet eller skriv till hej@roots.nu.
       </p>
     `),
+  };
+}
+
+/**
+ * Inbjudan till ett personligt adminkonto. Länken är en engångslänk där
+ * mottagaren väljer sitt lösenord; tvåfaktor slås på vid första inloggningen.
+ */
+export function adminInviteEmail(params: {
+  name: string;
+  inviterName: string;
+  inviteUrl: string;
+  expiresAt: Date;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const firstName = params.name.trim().split(/\s+/)[0] ?? "";
+  const zone = { timeZone: "Europe/Stockholm" } as const;
+  const tag = locale === "en" ? "en-GB" : "sv-SE";
+  const day = params.expiresAt.toLocaleDateString(tag, { ...zone, day: "numeric", month: "long" });
+  const time = params.expiresAt.toLocaleTimeString(tag, { ...zone, hour: "2-digit", minute: "2-digit" });
+  const button = `display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px`;
+
+  if (locale === "en") {
+    return {
+      subject: "You are invited as an admin at Roots",
+      html: wrap(
+        `
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Hello ${esc(firstName)}!</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        ${esc(params.inviterName)} has invited you as an internal admin in the Roots portal.
+      </p>
+      <ol style="color:#444;line-height:1.6;margin:0 0 24px;padding-left:20px">
+        <li>Choose your password with the button below.</li>
+        <li>Sign in at ${siteHost()}.</li>
+        <li>Turn on two-factor authentication with an authenticator app on your phone. The portal opens once that is done.</li>
+      </ol>
+      <a href="${params.inviteUrl}" style="${button}">Choose password</a>
+      <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">
+        The link works until ${day} at ${time} (Swedish time) and only once.
+        Not expecting this email? Then you do not need to do anything, and you are welcome to tell us at hej@roots.nu.
+      </p>
+    `,
+        locale
+      ),
+    };
+  }
+
+  return {
+    subject: "Du är inbjuden som admin hos Roots",
+    html: wrap(`
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">Hej ${esc(firstName)}!</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        ${esc(params.inviterName)} har bjudit in dig som intern admin i Roots portal.
+      </p>
+      <ol style="color:#444;line-height:1.6;margin:0 0 24px;padding-left:20px">
+        <li>Välj ditt lösenord med knappen nedan.</li>
+        <li>Logga in på ${siteHost()}.</li>
+        <li>Slå på tvåfaktor med en autentiseringsapp i mobilen. Portalen öppnas när det är gjort.</li>
+      </ol>
+      <a href="${params.inviteUrl}" style="${button}">Välj lösenord</a>
+      <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">
+        Länken gäller till ${day} kl. ${time} och fungerar bara en gång.
+        Väntade du dig inte det här mejlet? Då behöver du inte göra något, och du får gärna säga till på hej@roots.nu.
+      </p>
+    `),
+  };
+}
+
+/**
+ * Besked till föreningens administratör när Roots inte kan godkänna
+ * föreningen. Motiveringen skrivs av den som granskar och tvättas som all
+ * annan inmatad text.
+ */
+export function associationRejectedEmail(params: {
+  contactName: string | null;
+  orgName: string;
+  reason: string;
+  settingsUrl: string;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const firstName = params.contactName?.trim().split(" ")[0];
+  const greeting = firstName
+    ? `${en ? "Hello" : "Hej"} ${esc(firstName)}!`
+    : en
+      ? "Hello!"
+      : "Hej!";
+  // Ämnesraden är inte HTML, men får inte innehålla radbrytningar.
+  const subjectName = Array.from(params.orgName, (ch) => (ch.charCodeAt(0) < 32 ? " " : ch))
+    .join("")
+    .trim();
+  const reasonHtml = esc(params.reason).replace(/\r?\n/g, "<br>");
+  return {
+    subject: en
+      ? `We could not approve ${subjectName} yet`
+      : `Vi kunde inte godkänna ${subjectName} ännu`,
+    html: wrap(
+      `
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${greeting}</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        ${
+          en
+            ? `We have gone through the details for <strong>${esc(params.orgName)}</strong> and cannot approve the club yet.`
+            : `Vi har gått igenom uppgifterna för <strong>${esc(params.orgName)}</strong> och kan inte godkänna föreningen ännu.`
+        }
+      </p>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px;padding:12px 16px;background:#f9f7f5;border-radius:8px">
+        ${reasonHtml}
+      </p>
+      <p style="color:#444;line-height:1.6;margin:0 0 24px">
+        ${
+          en
+            ? "Correct the details under Settings and save, and we will look at them again."
+            : "Rätta uppgifterna under Inställningar och spara, så tittar vi på dem igen."
+        }
+      </p>
+      <a href="${params.settingsUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        ${en ? "Go to settings" : "Till inställningarna"}
+      </a>
+      <p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">
+        ${
+          en
+            ? "Questions? Reply to this email or write to hej@roots.nu."
+            : "Frågor? Svara på det här mejlet eller skriv till hej@roots.nu."
+        }
+      </p>
+    `,
+      locale
+    ),
   };
 }

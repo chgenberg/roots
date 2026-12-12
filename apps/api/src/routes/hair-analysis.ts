@@ -3,6 +3,7 @@ import { isAiConfigured } from "../lib/ai/openclaw-client";
 import { runHairAnalysisVision, type HairAnswers } from "../lib/ai/hair-analysis-run";
 import { recordAiUsage, recordAiIncident } from "../lib/ai/usage";
 import { hairAnalysisIpRateLimit, aiGlobalVisionDailyCap } from "../lib/rate-limit";
+import { getClientIp } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 import { flags } from "../lib/flags";
 import { redis } from "../lib/redis";
@@ -62,12 +63,6 @@ const VALID_MIME_PREFIXES = [
   "data:image/webp",
   "data:image/jpg",
 ];
-
-function clientIp(c: { req: { header: (n: string) => string | undefined } }): string {
-  const xf = c.req.header("x-forwarded-for");
-  if (xf) return xf.split(",")[0]?.trim() || "unknown";
-  return c.req.header("x-real-ip") || "unknown";
-}
 
 function isValidImageDataUrl(s: string): boolean {
   if (!s.startsWith("data:")) return true; // raw base64 without prefix is allowed
@@ -250,7 +245,7 @@ hairAnalysis.post("/hair-analysis", async (c) => {
     notes: scrubPii(sanitizeNotes(body.answers?.notes || "")),
   };
 
-  const ip = clientIp(c);
+  const ip = getClientIp(c);
   // MASTERPLAN_01 KC5.2: rate-limit hanterar nu Redis-fel internt
   // (fail-closed i prod, fail-open i dev). Vi behöver bara honorera
   // resultatet — tidigare svalde routen rate-limit-error och släppte
@@ -361,7 +356,7 @@ hairAnalysis.post("/hair-analysis", async (c) => {
     // och returnerar samma JSON-form som ett lyckat svar, med
     // fallback=true så frontenden kan visa "vi kunde inte göra full
     // analys" istället för "OpenAI 503: …".
-    log.error({ err: e, ip }, "hair-analysis vision call failed");
+    log.error({ err: e }, "hair-analysis vision call failed");
     recordAiIncident({
       surface: "hair_analysis",
       kind: "upstream_error",

@@ -30,6 +30,12 @@ interface StatsDashboardProps {
   breakdownTitle: string;
   /** Enhets-suffix för breakdown-sub (orders/units). */
   breakdownUnit?: "orders" | "units";
+  /**
+   * Mål och nuläge från en annan källa än stats-endpointen, i öre. Föreningens
+   * sidor skickar in kampanjens mål härifrån så att statistiken visar samma
+   * mål som översikten. Medan värdet laddas (undefined) visas inget mål.
+   */
+  goalOverride?: { goalOre: number; currentOre: number } | null;
 }
 
 export function StatsDashboard({
@@ -38,11 +44,16 @@ export function StatsDashboard({
   subtitle,
   breakdownTitle,
   breakdownUnit = "orders",
+  goalOverride,
 }: StatsDashboardProps) {
   const { locale } = useLocale();
   const t = fundraisingPages.stats[locale];
   const dateLocale = appCommon[locale].dateLocale;
-  const { data, loading, error } = useStats(path);
+  const { data: stats, loading, error } = useStats(path);
+  const data =
+    stats && goalOverride
+      ? { ...stats, goalOre: goalOverride.goalOre, currentOre: goalOverride.currentOre }
+      : stats;
   const [mode, setMode] = useState<"daily" | "cumulative">("daily");
 
   if (loading) {
@@ -102,7 +113,9 @@ export function StatsDashboard({
     sub:
       breakdownUnit === "units"
         ? tFill(t.unitsSold, { n: b.units ?? 0 })
-        : tFill(t.ordersCount, { n: b.orders ?? 0 }),
+        : tFill((b.orders ?? 0) === 1 ? t.ordersCountOne : t.ordersCount, {
+            n: b.orders ?? 0,
+          }),
   }));
 
   const weekdayLabels = [

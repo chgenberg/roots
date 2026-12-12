@@ -29,6 +29,8 @@ import { conductorAdmin } from "./routes/conductor";
 import { refundsAdmin } from "./routes/refunds";
 import { warehouseAdmin } from "./routes/warehouse";
 import { todayAdmin } from "./routes/today";
+import { orgFinanceAdmin } from "./routes/org-finance";
+import { adminAccounts } from "./routes/admin-accounts";
 import { reviewer } from "./routes/reviewer";
 import { notifications } from "./routes/notifications";
 import { preview } from "./routes/preview";
@@ -177,6 +179,7 @@ const CSRF_EXEMPT_PATHS = [
   "/v1/internal/cron/lead-retention",
   "/v1/internal/cron/monitoring-check",
   "/v1/internal/cron/orchestrator-heartbeat",
+  "/v1/internal/cron/payment-reconcile",
   // Felrapportering från webben. Ett fel kan inträffa innan sidan hunnit
   // hämta en CSRF-token — och en global-error-boundary har ofta ingen
   // fungerande app kvar att hämta den med. Att kräva token här skulle
@@ -286,6 +289,8 @@ app.route("/v1/admin", conductorAdmin);
 app.route("/v1/admin", refundsAdmin);
 app.route("/v1/admin/warehouse", warehouseAdmin);
 app.route("/v1/admin", todayAdmin);
+app.route("/v1/admin", orgFinanceAdmin);
+app.route("/v1/admin", adminAccounts);
 app.route("/v1/reviewer", reviewer);
 app.route("/v1/notifications", notifications);
 app.route("/v1/preview", preview);

@@ -42,6 +42,13 @@ export default function StatistikPage() {
   const user = usePortalUser();
   const t = portalPages.statistik[locale];
   const isSalesRep = user.role === "SALES_REP";
+  // Intern admin och säljchef ser kortförsäljningen i hela plattformen.
+  // Där finns inga medlemmar: korten visar nya konton och säljare som sålt.
+  // Klubbroller ser klubbens egna äldre beställningar.
+  const isPlatform =
+    user.role === "INTERNAL_ADMIN" || user.role === "SALES_ADMIN";
+  const newMembersLabel = isPlatform ? t.kpiNewAccounts : t.kpiNewMembers;
+  const activeMembersLabel = isPlatform ? t.kpiActiveSellers : t.kpiActiveMembers;
 
   const kpiTemplate = useMemo(
     (): KpiCard[] => [
@@ -58,19 +65,19 @@ export default function StatistikPage() {
         icon: ShoppingCart,
       },
       {
-        label: t.kpiNewMembers,
+        label: newMembersLabel,
         value: "—",
         changePercent: null,
         icon: Users,
       },
       {
-        label: t.kpiActiveMembers,
+        label: activeMembersLabel,
         value: "—",
         changePercent: null,
         icon: TrendingDown,
       },
     ],
-    [t]
+    [t, newMembersLabel, activeMembersLabel]
   );
 
   const [monthlyData, setMonthlyData] = useState<MonthlyBucket[]>([]);
@@ -142,17 +149,19 @@ export default function StatistikPage() {
             {
               label: t.kpiAov,
               value: k.avgOrderValue ?? "—",
-              changePercent: k.prevPeriodOrdersPercent ?? null,
+              // Ingen jämförelse här: API:t ger förändringen i antal ordrar,
+              // inte i ordervärde.
+              changePercent: null,
               icon: ShoppingCart,
             },
             {
-              label: t.kpiNewMembers,
+              label: newMembersLabel,
               value: String(k.newMembersThisPeriod ?? 0),
               changePercent: k.prevPeriodMembersPercent ?? null,
               icon: Users,
             },
             {
-              label: t.kpiActiveMembers,
+              label: activeMembersLabel,
               value: String(k.activeMembersThisPeriod ?? 0),
               changePercent: null,
               icon: TrendingDown,
@@ -172,7 +181,7 @@ export default function StatistikPage() {
     return () => {
       cancelled = true;
     };
-  }, [t, isSalesRep]);
+  }, [t, isSalesRep, newMembersLabel, activeMembersLabel]);
 
   const maxRevenue = Math.max(1, ...monthlyData.map((d) => d.revenue));
   const hasData = monthlyData.length > 0;
@@ -189,7 +198,9 @@ export default function StatistikPage() {
     <div className="page-enter space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
+        <p className="mt-1 text-pretty text-sm text-muted-foreground">
+          {isPlatform ? t.subtitlePlatform : t.subtitle}
+        </p>
       </div>
 
       {loadFailed && (
@@ -340,7 +351,9 @@ export default function StatistikPage() {
 
       <Card>
         <CardContent className="p-5">
-          <h2 className="font-semibold">{t.ordersPerMonth}</h2>
+          <h2 className="font-semibold">
+            {isPlatform ? t.paidOrdersPerMonth : t.ordersPerMonth}
+          </h2>
           {hasData ? (
             <div className="-mx-5 mt-6 overflow-x-auto px-5">
               <div

@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { DataSourceBadge } from "@/components/data-source-badge";
 import { portalFetch } from "@/lib/portal-api";
 import { LoadError } from "@/components/load-error";
+import { ClubOrdersClosedNotice } from "@/components/club-orders-closed-notice";
 import {
   Users,
   ShoppingCart,
   TrendingUp,
   CalendarDays,
-  Sparkles,
   Target,
   FileText,
   Building2,
@@ -116,9 +116,11 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
       .catch(() => setLoadError(true));
   }, [t]);
 
+  // Nya beställningar läggs inte i portalen (bara kort, via
+  // föreningsförsäljningen). Länken går till historiken.
   const quickActions = [
     {
-      label: t.orderAgain,
+      label: t.viewOrders,
       href: "/portal/bestallningar",
       icon: ShoppingCart,
     },
@@ -207,19 +209,7 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
             </CardContent>
           </Card>
 
-          <Card className="border-l-2 border-l-brand-300">
-            <CardContent className="p-5">
-              <div className="flex items-start gap-3">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                <div>
-                  <h3 className="text-sm font-semibold">{t.aiTipTitle}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    {t.aiTipBody}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <ClubOrdersClosedNotice />
         </div>
       </div>
     </div>
@@ -414,7 +404,9 @@ function SalesDashboard({ name }: { name: string }) {
                         <div>
                           <p className="text-sm font-medium">{c.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {tFill(t.ordersCount, { count: c.orders })}
+                            {tFill(c.orders === 1 ? t.ordersCountOne : t.ordersCount, {
+                              count: c.orders,
+                            })}
                           </p>
                         </div>
                       </div>
@@ -455,27 +447,6 @@ function SalesDashboard({ name }: { name: string }) {
               </div>
             </CardContent>
           </Card>
-
-          {!isDemo && (
-            <Card className="border-l-2 border-l-brand-300">
-              <CardContent className="p-5">
-                <div className="flex items-start gap-3">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                  <div>
-                    <h3 className="text-sm font-semibold">{t.aiInsightTitle}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {tFill(t.aiInsightBody, { name })}
-                    </p>
-                    <Button size="sm" className="mt-3 h-8" asChild>
-                      <LocaleLink href="/portal/pipeline">
-                        {t.goToPipeline}
-                      </LocaleLink>
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </div>
     </div>

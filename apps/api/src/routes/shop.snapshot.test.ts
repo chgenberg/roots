@@ -87,7 +87,7 @@ function shopQueue(opts: { orgVerified: boolean }): unknown[] {
         teamId: "00000000-0000-0000-0000-000000000333",
         campaignId: "00000000-0000-0000-0000-000000000444",
         shopSlug: "anna-roots-2026",
-        displayName: "Anna",
+        displayName: "Anna Maria Andersson",
         individualGoal: 5000,
         status: "ACTIVE",
         publicAlias: null,
@@ -181,6 +181,19 @@ describe("GET /v1/shop/by-slug/:slug", () => {
     const out = await callShop("/by-slug/anna-roots-2026");
     expect(out.status).toBe(200);
     expect(out.body).toMatchSnapshot();
+  });
+
+  it("lämnar bara förnamn och efternamnets initial i det publika svaret", async () => {
+    dbHandle.reset(shopQueue({ orgVerified: true }));
+
+    const out = await callShop("/by-slug/anna-roots-2026");
+    expect(out.body.seller.displayName).toBe("Anna A.");
+    expect(JSON.stringify(out.body)).not.toContain("Andersson");
+  });
+
+  it("har ingen publik lista över butiker", async () => {
+    const res = await shop.request("/sitemap-shops");
+    expect(res.status).toBe(404);
   });
 
   it("stänger köpet när föreningen inte är godkänd, som kassan gör", async () => {

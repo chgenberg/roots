@@ -28,10 +28,13 @@ import {
  *      /min-shop. Runs only after the gate has been cleared.
  */
 
+// Förenings-, lag- och säljarsidorna visar bara den inloggades egna
+// förening, lag eller butik. En annan roll fick tidigare en trasig sida
+// (fel meny, "inget lag", felruta); nu skickas den till sin egen startsida.
 const PROTECTED_ROUTES: Record<string, string[]> = {
-  "/forening": ["ASSOCIATION_ADMIN", "INTERNAL_ADMIN"],
-  "/lag": ["TEAM_LEADER", "ASSOCIATION_ADMIN", "INTERNAL_ADMIN"],
-  "/min-shop": ["SELLER", "TEAM_LEADER", "ASSOCIATION_ADMIN", "INTERNAL_ADMIN"],
+  "/forening": ["ASSOCIATION_ADMIN"],
+  "/lag": ["TEAM_LEADER"],
+  "/min-shop": ["SELLER"],
   "/installningar": [
     "SELLER",
     "TEAM_LEADER",
@@ -272,6 +275,10 @@ export async function middleware(request: NextRequest) {
     (prefix) => barePath === prefix || barePath.startsWith(prefix + "/")
   );
 
+  if (barePath === "/login") {
+    return redirectSignedInFromLogin(request, pathname, locale);
+  }
+
   if (!matchedPrefix && !isFeedbackPath) {
     return withLocaleHeaders(request, pathname);
   }
@@ -361,6 +368,39 @@ export async function middleware(request: NextRequest) {
   } catch {
     // Timeout eller nätverksfel mot API:et — samma resonemang som 5xx ovan.
     return serviceUnavailable(locale);
+  }
+}
+
+/**
+ * Den som redan är inloggad och öppnar /login skickas till sin startsida.
+ * Allt som inte är en giltig session (ingen kaka, utgången session, API:t
+ * svarar inte) visar inloggningen som vanligt.
+ */
+async function redirectSignedInFromLogin(
+  request: NextRequest,
+  pathname: string,
+  locale: "sv" | "en"
+): Promise<NextResponse> {
+  const sessionCookie = request.cookies.get("rootsSessionId");
+  if (!sessionCookie?.value) return withLocaleHeaders(request, pathname);
+  try {
+    const apiUrl =
+      process.env.API_BACKEND_URL || process.env.API_URL || "http://127.0.0.1:4000";
+    const res = await fetch(`${apiUrl.replace(/\/$/, "")}/trpc/auth.me`, {
+      headers: { cookie: `rootsSessionId=${sessionCookie.value}` },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return withLocaleHeaders(request, pathname);
+    const data = await res.json();
+    const payload = data?.result?.data?.json ?? data?.result?.data ?? {};
+    const role = typeof payload.role === "string" ? payload.role : undefined;
+    const email = typeof payload.email === "string" ? payload.email : "";
+    if (!role && !isReviewerEmail(email)) return withLocaleHeaders(request, pathname);
+    const home = roleHome(role, email);
+    if (home === "/login") return withLocaleHeaders(request, pathname);
+    return NextResponse.redirect(new URL(withLocale(home, locale), request.url));
+  } catch {
+    return withLocaleHeaders(request, pathname);
   }
 }
 

@@ -30,6 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
+import { OrgFinanceDialog } from "@/components/org-finance-dialog";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { formatKr } from "@/lib/format";
@@ -56,8 +58,11 @@ interface WarehouseOrder {
   countsTowardStats: boolean;
   customer: { name: string; email: string | null };
   campaign: { id: string; name: string };
+  orgId: string;
   orgName: string;
   teamName: string;
+  /** Plocklistan skulle sakna adress för ordern. */
+  addressMissing?: boolean;
   reconcile: { status: string | null; at: string | null; note: string | null };
   sentToWarehouseAt: string | null;
   batch: { id: string; number: number } | null;
@@ -129,6 +134,9 @@ export default function KundordrarPage() {
   // nyare hämtning startat (t.ex. efter byte av flik) kastas.
   const loadSeq = useRef(0);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  // Föreningen vars leveransadress ska läggas in, från en order utan adress.
+  const [addressOrg, setAddressOrg] = useState<{ id: string; name: string } | null>(null);
+  const addressCopy = associationFinance.warehouseAddress[locale];
 
   // Sökningen skickas först när man slutat skriva.
   useEffect(() => {
@@ -704,6 +712,23 @@ export default function KundordrarPage() {
                       </td>
                       <td className="p-3 align-top">
                         {o.deliveryType === "DIRECT" ? t.deliveryHome : t.deliveryClub}
+                        {o.addressMissing ? (
+                          <p className="mt-1 text-xs text-destructive">
+                            {addressCopy.missing}
+                            {o.deliveryType === "BULK" ? (
+                              <>
+                                {" · "}
+                                <button
+                                  type="button"
+                                  onClick={() => setAddressOrg({ id: o.orgId, name: o.orgName })}
+                                  className="underline underline-offset-2"
+                                >
+                                  {addressCopy.add}
+                                </button>
+                              </>
+                            ) : null}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="whitespace-nowrap p-3 text-right align-top tabular-nums">
                         {formatKr(o.totalOre, locale)}
@@ -784,6 +809,17 @@ export default function KundordrarPage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {user.role === "INTERNAL_ADMIN" && (
+        <OrgFinanceDialog
+          orgId={addressOrg?.id ?? null}
+          orgName={addressOrg?.name ?? ""}
+          onOpenChange={(open) => {
+            if (!open) setAddressOrg(null);
+          }}
+          onSaved={() => void load()}
+        />
       )}
 
       {user.role === "INTERNAL_ADMIN" && (

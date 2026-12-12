@@ -73,7 +73,7 @@ export const pages = {
     sv: {
       title: "Föreningsliv",
       description:
-        "Föreningar säljer Roots. 35 % stannar i föreningen. Inga pärmar, inga kontanter, ingen startavgift.",
+        "Föreningar säljer Roots. 35 % stannar i föreningen. Inga pärmar, inga pengar att samla in, ingen startavgift.",
       badge: "För föreningar",
       heroIntro:
         "Roots bygger framtidens föreningsförsäljning genom premiumprodukter inom hår- och hudvård, där varje val är rotat i ambitionen att stärka föreningslivet och skapa långsiktiga möjligheter för barn och unga.",
@@ -104,7 +104,7 @@ export const pages = {
         {
           step: "03",
           title: "Leverans",
-          description: "Vi skickar till klubben eller hem till den som köpt.",
+          description: "Vi skickar samlat till klubben. Hemleverans kan erbjudas som tillval.",
         },
         {
           step: "04",
@@ -125,7 +125,7 @@ export const pages = {
     en: {
       title: "For clubs",
       description:
-        "Clubs sell Roots. 35% stays with the club. No paperwork, no cash, no start-up fee.",
+        "Clubs sell Roots. 35% stays with the club. No paperwork, no money to collect, no start-up fee.",
       badge: "For clubs",
       heroIntro:
         "Roots is building the future of club fundraising with premium hair and body care, where every choice is rooted in strengthening club life and creating long-term opportunities for children and young people.",
@@ -156,7 +156,7 @@ export const pages = {
         {
           step: "03",
           title: "Delivery",
-          description: "We send to the club or to the buyer's door.",
+          description: "We send everything together to the club. Home delivery may be offered as an option.",
         },
         {
           step: "04",
@@ -180,7 +180,7 @@ export const pages = {
     sv: {
       title: "Så fungerar det",
       description:
-        "Tre steg. Inga pärmar, inga kontanter. Räkna ut vad försäljningen kan ge er förening.",
+        "Tre steg. Inga pärmar, inga pengar att samla in. Räkna ut vad försäljningen kan ge er förening.",
       howToName: "Så fungerar Roots",
       howToDescription:
         "Hur Roots fungerar för föreningar i tre steg — från start till försäljning.",
@@ -195,7 +195,7 @@ export const pages = {
       demoEyebrow: "Se det i praktiken",
       demoTitle: "Enkelt i varje led",
       demoSubtitle:
-        "Byt mellan rollerna. Inga pärmar, inga kontanter — allt sker i mobilen.",
+        "Byt mellan rollerna. Inga pärmar, inga pengar att samla in — allt sker i mobilen.",
       roleTablistLabel: "Välj roll",
       steps: [
         {
@@ -271,7 +271,7 @@ export const pages = {
     en: {
       title: "How it works",
       description:
-        "Three steps. No paperwork, no cash. Calculate what sales could bring your club.",
+        "Three steps. No paperwork, no money to collect. Calculate what sales could bring your club.",
       howToName: "How Roots works",
       howToDescription:
         "How Roots works for clubs in three steps — from start to sales.",
@@ -286,7 +286,7 @@ export const pages = {
       demoEyebrow: "See it in action",
       demoTitle: "Simple at every step",
       demoSubtitle:
-        "Switch between roles. No paperwork, no cash — everything happens on the phone.",
+        "Switch between roles. No paperwork, no money to collect — everything happens on the phone.",
       roleTablistLabel: "Choose a role",
       steps: [
         {
@@ -575,7 +575,7 @@ export const pages = {
             },
             {
               q: "Får jag pengarna direkt?",
-              a: "Nej. Stripe-betalningarna går till föreningen och redovisas till lagansvarig vid kampanjens slut.",
+              a: "Nej. Köparen betalar med kort till Roots. När försäljningen är avslutad gör Roots en avräkning och betalar ut föreningens andel, 35 % av varuvärdet, till föreningen.",
             },
           ],
         },
@@ -585,7 +585,7 @@ export const pages = {
           items: [
             {
               q: "Hur bjuder jag in säljare?",
-              a: "Lag → Säljare → Bjud in. Du får en unik länk per säljare som de följer för att registrera sig.",
+              a: "Laget har en inbjudningslänk. Kopiera den på översikten eller under Säljare och skicka den till spelarna. Var och en registrerar sig med länken och får en egen butik.",
             },
             {
               q: "Kan jag sätta olika mål per säljare?",
@@ -675,7 +675,7 @@ export const pages = {
           items: [
             {
               q: "Vad är Roots?",
-              a: "En plattform för insamlingskampanjer där föreningar säljer produkter via personliga shopar. Betalning via Stripe eller direkt till lagansvarig.",
+              a: "En plattform för insamlingskampanjer där föreningar säljer produkter via personliga shopar. Köparen betalar med kort i shoppen.",
             },
             {
               q: "Hur startar vi en kampanj?",
@@ -691,7 +691,7 @@ export const pages = {
             },
             {
               q: "Vad är en personlig shop?",
-              a: "Varje säljare får en egen shopsida med länk och QR-kod. Vänner och familj beställer därifrån — köpet räknas till rätt lag och säljare i portalen. Du behöver varken hantera kontanter eller bära runt på lådor.",
+              a: "Varje säljare får en egen shopsida med länk och QR-kod. Vänner och familj beställer därifrån — köpet räknas till rätt lag och säljare i portalen. Köparen betalar med kort i shoppen, så du behöver inte ta emot några pengar.",
             },
             {
               q: "Hur mycket får föreningen?",
@@ -699,11 +699,11 @@ export const pages = {
             },
             {
               q: "Hur fungerar leveransen?",
-              a: "Kunden betalar online och produkten skickas hem (eller via samleverans till lagansvarig när det är valt). Säljaren delar bara länken eller QR-koden — ingen packning eller utkörning från laget.",
+              a: "Kunden betalar online. Produkterna levereras samlat till föreningen eller laget när försäljningen är slut, och säljaren lämnar dem till sina kunder. Hemleverans kan erbjudas som tillval. Då väljer kunden den i kassan och betalar frakten.",
             },
             {
               q: "Vad skiljer Roots från godisförsäljning?",
-              a: "Godis kräver ofta lager, bärande och manuell betalning. Med Roots är flödet digitalt: ingen föreningslager hos säljaren, betalning online och leverans till kunden. Premium hårvård kan dessutom bli en återkommande vana — inte bara en engångskampanj.",
+              a: "Godis kräver ofta lager i förväg och manuell betalning. Med Roots är beställning och betalning digitala: kunden betalar online, och produkterna levereras samlat till föreningen när försäljningen är slut. Premium hårvård kan dessutom bli en återkommande vana — inte bara en engångskampanj.",
             },
           ],
         },
@@ -760,7 +760,7 @@ export const pages = {
             },
             {
               q: "Do I receive the money straight away?",
-              a: "No. Stripe payments go to the club and are settled with the team leader at the end of the campaign.",
+              a: "No. The buyer pays Roots by card. When sales have ended, Roots settles the sale and pays the club its share, 35 % of the value of the goods.",
             },
           ],
         },
@@ -770,7 +770,7 @@ export const pages = {
           items: [
             {
               q: "How do I invite sellers?",
-              a: "Team → Sellers → Invite. You get a unique link per seller that they follow to register.",
+              a: "The team has an invite link. Copy it from the overview or under Sellers and send it to the players. Each of them registers with the link and gets their own shop.",
             },
             {
               q: "Can I set different goals per seller?",
@@ -860,7 +860,7 @@ export const pages = {
           items: [
             {
               q: "What is Roots?",
-              a: "A platform for fundraising campaigns where clubs sell products through personal shops. Payment via Stripe or directly to the team leader.",
+              a: "A platform for fundraising campaigns where clubs sell products through personal shops. The buyer pays by card in the shop.",
             },
             {
               q: "How do we start a campaign?",
@@ -876,7 +876,7 @@ export const pages = {
             },
             {
               q: "What is a personal shop?",
-              a: "Every seller gets their own shop page with a link and QR code. Friends and family order from there — the purchase is attributed to the right team and seller in the portal. You don't need to handle cash or carry boxes around.",
+              a: "Every seller gets their own shop page with a link and QR code. Friends and family order from there — the purchase is attributed to the right team and seller in the portal. The buyer pays by card in the shop, so you never need to take any money.",
             },
             {
               q: "How much does the club keep?",
@@ -884,11 +884,11 @@ export const pages = {
             },
             {
               q: "How does delivery work?",
-              a: "The customer pays online and the product is delivered to their address (or via consolidated delivery to the team leader when selected). The seller only shares the link or QR code — no packing or delivery from the team.",
+              a: "The customer pays online. The products are delivered together to the club or team when the sale has ended, and the seller hands them to their customers. Home delivery may be offered as an option. The customer then chooses it at checkout and pays the shipping.",
             },
             {
               q: "How is Roots different from selling sweets?",
-              a: "Sweets often require inventory, carrying and manual payment. With Roots the flow is digital: no club stock with the seller, online payment and delivery to the customer. Premium hair care can also become a recurring habit — not just a one-off campaign.",
+              a: "Sweets often require stock up front and manual payment. With Roots, ordering and payment are digital: the customer pays online, and the products are delivered together to the club when the sale has ended. Premium hair care can also become a recurring habit — not just a one-off campaign.",
             },
           ],
         },
@@ -1009,7 +1009,7 @@ export const pages = {
             { text: "Återkalla samtycke för nyhetsbrev och marknadsföring." },
           ],
           after: [
-            "Du kan utöva dina rättigheter på två sätt. Snabbast är att maila hej@roots.nu från den e-postadress vi har registrerad på dig. För formella förfrågningar — t.ex. fullmakt eller om du vill att svaret ska postas — skicka brev till Ourroots AB, märk kuvertet \"Dataskydd\".",
+            "Du kan utöva dina rättigheter på två sätt. Snabbast är att mejla hej@roots.nu från den e-postadress vi har registrerad på dig. För formella förfrågningar — t.ex. fullmakt eller om du vill att svaret ska postas — skicka brev till Ourroots AB, märk kuvertet \"Dataskydd\".",
             "Vi besvarar förfrågningar inom 30 dagar enligt GDPR Art. 12.3.",
           ],
         },
@@ -1200,7 +1200,7 @@ export const pages = {
       title: "Köpvillkor",
       description:
         "Köpvillkor för Roots — ångerrätt, leverans, reklamation och mer.",
-      updated: "Senast uppdaterad: 2 april 2026",
+      updated: "Senast uppdaterad: 12 december 2026",
       companyName: "Ourroots AB",
       contactEmail: "hej@roots.nu",
       sections: [
@@ -1208,7 +1208,6 @@ export const pages = {
           heading: "1. Allmänt",
           paragraphs: [
             'Dessa köpvillkor gäller för alla köp av produkter från Ourroots AB, nedan kallat "Roots", "vi" eller "oss". Genom att lägga en beställning godkänner du dessa villkor.',
-            "För föreningsbeställningar via klubbportalen gäller dessa villkor i tillämpliga delar, tillsammans med eventuella separata föreningsavtal.",
           ],
         },
         {
@@ -1230,8 +1229,12 @@ export const pages = {
           heading: "3. Leverans",
           bullets: [
             { text: "Vi levererar inom Sverige." },
-            { text: "Normal leveranstid är 2–5 arbetsdagar." },
-            { text: "Fri frakt kan gälla över en beloppsgräns som visas i kassan." },
+            {
+              text: "Leveransen sker i första hand som samlad leverans (samleverans) till föreningen eller laget efter säljperiodens slut. Säljaren eller laget lämnar sedan varorna till dig. Planerat leveransdatum står i säljarens butik när det är bestämt.",
+            },
+            {
+              text: "Hemleverans till din adress gäller bara när den erbjuds i kassan. Fraktkostnaden visas då innan du betalar, och fri frakt kan gälla över en beloppsgräns som visas i kassan.",
+            },
             {
               text: "Vi ansvarar för varan tills du tagit emot den. Vid eventuell skada under transport — kontakta oss omgående.",
             },
@@ -1273,7 +1276,7 @@ export const pages = {
         {
           heading: "9. Tvist",
           paragraphs: [
-            "Vi följer Allmänna Reklamationsnämndens (ARN) rekommendationer. Vid tvist som vi inte kan lösa direkt kan du vända dig till ARN (www.arn.se) eller EU:s plattform för tvistlösning online (ec.europa.eu/consumers/odr).",
+            "Vi följer Allmänna reklamationsnämndens (ARN) rekommendationer. Vid tvist som vi inte kan lösa direkt kan du vända dig till Allmänna reklamationsnämnden, arn.se, Box 174, 101 23 Stockholm.",
             "Svensk lag tillämpas på alla köp.",
           ],
         },
@@ -1289,7 +1292,7 @@ export const pages = {
       title: "Terms of sale",
       description:
         "Terms of sale for Roots — right of withdrawal, delivery, complaints and more.",
-      updated: "Last updated: 2 April 2026",
+      updated: "Last updated: 12 December 2026",
       companyName: "Ourroots AB",
       contactEmail: "hej@roots.nu",
       sections: [
@@ -1297,7 +1300,6 @@ export const pages = {
           heading: "1. General",
           paragraphs: [
             'These terms of purchase apply to all purchases of products from Ourroots AB, hereinafter "Roots", "we" or "us". By placing an order you accept these terms.',
-            "For club orders via the club portal, these terms apply where relevant, together with any separate club agreements.",
           ],
         },
         {
@@ -1321,8 +1323,12 @@ export const pages = {
           heading: "3. Delivery",
           bullets: [
             { text: "We deliver within Sweden." },
-            { text: "Normal delivery time is 2–5 business days." },
-            { text: "Free shipping may apply above a threshold shown at checkout." },
+            {
+              text: "Delivery is primarily made as a group delivery to the club or team after the sales period has ended. The seller or the team then hands the goods over to you. The planned delivery date is shown in the seller's shop once it has been set.",
+            },
+            {
+              text: "Home delivery to your address applies only when it is offered at checkout. The shipping cost is then shown before you pay, and free shipping may apply above a threshold shown at checkout.",
+            },
             {
               text: "We are responsible for the goods until you have received them. In case of damage in transit — contact us immediately.",
             },
@@ -1364,7 +1370,7 @@ export const pages = {
         {
           heading: "9. Disputes",
           paragraphs: [
-            "We follow the recommendations of the Swedish National Board for Consumer Disputes (ARN). For disputes we cannot resolve directly you may turn to ARN (www.arn.se) or the EU Online Dispute Resolution platform (ec.europa.eu/consumers/odr).",
+            "We follow the recommendations of the Swedish National Board for Consumer Disputes (ARN). For disputes we cannot resolve directly you may turn to ARN: arn.se, Box 174, 101 23 Stockholm, Sweden.",
             "Swedish law applies to all purchases.",
           ],
         },

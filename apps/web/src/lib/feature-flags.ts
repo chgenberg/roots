@@ -21,3 +21,13 @@
  * mot medicinska påståenden byggas.
  */
 export const HAIR_ANALYSIS_ENABLED = false;
+
+/**
+ * Lagledarens knappar "Lägg till" och "Importera" på /lag/saljare.
+ *
+ * Med dem skapar lagledaren säljarkonton åt barn och ser då deras
+ * lösenord. Beslutet om hur barns konton ska skapas är inte taget, så
+ * knapparna är dolda och laget bjuds in med länk och QR-kod. Flaggan döljer
+ * bara knapparna i webben. API:t är oförändrat.
+ */
+export const TEAM_LEADER_CAN_ADD_SELLERS = false;

@@ -1,6 +1,7 @@
 import { db, auditLogs } from "@roots/db";
 import { flags } from "./flags";
 import { childLogger } from "./logger";
+import { clientIpFromHeaders, UNKNOWN_CLIENT_IP } from "./client-ip";
 
 const log = childLogger("audit");
 
@@ -42,10 +43,7 @@ export async function auditLog(event: AuditEvent): Promise<void> {
 export function requestContext(
   headers: (name: string) => string | undefined
 ): { ip: string; userAgent: string } {
-  const ip =
-    headers("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers("x-real-ip") ||
-    "unknown";
+  const ip = clientIpFromHeaders(headers) ?? UNKNOWN_CLIENT_IP;
   const userAgent = headers("user-agent")?.slice(0, 200) || "unknown";
   return { ip, userAgent };
 }

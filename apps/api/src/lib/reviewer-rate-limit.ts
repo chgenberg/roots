@@ -1,12 +1,12 @@
+import { getClientIp, ipRateKey } from "./client-ip";
+
 const windows = new Map<string, number[]>();
 const WINDOW_MS = 10 * 60_000;
 
 export function reviewerClientIp(c: {
   req: { header: (n: string) => string | undefined };
 }): string {
-  const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return c.req.header("x-real-ip") || "unknown";
+  return ipRateKey(getClientIp(c));
 }
 
 export function reviewerRateLimited(bucket: string, key: string, max: number): boolean {

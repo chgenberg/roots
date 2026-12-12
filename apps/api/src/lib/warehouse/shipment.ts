@@ -41,10 +41,12 @@ export interface WarehouseOrder {
 
 /**
  * Mottagaren vid samlad leverans: lagets ansvarige, eller föreningens
- * admin när lagledaren inte har någon adress.
+ * leveransadress när lagledaren inte har någon adress.
  */
 export interface BulkRecipient {
   contactName: string | null;
+  /** Mottagare som föreningen angett. Saknas den står kontaktpersonen. */
+  recipient?: string | null;
   phone: string | null;
   email: string | null;
   addressLine1: string | null;
@@ -58,14 +60,19 @@ export function toShipmentOrder(
   bulk: BulkRecipient | undefined
 ): WarehouseShipmentOrder {
   const direct = order.deliveryType === "DIRECT";
+  const careOf = bulk?.recipient || bulk?.contactName;
+  // Föreningen skriver ofta sitt eget namn i mottagaren ("Kullaviks IF,
+  // kansliet"); då ska namnet inte stå två gånger på etiketten.
+  const careOfNamesOrg =
+    !!careOf && careOf.toLowerCase().includes(order.orgName.trim().toLowerCase());
   return {
     orderId: order.id,
     deliveryType: order.deliveryType,
     recipientName: direct
       ? order.customer.name
-      : [`${order.orgName}, ${order.teamName}`, bulk?.contactName]
-          .filter(Boolean)
-          .join(", c/o "),
+      : careOfNamesOrg
+        ? `${careOf}, ${order.teamName}`
+        : [`${order.orgName}, ${order.teamName}`, careOf].filter(Boolean).join(", c/o "),
     addressLine1: direct ? order.shippingAddress.line1 : (bulk?.addressLine1 ?? null),
     addressLine2: direct ? order.shippingAddress.line2 : null,
     postalCode: direct ? order.shippingAddress.postalCode : (bulk?.postalCode ?? null),

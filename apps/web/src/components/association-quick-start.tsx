@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
 
 type Row = { key: number; name: string; email: string };
@@ -39,6 +40,15 @@ function isoDateInDays(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** Samma standardnamn som API:t ger en kampanj utan ändamål. */
+function defaultPurpose(p: (typeof associationFinance.quickStartPurpose)["sv"]): string {
+  const now = new Date();
+  return tFill(p.defaultName, {
+    season: now.getMonth() < 6 ? p.spring : p.autumn,
+    year: now.getFullYear(),
+  });
+}
+
 /**
  * Föreningens kortaste väg till en försäljning: lagnamn och lagledare på
  * en skärm. Kampanjen får standardval och kan ändras senare.
@@ -55,6 +65,7 @@ export function AssociationQuickStart({
 }) {
   const { locale } = useLocale();
   const t = fundraisingPages.quickStart[locale];
+  const p = associationFinance.quickStartPurpose[locale];
   const dateLocale = appCommon[locale].dateLocale;
 
   const [rows, setRows] = useState<Row[]>([
@@ -63,6 +74,7 @@ export function AssociationQuickStart({
   ]);
   const [nextKey, setNextKey] = useState(3);
   const [endDate, setEndDate] = useState(() => isoDateInDays(DEFAULT_DAYS));
+  const [purpose, setPurpose] = useState(() => defaultPurpose(p));
   const [editEnd, setEditEnd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +83,8 @@ export function AssociationQuickStart({
 
   function update(key: number, patch: Partial<Row>) {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    // Ett fel gäller det som skickades, inte det som rättas nu.
+    setError(null);
   }
 
   function addRow() {
@@ -103,7 +117,9 @@ export function AssociationQuickStart({
               name: r.name,
               leaderEmail: r.leaderEmail || undefined,
             })),
-            ...(hasCampaign ? {} : { endDate }),
+            ...(hasCampaign
+              ? {}
+              : { endDate, ...(purpose.trim() ? { campaignName: purpose.trim() } : {}) }),
             locale,
           },
         },
@@ -284,6 +300,22 @@ export function AssociationQuickStart({
           </Button>
 
           {hasCampaign ? null : (
+            <div className="space-y-1">
+              <Label htmlFor="qs-purpose">{p.label}</Label>
+              <Input
+                id="qs-purpose"
+                value={purpose}
+                maxLength={255}
+                onChange={(e) => {
+                  setPurpose(e.target.value);
+                  setError(null);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">{p.hint}</p>
+            </div>
+          )}
+
+          {hasCampaign ? null : (
             <div className="rounded-xl bg-brand-50/70 px-4 py-3 text-sm">
               {editEnd ? (
                 <div className="flex flex-wrap items-end gap-3">
@@ -294,9 +326,10 @@ export function AssociationQuickStart({
                       type="date"
                       min={isoDateInDays(1)}
                       value={endDate}
-                      onChange={(e) =>
-                        e.target.value && setEndDate(e.target.value)
-                      }
+                      onChange={(e) => {
+                        if (e.target.value) setEndDate(e.target.value);
+                        setError(null);
+                      }}
                     />
                   </div>
                 </div>

@@ -13,6 +13,9 @@ export const STRIPE_FAIL_EVENTS = [
   "checkout.session.expired",
 ] as const;
 
+/** Betalsätten kassan erbjuder. Ändras bara efter beslut (pengagrinden). */
+export const CHECKOUT_PAYMENT_METHOD_TYPES = ["card"] as const;
+
 export function isStripePaidEvent(type: string): boolean {
   return (STRIPE_PAID_EVENTS as readonly string[]).includes(type);
 }
@@ -71,6 +74,16 @@ export interface StripeSessionSnapshot {
   selectedPaymentMethod: string | null;
   locale: "sv" | "en";
   paymentIntentId: string | null;
+  /**
+   * När kunden betalade enligt Stripe. Null när svaret inte bär den (en
+   * session som inte är betald, eller en webhook utan expanderad betalning).
+   */
+  paidAt: Date | null;
+  /**
+   * Hur mycket Stripe redan betalat tillbaka på betalningen. Null när svaret
+   * inte bär betalningen (webhookens session har bara betalningens id).
+   */
+  amountRefundedOre: number | null;
 }
 
 export async function createCheckoutSession(
@@ -93,6 +106,10 @@ export async function createCheckoutSession(
   const stripe = stripeClient();
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
+    // Bara kort (beslut 12 nov 2026). Utan listan erbjuder Stripe allt som är
+    // påslaget på kontot. Apple Pay och Google Pay är kortplånböcker och
+    // följer med "card".
+    payment_method_types: [...CHECKOUT_PAYMENT_METHOD_TYPES],
     currency: "sek",
     // Kontot har Adaptive Pricing på som standard, och då erbjuder Stripe
     // utländska kort att betala i egen valuta. Kunder betalar alltid i SEK.
@@ -133,8 +150,19 @@ export async function createCheckoutSession(
   return { sessionId: session.id, checkoutUrl: session.url };
 }
 
+/**
+ * Tidsgräns för bakgrundsjobb som frågar Stripe om många sessioner i rad.
+ * Stripes klient väntar annars upp till 80 sekunder per anrop, och ett jobb
+ * i schemaläggaren ska inte kunna hålla upp de andra så länge.
+ */
+export const STRIPE_BACKGROUND_READ_OPTIONS = {
+  timeout: 15_000,
+  maxNetworkRetries: 1,
+} as const;
+
 export async function getCheckoutSession(
-  sessionId: string
+  sessionId: string,
+  requestOptions?: { timeout?: number; maxNetworkRetries?: number }
 ): Promise<StripeSessionSnapshot> {
   if (!isStripeConfigured()) {
     if (!isStubAllowed()) {
@@ -155,14 +183,31 @@ export async function getCheckoutSession(
       selectedPaymentMethod: "card",
       locale: "sv",
       paymentIntentId: null,
+      paidAt: null,
+      amountRefundedOre: null,
     };
   }
 
   const stripe = stripeClient();
-  const session = await stripe.checkout.sessions.retrieve(sessionId, {
-    expand: ["payment_intent.payment_method"],
-  });
+  const session = await stripe.checkout.sessions.retrieve(
+    sessionId,
+    // Debiteringen bär betaltiden och det som redan betalats tillbaka.
+    { expand: ["payment_intent.payment_method", "payment_intent.latest_charge"] },
+    requestOptions
+  );
   return snapshotFromSession(session);
+}
+
+/**
+ * Stripe känner inte till sessionen med den nyckel vi frågar med (t.ex. en
+ * testsession som slås upp med live-nyckeln). Det svaret ändras inte av att
+ * fråga igen.
+ */
+export function isStripeSessionMissingError(err: unknown): boolean {
+  return (
+    err instanceof Stripe.errors.StripeInvalidRequestError &&
+    err.code === "resource_missing"
+  );
 }
 
 export async function getCheckoutUrl(
@@ -204,7 +249,20 @@ export function snapshotFromWebhookEvent(
   if (!isStripePaidEvent(event.type) && !isStripeFailEvent(event.type)) {
     return null;
   }
-  return snapshotFromSession(event.data.object as Stripe.Checkout.Session);
+  const snapshot = snapshotFromSession(event.data.object as Stripe.Checkout.Session);
+  // Händelsen skapas när betalningen går igenom, även om den levereras senare.
+  if (snapshot.paid && !snapshot.paidAt && isStripePaidEvent(event.type)) {
+    snapshot.paidAt = new Date(event.created * 1000);
+  }
+  return snapshot;
+}
+
+/** Den senaste debiteringen, när sessionen hämtats med den expanderad. */
+function latestChargeFromSession(session: Stripe.Checkout.Session): Stripe.Charge | null {
+  const intent = session.payment_intent;
+  if (!intent || typeof intent !== "object") return null;
+  const charge = intent.latest_charge;
+  return charge && typeof charge === "object" ? charge : null;
 }
 
 export function snapshotFromSession(
@@ -220,12 +278,14 @@ export function snapshotFromSession(
       : session.payment_intent?.id ?? null;
   const orderId =
     session.metadata?.orderId || session.client_reference_id || null;
+  const charge = latestChargeFromSession(session);
+  const paid = session.payment_status === "paid";
 
   return {
     sessionId: session.id,
     orderId,
     site: session.metadata?.site || null,
-    paid: session.payment_status === "paid",
+    paid,
     expired: session.status === "expired",
     amountTotalOre:
       typeof session.amount_total === "number" ? session.amount_total : null,
@@ -233,6 +293,12 @@ export function snapshotFromSession(
     selectedPaymentMethod: selectedPaymentMethodFromSession(session),
     locale,
     paymentIntentId: paymentIntent,
+    paidAt:
+      paid && charge && typeof charge.created === "number"
+        ? new Date(charge.created * 1000)
+        : null,
+    amountRefundedOre:
+      charge && typeof charge.amount_refunded === "number" ? charge.amount_refunded : null,
   };
 }
 

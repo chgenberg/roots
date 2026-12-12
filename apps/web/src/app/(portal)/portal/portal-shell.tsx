@@ -44,6 +44,8 @@ import {
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import NotificationBell from "@/components/notification-bell";
+import { MfaSection } from "@/components/mfa-section";
+import { Card, CardContent } from "@/components/ui/card";
 import { RootsLogo } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -65,7 +67,8 @@ type NavItem = {
 function buildClubNav(t: (typeof portalDict)[Locale]): NavItem[] {
   return [
     { href: "/portal", label: t.navOverview, icon: LayoutDashboard },
-    { href: "/portal/bestallningar", label: t.navOrder, icon: ShoppingCart },
+    // "Beställningar", inte "Beställ": sidan visar bara tidigare beställningar.
+    { href: "/portal/bestallningar", label: t.navOrders, icon: ShoppingCart },
     { href: "/portal/fakturor", label: t.navInvoices, icon: FileText },
     { href: "/portal/medlemmar", label: t.navMembers, icon: Users },
     { href: "/portal/intakter", label: t.navRevenue, icon: BarChart3 },
@@ -122,33 +125,20 @@ function buildAdminNav(t: (typeof portalDict)[Locale]): NavSections {
 
 /**
  * När rollen kräver tvåfaktor men ingen app är registrerad svarar API:et 403
- * på i princip allt. Utan den här bannern hade sidorna bara sett trasiga ut,
- * och den enda ledtråden legat i ett felmeddelande långt ner i en lista.
+ * på i princip allt. Portalen visar då bara påslagningen, vilken sida man än
+ * öppnar, tills tvåfaktor är på och reservkoderna är sparade.
  */
-function MfaEnrollmentBanner() {
-  const pathname = usePathname();
+function MfaEnrollmentGate({ onDone }: { onDone: () => void }) {
   const { locale } = useLocale();
   const t = portalDict[locale];
-  const bare = stripLocalePrefix(pathname || "/");
-  if (bare === "/portal/installningar") return null;
   return (
-    <div
-      role="alert"
-      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-edge bg-warning-surface p-4"
-    >
-      <div className="flex items-start gap-2.5">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
-        <div>
-          <p className="text-sm font-medium text-warning-strong">{t.mfaTitle}</p>
-          <p className="text-sm text-muted-foreground">{t.mfaBody}</p>
-        </div>
-      </div>
-      <LocaleLink
-        href="/portal/installningar"
-        className="rounded-lg bg-inverse-surface px-4 py-2 text-sm font-medium text-inverse-on-surface transition-opacity hover:opacity-90"
-      >
-        {t.mfaCta}
-      </LocaleLink>
+    <div className="mx-auto max-w-xl space-y-6">
+      <h1 className="text-2xl font-bold tracking-tight">{t.mfaTitle}</h1>
+      <Card>
+        <CardContent className="p-6">
+          <MfaSection onDone={onDone} />
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -269,7 +259,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   // "Mer" står öppen när sidan man är på ligger där, tills man själv fäller ihop den.
   const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
   const showMore = moreOpen ?? nav.more.some(isActive);
-  const pageTitle = titleFromNav(pathname || "/", navItems, "Portal");
+  // Intern admin når sidor som bara står i klubbens och säljarnas menyer
+  // (pipeline, medlemmar, fakturor …). Utan deras rubriker föll titeln på
+  // "/portal" och alla de sidorna hette "Idag".
+  const titleItems = useMemo(
+    () => [...navItems, ...buildClubNav(t), ...buildSalesNav(t)],
+    [navItems, t]
+  );
+  const pageTitle = titleFromNav(pathname || "/", titleItems, "Portal");
   useDocumentTitle(pageTitle);
 
   // Internadmin når allt. Övriga roller stannar i sin egen meny — en inklistrad
@@ -334,7 +331,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 <HelpCircle className="h-4 w-4" />
               </LocaleLink>
               <LanguageSwitcher />
-              <NotificationBell />
+              {/* Tills tvåfaktor är på svarar API:et 403 på notiserna. */}
+              {!user.mfaEnrollmentRequired && <NotificationBell />}
               <ThemeToggle />
               <button
                 type="button"
@@ -425,11 +423,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               </p>
             </div>
             <LanguageSwitcher />
-            <NotificationBell />
+            {!user.mfaEnrollmentRequired && <NotificationBell />}
           </header>
           <main id="main-content" className="flex-1 p-6 md:p-8">
-            {user.mfaEnrollmentRequired && <MfaEnrollmentBanner />}
-            {children}
+            {user.mfaEnrollmentRequired ? (
+              <MfaEnrollmentGate
+                onDone={() => setUser({ ...user, mfaEnrollmentRequired: false })}
+              />
+            ) : (
+              children
+            )}
           </main>
         </div>
       </div>

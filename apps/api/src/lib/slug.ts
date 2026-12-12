@@ -1,3 +1,5 @@
+import { publicSellerName } from "@roots/contracts";
+
 /**
  * Swedish-aware slug generator.
  *
@@ -52,9 +54,13 @@ export function slugify(input: string, maxLength = 40): string {
   return slug.length > 0 ? slug : "seller";
 }
 
-/** Append a short random suffix so the slug stays unique per seller. */
+/**
+ * Butikens adress byggs på förnamn och efternamnets initial, aldrig på hela
+ * namnet: adressen delas öppet och säljarna är ofta barn. Ett slumpat
+ * suffix håller den unik per säljare.
+ */
 export function shopSlug(displayName: string): string {
-  const base = slugify(displayName, 28);
+  const base = slugify(publicSellerName(displayName), 28);
   const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
   return `${base}-${suffix}`;
 }

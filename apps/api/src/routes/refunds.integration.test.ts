@@ -68,6 +68,13 @@ describe.skipIf(!HAS_DB)("återbetalning och avräkning (integration)", () => {
     internal = await fx.asUser(fx.ids.internalUser);
     association = await fx.asUser(fx.ids.associationUser);
     leader = await fx.asUser(fx.ids.leaderUser);
+    // En utbetalning markeras bara betald när föreningen har bankuppgifter.
+    await fx.db.insert(fx.schema.organizationPayoutDetails).values({
+      orgId: fx.ids.org,
+      method: "BANKGIRO",
+      accountNumber: "50501055",
+      accountHolder: "E2E Förening",
+    });
   });
 
   afterEach(() => {
@@ -873,7 +880,9 @@ describe.skipIf(!HAS_DB)("återbetalning och avräkning (integration)", () => {
       correctTeamShareOre: paid.teamShareOre - share(E),
       correctTotalSalesOre: paid.totalSalesOre - E,
       overpaidOre: share(E),
+      underpaidOre: 0,
       outstandingOre: share(E),
+      outstandingUnderpaidOre: 0,
       settledOre: 0,
     });
   });

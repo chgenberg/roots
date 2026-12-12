@@ -33,6 +33,7 @@ import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { ForestHero, forestHeroActionClassName } from "@/components/forest-hero";
 import { NotStartedCard, TeamInviteCard } from "@/components/team-invite-card";
+import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 
 const PODIUM_ICONS = ["🥇", "🥈", "🥉"];
@@ -178,7 +179,11 @@ export default function TeamDashboard() {
         </p>
       </div>
 
-      <NotStartedCard sellers={sellers} />
+      <SalesStatusNotice status={data.salesStatus} audience="team" />
+
+      {/* Påminnelserna ber säljarna dela butiken, vilket bara är rätt när den
+          tar emot beställningar. */}
+      {salesOpen(data.salesStatus) && <NotStartedCard sellers={sellers} />}
 
       <ForestHero
         label={t.teamEarnings}
@@ -207,9 +212,15 @@ export default function TeamDashboard() {
 
       {inviteUrl && (
         <TeamInviteCard
+          teamId={data.team.id}
           inviteUrl={inviteUrl}
           campaignName={data.campaign?.name || data.team?.name || ""}
           collapsed={sellers.length > 0}
+          onRotated={(inviteToken) =>
+            setData((prev) =>
+              prev ? { ...prev, team: { ...prev.team, inviteToken } } : prev
+            )
+          }
         />
       )}
 

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, asc, isNull, lt, or } from "drizzle-orm";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 import { db } from "@roots/db";
 import {
@@ -13,18 +13,27 @@ import {
 import { getSession, isDemoSession } from "../lib/session";
 import { getInvoiceProvider } from "../lib/invoicing";
 import type { SessionData } from "../lib/session";
-import { getSessionId } from "../lib/http-session";
+import { getSessionId, requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
-import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
-import { redis } from "../lib/redis";
+import { stockholmDateIso } from "../lib/date";
 import {
-  computeTeamSettlement,
-  lockCampaignSettlement,
-} from "../lib/settlement/compute";
+  payoutDetailsStatus,
+} from "../lib/payout-details";
+import { loadPayoutDetails, loadPayoutDetailsForOrgs } from "../lib/payout-details-store";
+import { redis } from "../lib/redis";
+import { endCampaignForSettlement, generateCampaignSettlement } from "../lib/settlement/close";
+import { computeSettlementByTeam } from "../lib/settlement/compute";
+import {
+  buildSettlementStatement,
+  statementToCsv,
+  statementToXlsx,
+} from "../lib/settlement/statement";
 import { resolveUiLocale, uiError, uiErrorFill } from "../lib/ui-locale";
 
 const log = childLogger("settlement");
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 export const settlement = new Hono();
 
@@ -51,290 +60,232 @@ async function requireAdmin(c: Context): Promise<SessionData | null> {
 
 settlement.post("/generate/:campaignId", async (c) => {
   const session = await requireAdmin(c);
-  let locale = resolveUiLocale(c);
+  const locale = resolveUiLocale(c);
   if (!session) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
 
   const campaignId = c.req.param("campaignId");
-
-  // P3.48 (audit 2026-05-26): två parallella POST /generate/:campaignId
-  // kunde tidigare båda passera campaign.status === 'ENDED'-checken,
-  // båda upsert:a payouts och båda flippa campaign till SETTLED i
-  // separata transaktioner — vilket race:ar belopp och spammar
-  // audit-loggar. Distribuerat Redis-lås per kampanj med kort TTL.
-  const lockKey = `settlement:generate:${campaignId}`;
-  // `null` = låset är redan taget (parallell körning pågår) → 409.
-  // Ett Redis-fel (nere/disabled) får INTE tolkas som "låst" — då
-  // skulle avräkning blockeras helt vid infra-strul. Vi fail-open:ar
-  // och litar på status-guarden (ENDED→SETTLED) + upsert:en nedan.
-  let acquired: "OK" | null | "error";
-  try {
-    acquired = (await redis.set(lockKey, "1", "EX", 120, "NX")) as "OK" | null;
-  } catch (err) {
-    log.error(
-      { err, campaignId },
-      "settlement lock unavailable (redis)"
-    );
-    // Fail closed i produktion: avräkningen skriver riktiga utbetalningar,
-    // och utan lås kan två parallella körningar dubbla belopp. Att vänta
-    // några minuter på Redis är billigare än att betala ut fel summa.
-    if (process.env.NODE_ENV === "production") {
-      return c.json(
-        {
-          error: uiError(locale, "settlementLockUnavailable"),
-        },
-        503
-      );
-    }
-    acquired = "error";
-  }
-  if (acquired === null) {
-    return c.json(
-      {
-        error: uiError(locale, "settlementAlreadyRunning"),
-      },
-      409
-    );
+  if (!UUID_RE.test(campaignId)) {
+    return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
   }
 
   try {
-    const [campaign] = await db
-      .select()
-      .from(campaigns)
-      .where(eq(campaigns.id, campaignId))
-      .limit(1);
-
-    if (!campaign) {
-      return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
-    }
-
-    if (
-      session.role !== "INTERNAL_ADMIN" &&
-      campaign.orgId !== session.orgId
-    ) {
-      return c.json({ error: uiError(locale, "permissionDeniedForCampaign") }, 403);
-    }
-
-    if (campaign.status !== "ENDED") {
-      return c.json({ error: uiError(locale, "campaignMustBeEndedForSettlement") }, 400);
-    }
-
-    const teamList = await db
-      .select()
-      .from(teams)
-      .where(eq(teams.campaignId, campaignId));
-
-    const results = await db.transaction(async (tx) => {
-      const txResults: Array<Record<string, unknown>> = [];
-
-      // Samma lås som en återbetalning eller avbokning tar. Summorna nedan
-      // läses därför aldrig mitt i en orderändring, och en ändring som
-      // väntar på låset hittar utbetalningen när vi är klara.
-      await lockCampaignSettlement(tx, campaignId);
-
-      for (const team of teamList) {
-        // Samma beräkning som omräkningen efter en återbetalning och
-        // kontrollen av betalda utbetalningar (lib/settlement/compute.ts).
-        const computed = await computeTeamSettlement(tx, campaignId, team.id);
-        const totalSalesOre = computed.totalSalesOre;
-        const frozenTeamShareOre = computed.teamShareOre;
-
-        // Vad som lämnats utanför, så att admin ser att det finns pengar
-        // kvar att bekräfta istället för att undra över en låg summa.
-        const unverifiedOre = computed.unverifiedManualOre;
-        const unverifiedCount = computed.unverifiedManualCount;
-
-        // MASTERPLAN_01 KC1.8: don't manufacture payout-rows for teams
-        // that didn't sell anything. They clutter Fortnox, confuse the
-        // assoc-admin payout view, and skew settlement audit-meta. If
-        // an existing row is present (re-run on a corrected sale list)
-        // keep it so we never lose history.
-        const [existing] = await tx
-          .select()
-          .from(payouts)
-          .where(
-            and(
-              eq(payouts.campaignId, campaignId),
-              eq(payouts.teamId, team.id)
-            )
-          )
-          .for("update")
-          .limit(1);
-
-        if (totalSalesOre === 0 && !existing) {
-          txResults.push({
-            teamId: team.id,
-            teamName: team.name,
-            totalSalesOre: 0,
-            teamShareOre: 0,
-            rootsShareOre: 0,
-            unverifiedManualOre: unverifiedOre,
-            unverifiedManualCount: unverifiedCount,
-            skipped: true,
-          });
-          continue;
-        }
-
-        const teamShareOre = frozenTeamShareOre;
-        const rootsShareOre = totalSalesOre - teamShareOre;
-
-        if (existing) {
-          // P1.1 (audit 2026-05-26): skydda redan fakturerade/utbetalda
-          // payouts mot belopps-drift vid re-run. När en payout har
-          // status INVOICED finns det redan en Fortnox-faktura kopplad
-          // till `existing.rootsShareOre`; PAID-rader är dessutom
-          // pengar som faktiskt transfererats. Vi får ALDRIG silently
-          // skriva över dem med en omräknad summa — ops måste först
-          // makulera fakturan / reversera betalningen manuellt.
-          if (existing.status === "INVOICED" || existing.status === "PAID") {
-            const amountDrift =
-              existing.totalSalesOre !== totalSalesOre ||
-              existing.teamShareOre !== teamShareOre ||
-              existing.rootsShareOre !== rootsShareOre;
-            txResults.push({
-              teamId: team.id,
-              teamName: team.name,
-              totalSalesOre: existing.totalSalesOre,
-              teamShareOre: existing.teamShareOre,
-              rootsShareOre: existing.rootsShareOre,
-              payoutId: existing.id,
-              status: existing.status,
-              skipped: true,
-              reason: existing.status === "INVOICED" ? "already_invoiced" : "already_paid",
-              recalculatedTotalSalesOre: amountDrift ? totalSalesOre : undefined,
-              recalculatedTeamShareOre: amountDrift ? teamShareOre : undefined,
-              recalculatedRootsShareOre: amountDrift ? rootsShareOre : undefined,
-            });
-            if (amountDrift) {
-              log.warn(
-                {
-                  payoutId: existing.id,
-                  status: existing.status,
-                  storedTotalSalesOre: existing.totalSalesOre,
-                  recomputedTotalSalesOre: totalSalesOre,
-                },
-                "settlement re-run found amount drift on locked payout — keeping stored values"
-              );
-            }
-            continue;
-          }
-
-          await tx
-            .update(payouts)
-            .set({
-              totalSalesOre,
-              rootsShareOre,
-              teamShareOre,
-              updatedAt: new Date(),
-            })
-            // Bara en väntande utbetalning får nya belopp. Raden är låst
-            // ovan, så statusen kan inte ha ändrats sedan den lästes; det
-            // här är en andra spärr om någon skulle ta bort låset.
-            .where(and(eq(payouts.id, existing.id), eq(payouts.status, "PENDING")));
-
-          txResults.push({
-            teamId: team.id,
-            teamName: team.name,
-            totalSalesOre,
-            teamShareOre,
-            rootsShareOre,
-            unverifiedManualOre: unverifiedOre,
-            unverifiedManualCount: unverifiedCount,
-            payoutId: existing.id,
-            updated: true,
-          });
-        } else {
-          const [payout] = await tx
-            .insert(payouts)
-            .values({
-              campaignId,
-              orgId: campaign.orgId,
-              teamId: team.id,
-              totalSalesOre,
-              rootsShareOre,
-              teamShareOre,
-              status: "PENDING",
-            })
-            .returning();
-
-          txResults.push({
-            teamId: team.id,
-            teamName: team.name,
-            totalSalesOre,
-            teamShareOre,
-            rootsShareOre,
-            unverifiedManualOre: unverifiedOre,
-            unverifiedManualCount: unverifiedCount,
-            payoutId: payout.id,
-          });
-        }
-      }
-
-      await tx
-        .update(campaigns)
-        .set({ status: "SETTLED", updatedAt: new Date() })
-        .where(eq(campaigns.id, campaignId));
-
-      return txResults;
-    });
-
-    // MASTERPLAN_01 KC1.3: invariant check + audit-meta enrichment. We
-    // want a single line in `audit_logs` that lets ops verify that
-    // team_share + roots_share == total_sales for every payout row in
-    // this run, and recover the exact payout-IDs if Fortnox needs a
-    // sanity-cross-check later.
-    const settledRows = results.filter((r) => !r.skipped);
-    const totalSales = settledRows.reduce(
-      (s, r) => s + Number(r.totalSalesOre ?? 0),
-      0
+    // Föreningens admin och intern admin går genom samma funktion: samma
+    // lås, samma beräkning och samma rad i audit-loggen.
+    const result = await generateCampaignSettlement(
+      campaignId,
+      session,
+      requestContext((n) => c.req.header(n))
     );
-    const totalTeamShare = settledRows.reduce(
-      (s, r) => s + Number(r.teamShareOre ?? 0),
-      0
-    );
-    const totalRootsShare = settledRows.reduce(
-      (s, r) => s + Number(r.rootsShareOre ?? 0),
-      0
-    );
-    const checksumOk = totalTeamShare + totalRootsShare === totalSales;
-    if (!checksumOk) {
-      log.error(
-        { campaignId, totalSales, totalTeamShare, totalRootsShare },
-        "settlement checksum mismatch"
-      );
+    switch (result.kind) {
+      case "lock_unavailable":
+        return c.json({ error: uiError(locale, "settlementLockUnavailable") }, 503);
+      case "already_running":
+        return c.json({ error: uiError(locale, "settlementAlreadyRunning") }, 409);
+      case "not_found":
+        return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
+      case "forbidden":
+        return c.json({ error: uiError(locale, "permissionDeniedForCampaign") }, 403);
+      case "wrong_status":
+        return c.json({ error: uiError(locale, "campaignMustBeEndedForSettlement") }, 400);
+      case "settled":
+        return c.json({ ok: true, settlements: result.settlements });
     }
-    const payoutIds = settledRows
-      .map((r) => r.payoutId)
-      .filter((id): id is string => typeof id === "string");
-
-    void noteConductorEvent("settlement.ready", campaignId);
-    for (const payoutId of payoutIds) {
-      void noteConductorEvent("payout.pending", payoutId);
-    }
-    void auditLog({
-      userId: session.userId,
-      action: "campaign.status.changed",
-      entityType: "campaign",
-      entityId: campaignId,
-      meta: {
-        ...requestContext((n) => c.req.header(n)),
-        from: campaign.status,
-        to: "SETTLED",
-        settlementCount: settledRows.length,
-        skippedCount: results.length - settledRows.length,
-        totalSalesOre: totalSales,
-        totalTeamShareOre: totalTeamShare,
-        totalRootsShareOre: totalRootsShare,
-        checksumOk,
-        payoutIds,
-      },
-    });
-
-    return c.json({ ok: true, settlements: results });
   } catch (err) {
     log.error({ err }, "Settlement generation failed");
     return c.json({ error: uiError(locale, "settlementFailed") }, 500);
-  } finally {
-    await redis.del(lockKey).catch(() => {});
+  }
+});
+
+// ── Intern admin: kampanjer som väntar på avslut eller avräkning ──
+//
+// Glömmer föreningen att avsluta kampanjen eller starta avräkningen blir det
+// ingen utbetalning. Intern admin kan göra båda stegen i föreningens ställe
+// från /portal/utbetalningar. Ingenting görs automatiskt.
+
+async function requireInternalAdmin(c: Context): Promise<SessionData | null> {
+  const session = await requireSession(c);
+  return session?.role === "INTERNAL_ADMIN" ? session : null;
+}
+
+settlement.get("/admin/campaigns", async (c) => {
+  const locale = resolveUiLocale(c);
+  const session = await requireInternalAdmin(c);
+  if (!session) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+
+  try {
+    const today = stockholmDateIso();
+    const rows = await db
+      .select({
+        id: campaigns.id,
+        name: campaigns.name,
+        status: campaigns.status,
+        startDate: campaigns.startDate,
+        endDate: campaigns.endDate,
+        updatedAt: campaigns.updatedAt,
+        orgId: campaigns.orgId,
+        orgName: organizations.name,
+        orgDisplayName: organizations.displayName,
+      })
+      .from(campaigns)
+      .leftJoin(organizations, eq(campaigns.orgId, organizations.id))
+      .where(
+        or(
+          eq(campaigns.status, "ENDED"),
+          and(eq(campaigns.status, "ACTIVE"), lt(campaigns.endDate, today))
+        )
+      )
+      .orderBy(asc(campaigns.endDate))
+      .limit(200);
+
+    c.header("Cache-Control", "no-store");
+    // Demokontot har ingen tvåfaktor och får, som på Idag, bara antalet.
+    if (isDemoSession(session)) {
+      return c.json({ today, redacted: true, count: rows.length, campaigns: [] });
+    }
+
+    const sums = await computeSettlementByTeam(
+      db,
+      rows.map((r) => r.id)
+    );
+    const bank = await loadPayoutDetailsForOrgs(rows.map((r) => r.orgId));
+
+    return c.json({
+      today,
+      redacted: false,
+      count: rows.length,
+      campaigns: rows.map((r) => {
+        const teamSums = sums.filter((s) => s.campaignId === r.id);
+        return {
+          id: r.id,
+          name: r.name,
+          status: r.status,
+          startDate: r.startDate,
+          endDate: r.endDate,
+          orgId: r.orgId,
+          orgName: r.orgDisplayName ?? r.orgName ?? "",
+          // Vad avräkningen skulle ge om den startades nu.
+          totalSalesOre: teamSums.reduce((sum, s) => sum + s.totalSalesOre, 0),
+          teamShareOre: teamSums.reduce((sum, s) => sum + s.teamShareOre, 0),
+          orderCount: teamSums.reduce((sum, s) => sum + s.orderCount, 0),
+          payoutDetails: payoutDetailsStatus(bank.get(r.orgId)),
+        };
+      }),
+    });
+  } catch (err) {
+    log.error({ err }, "admin campaign list failed");
+    return c.json({ error: uiError(locale, "couldNotFetchSettlement") }, 500);
+  }
+});
+
+settlement.post("/admin/campaigns/:campaignId/end", async (c) => {
+  const locale = resolveUiLocale(c);
+  const session = await requireInternalAdmin(c);
+  if (!session) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotEndCampaigns") }, 403);
+  }
+
+  const campaignId = c.req.param("campaignId");
+  if (!UUID_RE.test(campaignId)) {
+    return c.json({ error: uiError(locale, "invalidCampaignIdLower") }, 400);
+  }
+
+  try {
+    const result = await endCampaignForSettlement(
+      campaignId,
+      session,
+      requestContext((n) => c.req.header(n))
+    );
+    switch (result.kind) {
+      case "not_found":
+        return c.json({ error: uiError(locale, "campaignNotFoundThe") }, 404);
+      case "forbidden":
+        return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+      case "already":
+        return c.json({
+          ok: true,
+          alreadyEnded: true,
+          id: result.campaign.id,
+          status: result.campaign.status,
+        });
+      case "wrong_status":
+        return c.json(
+          { error: uiError(locale, "campaignCannotEndStatusPrefix") + result.status + "." },
+          409
+        );
+      case "not_past_end_date":
+        return c.json({ error: uiError(locale, "campaignNotPastEndDate") }, 409);
+      case "ended":
+        return c.json({
+          ok: true,
+          id: result.campaign.id,
+          name: result.campaign.name,
+          status: result.campaign.status,
+        });
+    }
+  } catch (err) {
+    log.error({ err, campaignId }, "admin campaign end failed");
+    return c.json({ error: uiError(locale, "couldNotEndCampaign") }, 500);
+  }
+});
+
+// ── Avräkningsnota ───────────────────────────────────────────────
+//
+// GET /v1/settlement/statement/:campaignId            JSON, för utskriftssidan
+// GET /v1/settlement/statement/:campaignId?format=xlsx|csv   fil
+//
+// Föreningens admin ser sin egen förenings kampanjer, intern admin alla.
+settlement.get("/statement/:campaignId", async (c) => {
+  const session = await requireAdmin(c);
+  const locale = resolveUiLocale(c, c.req.query("locale"));
+  if (!session) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+
+  const campaignId = c.req.param("campaignId");
+  if (!UUID_RE.test(campaignId)) {
+    return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
+  }
+  const formatQuery = c.req.query("format");
+  const format = formatQuery === "xlsx" || formatQuery === "csv" ? formatQuery : "json";
+
+  try {
+    const [campaign] = await db
+      .select({ id: campaigns.id, orgId: campaigns.orgId, status: campaigns.status })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaignId))
+      .limit(1);
+    if (!campaign) return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
+    if (session.role !== "INTERNAL_ADMIN" && campaign.orgId !== session.orgId) {
+      return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    // En pågående kampanj har inget underlag att bokföra än.
+    if (campaign.status !== "ENDED" && campaign.status !== "SETTLED") {
+      return c.json({ error: uiError(locale, "statementNotAvailable") }, 409);
+    }
+
+    const statement = await buildSettlementStatement(campaignId);
+    if (!statement) return c.json({ error: uiError(locale, "campaignNotFound") }, 404);
+
+    c.header("Cache-Control", "no-store");
+    if (format === "json") return c.json({ statement });
+
+    const day = stockholmDateIso(new Date(statement.generatedAt));
+    const slug = statement.campaign.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 60) || "kampanj";
+    c.header(
+      "Content-Disposition",
+      `attachment; filename="Roots_avrakningsnota_${slug}_${day}.${format}"`
+    );
+    if (format === "csv") {
+      c.header("Content-Type", "text/csv; charset=utf-8");
+      return c.body(statementToCsv(statement, locale));
+    }
+    c.header(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    return c.body(new Uint8Array(await statementToXlsx(statement, locale)));
+  } catch (err) {
+    log.error({ err, campaignId }, "settlement statement failed");
+    return c.json({ error: uiError(locale, "statementFailed") }, 500);
   }
 });
 
@@ -469,6 +420,14 @@ settlement.post("/create-invoice/:payoutId", async (c) => {
     if (payout.status !== "PENDING") {
       return c.json(
         { error: uiError(locale, "payoutCannotInvoiceStatusPrefix") + payout.status + "." },
+        409
+      );
+    }
+    // Samma spärr som när utbetalningen markeras betald: utan bankuppgifter
+    // finns inget konto att betala till.
+    if (!(await loadPayoutDetails(payout.orgId))) {
+      return c.json(
+        { error: uiError(locale, "payoutMissingBankDetails"), code: "missing_bank_details" },
         409
       );
     }

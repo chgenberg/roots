@@ -177,10 +177,11 @@ describe("GET /v1/portal/dashboard — INTERNAL_ADMIN", () => {
       createdAt: 0,
     } as any);
 
+    // Query order in the INTERNAL_ADMIN branch: card sales (paid orders in
+    // customer_orders, goods value) → organizations.
     dbHandle.reset([
-      [{ count: 1234 }],         // totalOrders
+      [{ orderCount: 1234, revenueOre: 99_000_000, sellers: 40 }], // card sales → 990 000 kr
       [{ count: 56 }],           // totalClubs
-      [{ total: 99_000_000 }],   // mrr (PAID sum) → 990 000 kr
     ]);
 
     const out = await callPortal("/dashboard");
@@ -197,9 +198,8 @@ describe("GET /v1/portal/dashboard — INTERNAL_ADMIN", () => {
     } as any);
 
     dbHandle.reset([
+      [{ orderCount: 0, revenueOre: 0, sellers: 0 }],
       [{ count: 0 }],
-      [{ count: 0 }],
-      [{ total: 0 }],
     ]);
 
     const out = await callPortal("/dashboard");
@@ -802,113 +802,78 @@ describe("portal role scoping — connection audit P0 #1", () => {
 });
 
 /**
- * Regression coverage for two recent portal bug fixes:
- *
- *  1. `orders.userId` / `orders.orgId` are both NOT NULL in the schema, but
- *     the handler used to forward `session.orgId` even when it was `null`,
- *     producing a DB-level 500. We now fail fast with a 400 if the session
- *     has no club context.
- *
- *  2. `order_lines` has a column named `qty`, not `quantity`. The previous
- *     insert used `quantity: l.qty`, which silently broke the line-items
- *     write at runtime. The fix renames to `qty` — this test asserts the
- *     exact field name reaches the DB layer.
+ * Klubbens egna beställningar är avstängda (beslut 12 nov 2026: bara kort).
+ * Vägen lade en beställning utan betalning i grossisttabellen, som ingen
+ * hanterar. Den svarar nu 410 med ett besked som pekar på
+ * föreningsförsäljningen, och skriver ingenting.
  */
 describe("POST /v1/portal/orders", () => {
-  async function postOrder(body: unknown) {
+  async function postOrder(body: unknown, headers: Record<string, string> = {}) {
     const res = await portal.request("/orders", {
       method: "POST",
       headers: {
         cookie: SESSION_COOKIE,
         "content-type": "application/json",
+        ...headers,
       },
       body: JSON.stringify(body),
     });
     return { status: res.status, body: await res.json() };
   }
 
-  it("returns 400 when session has no orgId (no orphan rows)", async () => {
+  const order = {
+    items: [{ productId: "00000000-0000-0000-0000-0000000000f1", qty: 3 }],
+  };
+
+  it.each(["CLUB_ADMIN", "CLUB_MEMBER", "INTERNAL_ADMIN", "ASSOCIATION_ADMIN"])(
+    "svarar 410 och skapar ingen beställning för %s",
+    async (role) => {
+      getSessionMock.mockResolvedValue({
+        userId: "00000000-0000-0000-0000-000000000051",
+        role,
+        orgId: "00000000-0000-0000-0000-0000000000ab",
+        createdAt: 0,
+      } as any);
+      // Hade vägen fortfarande läst produkter och skrivit hade den fått svar.
+      dbHandle.reset([
+        [],
+        [{ id: "00000000-0000-0000-0000-0000000000f1", priceOre: 12_900 }],
+        [{ id: "00000000-0000-0000-0000-000000000099" }],
+      ]);
+
+      const out = await postOrder(order);
+
+      expect(out.status).toBe(410);
+      expect(out.body.error).toMatch(/föreningsförsäljningen/);
+      expect(out.body.error).toMatch(/kort/);
+      expect(out.body).not.toHaveProperty("order");
+      expect(dbHandle.inserts).toHaveLength(0);
+    }
+  );
+
+  it("svarar på engelska när klienten ber om det", async () => {
     getSessionMock.mockResolvedValue({
-      userId: "00000000-0000-0000-0000-000000000050",
+      userId: "00000000-0000-0000-0000-000000000051",
       role: "CLUB_ADMIN",
-      orgId: null,
+      orgId: "00000000-0000-0000-0000-0000000000ab",
       createdAt: 0,
     } as any);
     dbHandle.reset();
 
-    const out = await postOrder({
-      items: [{ productId: "00000000-0000-0000-0000-0000000000f1", qty: 2 }],
-    });
+    const out = await postOrder(order, { "accept-language": "en" });
 
-    expect(out.status).toBe(400);
-    expect(out.body).toEqual({ error: "Beställning kräver klubbkontext" });
+    expect(out.status).toBe(410);
+    expect(out.body.error).toMatch(/pay by card/);
     expect(dbHandle.inserts).toHaveLength(0);
   });
 
-  it("inserts order_lines with `qty` (not `quantity`)", async () => {
-    getSessionMock.mockResolvedValue({
-      userId: "00000000-0000-0000-0000-000000000051",
-      role: "CLUB_ADMIN",
-      orgId: "00000000-0000-0000-0000-0000000000ab",
-      createdAt: 0,
-    } as any);
+  it("kräver inloggning", async () => {
+    getSessionMock.mockResolvedValue(null as any);
+    dbHandle.reset();
 
-    dbHandle.reset([
-      // idempotensuppslag — ingen tidigare order med samma nyckel
-      [],
-      // products lookup
-      [
-        {
-          id: "00000000-0000-0000-0000-0000000000f1",
-          priceOre: 12_900,
-        },
-      ],
-      // returning() of the new order row
-      [{ id: "00000000-0000-0000-0000-000000000099" }],
-    ]);
+    const out = await postOrder(order);
 
-    const out = await postOrder({
-      items: [{ productId: "00000000-0000-0000-0000-0000000000f1", qty: 3 }],
-    });
-
-    expect(out.status).toBe(200);
-    expect(out.body).toMatchObject({ ok: true });
-
-    // 1st insert = orders, 2nd = order_lines
-    expect(dbHandle.inserts).toHaveLength(2);
-    const lineValues = dbHandle.inserts[1].values as Array<Record<string, unknown>>;
-    expect(Array.isArray(lineValues)).toBe(true);
-    expect(lineValues[0]).toMatchObject({
-      productId: "00000000-0000-0000-0000-0000000000f1",
-      qty: 3,
-      unitPriceOre: 12_900,
-      orderId: "00000000-0000-0000-0000-000000000099",
-    });
-    // Regression: `quantity` must NOT be present (schema has `qty`).
-    expect(lineValues[0]).not.toHaveProperty("quantity");
-  });
-
-  // Ett dubbelklick eller en retry på dålig uppkoppling ska inte bli två
-  // beställningar — och därmed två fakturor till samma klubb.
-  it("returns the existing order instead of creating a duplicate", async () => {
-    getSessionMock.mockResolvedValue({
-      userId: "00000000-0000-0000-0000-000000000051",
-      role: "CLUB_ADMIN",
-      orgId: "00000000-0000-0000-0000-0000000000ab",
-      createdAt: 0,
-    } as any);
-
-    dbHandle.reset([
-      // idempotensuppslag — samma nyckel finns redan
-      [{ id: "00000000-0000-0000-0000-000000000099", totalOre: 38_700 }],
-    ]);
-
-    const out = await postOrder({
-      items: [{ productId: "00000000-0000-0000-0000-0000000000f1", qty: 3 }],
-    });
-
-    expect(out.status).toBe(200);
-    expect(out.body).toMatchObject({ ok: true, idempotent: true });
+    expect(out.status).toBe(401);
     expect(dbHandle.inserts).toHaveLength(0);
   });
 });

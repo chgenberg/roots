@@ -95,7 +95,7 @@ export const guideDefinitions: GuideDefinition[] = [
   {
     slug: "foreningsforsaljning",
     publishedAt: "2026-03-01",
-    updatedAt: "2026-10-19",
+    updatedAt: "2026-12-12",
     category: "forening",
     heroImage: "/images/roots-collection-studio-s.jpg",
     sv: {
@@ -123,7 +123,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Hur Roots gör försäljningen enkel",
           paragraphs: [
             "Enkelhet är ett ledord för Roots. Vi vill vara den hjälpande handen som gör det lätt att komma igång och smidigt att genomföra försäljningen.",
-            "Varje säljare får en personlig shop och QR-kod som kan delas med familj, vänner och andra som vill stötta. Kunden beställer och betalar online. Leveransen kan samlas till föreningen, laget eller klassen, och kunden kan också välja hemleverans.",
+            "Varje säljare får en personlig shop och QR-kod som kan delas med familj, vänner och andra som vill stötta. Kunden beställer och betalar online. Produkterna levereras samlat till föreningen, laget eller klassen. Hemleverans kan erbjudas som tillval i kassan.",
             "Föreningen följer försäljningen i portalen och får 35 procent av försäljningsvärdet under den gemensamma säljperioden. Digital beställning och betalning minskar administrationen och gör det enkelt att följa hur försäljningen går.",
             "Läs mer i [Så här går det till](/sa-har-gar-det-till).",
           ],
@@ -154,7 +154,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Behöver vi lagra produkter själva?",
           answer:
-            "Nej. Beställningar hanteras digitalt och levereras samlat till föreningen, laget eller klassen eller hem till kunden. Ni behöver inte ha lager i klubbstugan.",
+            "Nej. Beställningar hanteras digitalt och levereras samlat till föreningen, laget eller klassen. Hemleverans kan erbjudas som tillval. Ni behöver inte ha lager i klubbstugan.",
         },
         {
           question: "Passar det bara idrott?",
@@ -189,7 +189,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "How Roots makes selling simple",
           paragraphs: [
             "Simplicity is a guiding principle for Roots. We want to be the helping hand that makes it easy to get started and smooth to run the sale.",
-            "Every seller gets a personal shop and QR code to share with family, friends and others who want to help. The customer orders and pays online. Delivery can be collected to the club, team or class, and the customer can also choose home delivery.",
+            "Every seller gets a personal shop and QR code to share with family, friends and others who want to help. The customer orders and pays online. The products are delivered collected to the club, team or class. Home delivery may be offered as an option at checkout.",
             "The club follows the sale in the portal and receives 35 percent of the sales value during the shared sales period. Digital ordering and payment reduce admin and make it easy to see how the sale is going.",
             "Read more in [How it works](/sa-har-gar-det-till).",
           ],
@@ -220,7 +220,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Do we need to store products ourselves?",
           answer:
-            "No. Orders are handled digitally and delivered either collected to the club, team or class or straight to the customer. You do not need stock in the clubhouse.",
+            "No. Orders are handled digitally and delivered collected to the club, team or class. Home delivery may be offered as an option. You do not need stock in the clubhouse.",
         },
         {
           question: "Does it only suit sports?",
@@ -239,7 +239,7 @@ export const guideDefinitions: GuideDefinition[] = [
   {
     slug: "sa-fungerar-roots",
     publishedAt: "2026-03-01",
-    updatedAt: "2026-08-01",
+    updatedAt: "2026-12-12",
     category: "forening",
     heroImage: "/images/sport/basket-foto-2.jpg",
     sv: {
@@ -271,14 +271,14 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "3. Säljaren får sin shop",
           paragraphs: [
-            "Varje säljare får en personlig shopsida med länk och QR-kod. Därifrån kan vänner, familj och kollegor beställa [produkterna](/produkter) — schampo, balsam, body wash eller Premiumpaket. Säljaren behöver inte ta betalt kontant eller bära runt på lådor.",
+            "Varje säljare får en personlig shopsida med länk och QR-kod. Därifrån kan vänner, familj och kollegor beställa [produkterna](/produkter) — schampo, balsam, body wash eller Premiumpaket. Kunden betalar med kort i shoppen, så säljaren behöver inte ta emot några pengar.",
             "Tips för hur man delar shoppen finns i guiden [Tips till säljare](/guider/tips-till-saljare) och mer om QR i [Personlig shop](/guider/personlig-shop).",
           ],
         },
         {
           heading: "4. Order, leverans och intäkt",
           paragraphs: [
-            "Kunden betalar online. Produkten skickas hem. Föreningens andel räknas enligt den fasta 35 %-modellen — mer om det i [Hur mycket tjänar föreningen?](/guider/hur-mycket-tjanar-foreningen). Ni följer läget i portalen och får utbetalning enligt överenskommelse.",
+            "Kunden betalar online. Produkterna levereras samlat till föreningen eller laget när försäljningen är slut, och hemleverans kan erbjudas som tillval. Föreningens andel räknas enligt den fasta 35 %-modellen — mer om det i [Hur mycket tjänar föreningen?](/guider/hur-mycket-tjanar-foreningen). Ni följer läget i portalen och får utbetalning enligt överenskommelse.",
             "Vill ni se kalkylen live? Gå till [Så fungerar det](/sa-fungerar-det) och testa räknesnurran.",
           ],
         },
@@ -299,7 +299,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Behöver varje säljare ett lager?",
           answer:
-            "Nej. Shoppen är digital. Kunden beställer och får leverans — säljaren delar bara länken eller QR-koden.",
+            "Nej. Shoppen är digital. Kunden beställer och betalar där, och produkterna kommer samlat till föreningen eller laget när försäljningen är slut. Då lämnar säljaren dem till sina kunder.",
         },
       ],
       cta: { href: "/sa-fungerar-det", label: "Se så fungerar det" },
@@ -333,14 +333,14 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "3. The seller gets their shop",
           paragraphs: [
-            "Each seller gets a personal shop page with a link and QR code. From there friends, family and colleagues can order the [products](/produkter) — shampoo, conditioner, body wash or the Premium pack. The seller does not need to take cash or carry boxes around.",
+            "Each seller gets a personal shop page with a link and QR code. From there friends, family and colleagues can order the [products](/produkter) — shampoo, conditioner, body wash or the Premium pack. The customer pays by card in the shop, so the seller never needs to take any money.",
             "Tips for sharing the shop are in the guide [Tips for sellers](/guider/tips-till-saljare) and more on QR in [Personal shop](/guider/personlig-shop).",
           ],
         },
         {
           heading: "4. Order, delivery and revenue",
           paragraphs: [
-            "The customer pays online. The product is shipped home. The club's share is calculated according to the fixed 35% model — more on that in [How much does the club earn?](/guider/hur-mycket-tjanar-foreningen). You follow progress in the portal and receive payout according to agreement.",
+            "The customer pays online. The products are delivered together to the club or team when the sale has ended, and home delivery may be offered as an option. The club's share is calculated according to the fixed 35% model — more on that in [How much does the club earn?](/guider/hur-mycket-tjanar-foreningen). You follow progress in the portal and receive payout according to agreement.",
             "Want to see the numbers live? Go to [How it works](/sa-fungerar-det) and try the calculator.",
           ],
         },
@@ -361,7 +361,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Does every seller need inventory?",
           answer:
-            "No. The shop is digital. The customer orders and receives delivery — the seller only shares the link or QR code.",
+            "No. The shop is digital. The customer orders and pays there, and the products arrive together at the club or team when the sale has ended. The seller then hands them to their customers.",
         },
       ],
       cta: { href: "/sa-fungerar-det", label: "See how it works" },
@@ -509,13 +509,13 @@ export const guideDefinitions: GuideDefinition[] = [
   {
     slug: "personlig-shop",
     publishedAt: "2026-03-10",
-    updatedAt: "2026-08-01",
+    updatedAt: "2026-12-12",
     category: "forening",
     heroImage: "/images/sport/tennis-foto-2.jpg",
     sv: {
-      title: "Personlig shop och QR: sälj utan lådor och kontanter",
+      title: "Personlig shop och QR: sälj med länk i stället för listor",
       description:
-        "Varje säljare får en egen länk och QR-kod. Kunden betalar och får varorna hem. Se var QR-koden gör mest nytta och hur du delar utan att tjata.",
+        "Varje säljare får en egen länk och QR-kod. Kunden betalar med kort i shoppen. Se var QR-koden gör mest nytta och hur du delar utan att tjata.",
       sections: [
         {
           heading: "En shop per säljare",
@@ -535,7 +535,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Vad kunden ser",
           paragraphs: [
             "I shoppen finns Roots sortiment — bland annat [schampo](/produkter/shampoo), [balsam](/produkter/conditioner), [body wash](/produkter/body-wash) och [Premiumpaket](/produkter/paket). Aktuella priser syns alltid på produktsidorna och i shoppen.",
-            "Kunden får en tydlig checkout och leverans hem. Du som säljare behöver inte ta emot pengar eller packa ordrar.",
+            "Kunden får en tydlig checkout och betalar med kort. Produkterna kommer samlat till laget när försäljningen är slut, och då lämnar du dem till dina kunder. Hemleverans kan erbjudas som tillval. Du som säljare behöver inte ta emot pengar.",
           ],
         },
         {
@@ -569,9 +569,9 @@ export const guideDefinitions: GuideDefinition[] = [
       cta: { href: "/hjalp", label: "Hjälp för säljare" },
     },
     en: {
-      title: "Personal shop and QR: sell without boxes or cash",
+      title: "Personal shop and QR: sell with a link instead of lists",
       description:
-        "Every seller gets their own link and QR code. The customer pays and gets home delivery. See where QR works best and how to share without nagging.",
+        "Every seller gets their own link and QR code. The customer pays by card in the shop. See where QR works best and how to share without nagging.",
       sections: [
         {
           heading: "One shop per seller",
@@ -591,7 +591,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "What the customer sees",
           paragraphs: [
             "The shop carries the Roots range — including [shampoo](/produkter/shampoo), [conditioner](/produkter/conditioner), [body wash](/produkter/body-wash) and the [Premium pack](/produkter/paket). Current prices always appear on the product pages and in the shop.",
-            "The customer gets a clear checkout and home delivery. As a seller you do not need to take money or pack orders.",
+            "The customer gets a clear checkout and pays by card. The products arrive together at the team when the sale has ended, and you then hand them to your customers. Home delivery may be offered as an option. As a seller you do not need to take any money.",
           ],
         },
         {
@@ -905,7 +905,7 @@ export const guideDefinitions: GuideDefinition[] = [
   {
     slug: "for-ishockeylag",
     publishedAt: "2026-03-20",
-    updatedAt: "2026-08-01",
+    updatedAt: "2026-12-12",
     category: "sport",
     heroImage: "/images/sport/ishockey-foto.jpg",
     sv: {
@@ -959,7 +959,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Kan vi sälja i samband med matcher?",
           answer:
-            "Ja — QR på programblad, i kiosken eller via speaker. Själva köpet sker digitalt, så ni slipper kontanthantering vid sargen.",
+            "Ja — QR på programblad, i kiosken eller via speaker. Själva köpet sker digitalt och betalas med kort, så ni slipper hantera pengar vid sargen.",
         },
       ],
       cta: { href: "/sa-har-gar-det-till", label: "Så här går det till" },
@@ -1015,7 +1015,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Can we sell in connection with matches?",
           answer:
-            "Yes — QR on programmes, in the kiosk or via the PA. The purchase itself is digital, so you avoid cash handling by the boards.",
+            "Yes — QR on programmes, in the kiosk or via the PA. The purchase itself is digital and paid by card, so you avoid handling money by the boards.",
         },
       ],
       cta: { href: "/sa-har-gar-det-till", label: "How it works" },

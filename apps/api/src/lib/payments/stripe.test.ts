@@ -62,6 +62,44 @@ describe("stripe checkout helpers", () => {
     expect(snap.expired).toBe(true);
   });
 
+  it("reads the payment time and the refunded amount from the expanded charge", () => {
+    const snap = snapshotFromSession(
+      session({
+        payment_intent: {
+          id: "pi_test_1",
+          object: "payment_intent",
+          payment_method: { id: "pm_1", type: "card" },
+          latest_charge: {
+            id: "ch_1",
+            object: "charge",
+            created: 1_765_530_000,
+            amount_refunded: 5_000,
+          },
+        } as unknown as Stripe.PaymentIntent,
+      })
+    );
+    expect(snap.paymentIntentId).toBe("pi_test_1");
+    expect(snap.paidAt?.toISOString()).toBe(new Date(1_765_530_000 * 1000).toISOString());
+    expect(snap.amountRefundedOre).toBe(5_000);
+  });
+
+  it("knows nothing about refunds or payment time without the expanded charge", () => {
+    const snap = snapshotFromSession(session());
+    expect(snap.paidAt).toBeNull();
+    expect(snap.amountRefundedOre).toBeNull();
+  });
+
+  it("uses the event time as payment time for a paid webhook", () => {
+    const snap = snapshotFromWebhookEvent({
+      id: "evt_2",
+      type: "checkout.session.completed",
+      created: 1_765_530_123,
+      data: { object: session() },
+    } as unknown as Stripe.Event);
+    expect(snap?.paidAt?.toISOString()).toBe(new Date(1_765_530_123 * 1000).toISOString());
+    expect(snap?.amountRefundedOre).toBeNull();
+  });
+
   it("ignores unrelated webhook events", () => {
     expect(
       snapshotFromWebhookEvent({

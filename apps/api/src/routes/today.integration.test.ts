@@ -248,7 +248,12 @@ describe.skipIf(!HAS_DB)("Idag för intern admin (integration)", () => {
       return g.items[0]!;
     };
 
-    expect(first("orgReview")).toMatchObject({ id: ids.pendingOrg, href: "/portal/granskning" });
+    // Raden godkänner inte själv: den leder till föreningens kort i granskningen.
+    expect(first("orgReview")).toMatchObject({
+      id: ids.pendingOrg,
+      href: `/portal/granskning#org-${ids.pendingOrg}`,
+    });
+    expect(group(body, "orgReview").href).toBe("/portal/granskning");
     expect(first("interestLeads")).toMatchObject({ id: ids.webLead, href: "/portal/pipeline" });
 
     const queued = first("warehouseQueue");
@@ -275,7 +280,7 @@ describe.skipIf(!HAS_DB)("Idag för intern admin (integration)", () => {
     expect(first("campaignsOverdue")).toMatchObject({
       id: fx.ids.campaign,
       code: "2000-01-01",
-      href: "/portal/klubbar",
+      href: "/portal/utbetalningar",
     });
     expect(first("contactMessages")).toMatchObject({ id: ids.contact, href: "/portal/feedback" });
     expect(first("feedback")).toMatchObject({ id: ids.thread, href: "/portal/feedback" });

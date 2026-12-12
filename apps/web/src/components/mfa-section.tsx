@@ -30,7 +30,8 @@ interface MfaStatus {
   demo?: boolean;
 }
 
-export function MfaSection() {
+/** `onDone` anropas när tvåfaktor är påslagen och reservkoderna är kvitterade. */
+export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
   const { locale } = useLocale();
   const t = portalPages.mfa[locale];
   const { toast } = useToast();
@@ -176,7 +177,14 @@ export function MfaSection() {
             {copied ? t.copied : t.copyCodes}
           </Button>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setFreshCodes(null)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFreshCodes(null);
+            onDone?.();
+          }}
+        >
           {t.codesSaved}
         </Button>
       </div>

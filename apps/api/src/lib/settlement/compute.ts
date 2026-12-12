@@ -7,6 +7,24 @@ import { goodsOreSql, goodsSumSql } from "../order-money";
 /** `db` eller en öppen transaktion. */
 type Executor = Pick<typeof db, "select" | "update">;
 
+/**
+ * Ordrarna som räknas i en avräkning: betalda (leveransstatus skriver över
+ * betalstatus i samma kolumn), och manuella bara när de är bekräftade.
+ * Avräkningen, notan och föreningens översikt delar urvalet härifrån.
+ */
+export const countsInSettlement = and(
+  inArray(customerOrders.status, REVENUE_ORDER_STATUSES),
+  sql`(${customerOrders.isManual} = false OR ${customerOrders.verifiedAt} IS NOT NULL)`
+);
+
+/**
+ * Föreningens andel av en order: varuvärdet gånger marginalen som gällde
+ * när ordern lades, avrundat per order.
+ */
+export const orderTeamShareSql = sql<number>`ROUND(${goodsOreSql} * COALESCE(${customerOrders.marginPercentAtSale}, ${LOCKED_MARGIN_PERCENT})::numeric / 100)`;
+
+const teamShareSumSql = sql<number>`COALESCE(SUM(${orderTeamShareSql}), 0)`;
+
 export interface TeamSettlement {
   /** Lagets försäljning: varuvärde som är betalt och inte återbetalt. */
   totalSalesOre: number;
@@ -42,15 +60,14 @@ export async function computeTeamSettlement(
   const [sales] = await executor
     .select({
       total: goodsSumSql,
-      teamShare: sql<number>`COALESCE(SUM(ROUND(${goodsOreSql} * COALESCE(${customerOrders.marginPercentAtSale}, ${LOCKED_MARGIN_PERCENT})::numeric / 100)), 0)`,
+      teamShare: teamShareSumSql,
     })
     .from(customerOrders)
     .where(
       and(
         eq(customerOrders.teamId, teamId),
         eq(customerOrders.campaignId, campaignId),
-        inArray(customerOrders.status, REVENUE_ORDER_STATUSES),
-        sql`(${customerOrders.isManual} = false OR ${customerOrders.verifiedAt} IS NOT NULL)`
+        countsInSettlement
       )
     );
 
@@ -79,6 +96,51 @@ export async function computeTeamSettlement(
     unverifiedManualOre: Number(pending?.total || 0),
     unverifiedManualCount: Number(pending?.count || 0),
   };
+}
+
+export interface TeamSettlementRow {
+  campaignId: string;
+  teamId: string;
+  totalSalesOre: number;
+  teamShareOre: number;
+  rootsShareOre: number;
+  orderCount: number;
+}
+
+/**
+ * Samma summor som `computeTeamSettlement`, för flera kampanjer i en fråga
+ * och med antal ordrar. Till för vyer som visar läget just nu (föreningens
+ * översikt, adminens lista över kampanjer att avräkna). Själva avräkningen
+ * och notan räknar alltid med `computeTeamSettlement`.
+ */
+export async function computeSettlementByTeam(
+  executor: Pick<typeof db, "select">,
+  campaignIds: string[]
+): Promise<TeamSettlementRow[]> {
+  if (campaignIds.length === 0) return [];
+  const rows = await executor
+    .select({
+      campaignId: customerOrders.campaignId,
+      teamId: customerOrders.teamId,
+      total: goodsSumSql,
+      teamShare: teamShareSumSql,
+      count: sql<number>`COUNT(*)`,
+    })
+    .from(customerOrders)
+    .where(and(inArray(customerOrders.campaignId, campaignIds), countsInSettlement))
+    .groupBy(customerOrders.campaignId, customerOrders.teamId);
+  return rows.map((r) => {
+    const totalSalesOre = Number(r.total || 0);
+    const teamShareOre = Number(r.teamShare || 0);
+    return {
+      campaignId: r.campaignId,
+      teamId: r.teamId,
+      totalSalesOre,
+      teamShareOre,
+      rootsShareOre: totalSalesOre - teamShareOre,
+      orderCount: Number(r.count || 0),
+    };
+  });
 }
 
 export type PayoutAdjustment =
@@ -231,17 +293,9 @@ export async function beginPayoutAdjustment(
  */
 async function orderTeamShare(tx: Tx, orderId: string): Promise<number> {
   const [row] = await tx
-    .select({
-      share: sql<number>`COALESCE(SUM(ROUND(${goodsOreSql} * COALESCE(${customerOrders.marginPercentAtSale}, ${LOCKED_MARGIN_PERCENT})::numeric / 100)), 0)`,
-    })
+    .select({ share: teamShareSumSql })
     .from(customerOrders)
-    .where(
-      and(
-        eq(customerOrders.id, orderId),
-        inArray(customerOrders.status, REVENUE_ORDER_STATUSES),
-        sql`(${customerOrders.isManual} = false OR ${customerOrders.verifiedAt} IS NOT NULL)`
-      )
-    );
+    .where(and(eq(customerOrders.id, orderId), countsInSettlement));
   return Number(row?.share || 0);
 }
 
@@ -249,6 +303,11 @@ async function orderTeamShare(tx: Tx, orderId: string): Promise<number> {
  * Läget för flaggan på en låst utbetalning: vad som är utbetalt, vad som
  * vore rätt i dag och hur mycket av mellanskillnaden som återstår att
  * reglera sedan den senaste kvitteringen.
+ *
+ * Mellanskillnaden går åt två håll. En order som återbetalats efter
+ * utbetalningen gör att föreningen fått för mycket (`overpaidOre`). En
+ * order som betalats efter utbetalningen gör att föreningen har pengar kvar
+ * att få (`underpaidOre`).
  */
 export function payoutReviewState(
   payout: {
@@ -264,16 +323,24 @@ export function payoutReviewState(
     (!payout.reviewResolvedAt ||
       payout.reviewResolvedAt.getTime() < payout.reviewRequiredAt.getTime());
   const overpaidOre = Math.max(0, payout.teamShareOre - current.teamShareOre);
+  const underpaidOre = Math.max(0, current.teamShareOre - payout.teamShareOre);
+  // Det belopp som räknades som rätt vid senaste kvitteringen.
   const settledBaselineOre = payout.reviewResolvedTeamShareOre ?? payout.teamShareOre;
   return {
     needsReview,
     correctTeamShareOre: current.teamShareOre,
     correctTotalSalesOre: current.totalSalesOre,
-    /** Total mellanskillnad mot det som betalats ut. */
+    /** Hur mycket för mycket föreningen fått, mot det som betalats ut. */
     overpaidOre,
-    /** Det som tillkommit sedan senaste kvitteringen och återstår att reglera. */
+    /** Hur mycket föreningen har kvar att få, mot det som betalats ut. */
+    underpaidOre,
+    /**
+     * Det som tillkommit sedan senaste kvitteringen och återstår att reglera,
+     * åt det håll mellanskillnaden går: för mycket utbetalt eller kvar att få.
+     */
     outstandingOre: Math.max(0, settledBaselineOre - current.teamShareOre),
+    outstandingUnderpaidOre: Math.max(0, current.teamShareOre - settledBaselineOre),
     /** Det som redan reglerats enligt tidigare kvittering. */
-    settledOre: Math.max(0, payout.teamShareOre - settledBaselineOre),
+    settledOre: Math.abs(payout.teamShareOre - settledBaselineOre),
   };
 }

@@ -1,7 +1,7 @@
-import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
 import { db } from "@roots/db";
-import { campaigns, organizations, teamInvites, users } from "@roots/db/schema";
+import { campaigns, organizations, teamInvites, teams, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
 import { associationApprovedEmail, withLocalePath } from "./email/templates";
 import { childLogger } from "./logger";
@@ -37,19 +37,54 @@ export async function onOrgApproved(
   effects.campaignsActivated = activated.length;
 
   // Giltighetstiden räknas från när mejlet går, inte från när föreningen
-  // lade upp laget.
-  const queued = await db
-    .select({ id: teamInvites.id, expiresAt: teamInvites.expiresAt })
+  // lade upp laget. Det gäller även inbjudningar som hann gå ut medan
+  // föreningen väntade på granskningen: de har aldrig mejlats, och
+  // föreningen har gjort det den skulle.
+  const now = new Date();
+  const unsent = await db
+    .select({
+      id: teamInvites.id,
+      expiresAt: teamInvites.expiresAt,
+      invitedEmail: teamInvites.invitedEmail,
+      createdAt: teamInvites.createdAt,
+    })
     .from(teamInvites)
     .where(
       and(
         eq(teamInvites.orgId, orgId),
         isNull(teamInvites.usedAt),
         isNull(teamInvites.emailSentAt),
-        isNotNull(teamInvites.invitedEmail),
-        gt(teamInvites.expiresAt, new Date())
+        isNotNull(teamInvites.invitedEmail)
       )
     );
+  // En utgången inbjudan väcks inte om samma lagledare redan har en öppen,
+  // annars får hen två mejl. Av flera utgångna till samma adress väcks den
+  // senaste.
+  const openEmails = new Set(
+    (
+      await db
+        .select({ invitedEmail: teamInvites.invitedEmail })
+        .from(teamInvites)
+        .where(
+          and(
+            eq(teamInvites.orgId, orgId),
+            isNull(teamInvites.usedAt),
+            isNotNull(teamInvites.invitedEmail),
+            gt(teamInvites.expiresAt, now)
+          )
+        )
+    ).map((r) => r.invitedEmail!.toLowerCase())
+  );
+  const queued = unsent.filter((q) => q.expiresAt > now);
+  const expired = unsent
+    .filter((q) => q.expiresAt <= now)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  for (const invite of expired) {
+    const key = invite.invitedEmail!.toLowerCase();
+    if (openEmails.has(key)) continue;
+    openEmails.add(key);
+    queued.push(invite);
+  }
   const freshExpiry = new Date(Date.now() + INVITE_VALID_MS);
   const toExtend = queued.filter((q) => q.expiresAt < freshExpiry).map((q) => q.id);
   if (toExtend.length > 0) {
@@ -86,6 +121,24 @@ export async function onOrgApproved(
           isNull(users.deletedAt)
         )
       );
+    // Läget efter utskicken, så att mejlet säger rätt nästa steg.
+    const [[teamRow], [unsentRow]] = await Promise.all([
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(teams)
+        .where(eq(teams.orgId, orgId)),
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(teamInvites)
+        .where(
+          and(
+            eq(teamInvites.orgId, orgId),
+            isNull(teamInvites.usedAt),
+            isNull(teamInvites.emailSentAt),
+            gt(teamInvites.expiresAt, new Date())
+          )
+        ),
+    ]);
     const dashboardUrl = `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", "sv")}`;
     for (const [i, admin] of admins.entries()) {
       if (i > 0 || effects.invitesSent > 0) await pauseBetweenSends();
@@ -97,6 +150,8 @@ export async function onOrgApproved(
           dashboardUrl,
           invitesSent: effects.invitesSent,
           campaignActivated: effects.campaignsActivated > 0,
+          teamCount: Number(teamRow?.n ?? 0),
+          unsentInvites: Number(unsentRow?.n ?? 0),
         }),
       });
       if (isRealEmailSend(result)) effects.adminsNotified += 1;

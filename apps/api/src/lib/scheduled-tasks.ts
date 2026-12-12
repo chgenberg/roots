@@ -6,6 +6,11 @@ import { recordJobRun } from "./monitoring/heartbeat";
 import { runMonitoringCheck } from "./monitoring/alerts";
 import { auditLog } from "./audit";
 import { runHeartbeat } from "./orchestrator/heartbeat";
+import {
+  PAYMENT_RECONCILE_INTERVAL_MS,
+  PAYMENT_RECONCILE_JOB,
+  runPaymentReconcile,
+} from "./payments/reconcile-unpaid";
 
 /**
  * Alla periodiska jobb samlade på ett ställe.
@@ -94,6 +99,26 @@ export function registerScheduledTasks(): void {
     name: "monitoring-check",
     intervalMs: 5 * 60 * 1000,
     run: () => runMonitoringCheck(),
+  });
+
+  // Reserven för betalningar: frågar Stripe om kortordrar som fortfarande
+  // väntar på betalning och fångar dem som betalats utan att kvittosidan
+  // eller webhooken nått fram. Larmar själv när en order fått lagas eller
+  // när Stripe inte går att nå (payments/reconcile-unpaid.ts).
+  registerScheduledTask({
+    name: PAYMENT_RECONCILE_JOB,
+    intervalMs: PAYMENT_RECONCILE_INTERVAL_MS,
+    run: async () => {
+      const result = await runPaymentReconcile();
+      if (result.ok && result.skipped !== "already-running") {
+        await recordJobRun(PAYMENT_RECONCILE_JOB, {
+          trigger: "scheduler",
+          checked: result.checked,
+          repaired: result.repaired.length,
+        });
+      }
+      return result;
+    },
   });
 
   // Agentens puls. Öppnar larmkort, löser villkor som försvunnit, kör

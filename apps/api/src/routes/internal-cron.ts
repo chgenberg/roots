@@ -10,6 +10,7 @@
  *   POST /v1/internal/cron/lead-retention     — radera utgångna leads
  *   POST /v1/internal/cron/monitoring-check   — larma om nedtid och tysta jobb
  *   POST /v1/internal/cron/orchestrator-heartbeat — agentens puls (kort + Hands)
+ *   POST /v1/internal/cron/payment-reconcile  — stäm av obetalda ordrar mot Stripe
  *   GET  /v1/internal/cron/status             — tillståndet i klartext
  *
  * Loggar varje run i audit_logs så ops kan svara "när kördes purge
@@ -24,10 +25,15 @@ import { auditLog, requestContext } from "../lib/audit";
 import { purgeDueDeletions } from "../lib/deletion-purge";
 import { purgeExpiredHairAnalysisLeads } from "../lib/lead-retention";
 import { internalCronFailRateLimit } from "../lib/rate-limit";
+import { getClientIp } from "../lib/client-ip";
 import { recordJobRun, getJobStatuses } from "../lib/monitoring/heartbeat";
 import { runMonitoringCheck } from "../lib/monitoring/alerts";
 import { checkReadiness } from "../lib/health-checks";
 import { runHeartbeat } from "../lib/orchestrator/heartbeat";
+import {
+  PAYMENT_RECONCILE_JOB,
+  runPaymentReconcile,
+} from "../lib/payments/reconcile-unpaid";
 
 const log = childLogger("internal-cron");
 
@@ -61,8 +67,7 @@ async function authorize(
     // på Bearer-token-validation. Kort token → online guessing. 10 fel
     // per 15 min per IP räcker för legitim cron-trigger som råkar miss:a
     // env-update men stänger fönstret för enumeration.
-    const ip =
-      c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = getClientIp(c);
     const rl = await internalCronFailRateLimit(ip);
     if (!rl.allowed) {
       c.header("Retry-After", String(rl.resetInSeconds));
@@ -225,6 +230,47 @@ internalCron.post("/orchestrator-heartbeat", async (c) => {
   } catch (err) {
     log.error({ err }, "orchestrator-heartbeat cron failed");
     return c.json({ error: "heartbeat failed" }, 500);
+  }
+});
+
+/**
+ * POST /v1/internal/cron/payment-reconcile — stämmer av obetalda kortordrar
+ * mot Stripe. Samma arbete som det schemalagda jobbet, för den som vill
+ * köra en omgång direkt (efter ett avbrott, eller när schemaläggaren är av).
+ */
+internalCron.post("/payment-reconcile", async (c) => {
+  const auth = await authorize(c);
+  if (!auth.ok) {
+    const message =
+      auth.status === 503
+        ? "Cron disabled"
+        : auth.status === 429
+          ? "Too many failed attempts"
+          : "Unauthorized";
+    return c.json({ error: message }, auth.status);
+  }
+
+  try {
+    const result = await runPaymentReconcile();
+    if (result.ok && result.skipped !== "already-running") {
+      await recordJobRun(PAYMENT_RECONCILE_JOB, {
+        trigger: "cron",
+        checked: result.checked,
+        repaired: result.repaired.length,
+      });
+    }
+    void auditLog({
+      userId: null,
+      action: "cron.payment_reconcile",
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        ...result,
+      },
+    });
+    return c.json(result, result.ok ? 200 : 500);
+  } catch (err) {
+    log.error({ err }, "payment-reconcile cron failed");
+    return c.json({ error: "reconcile failed" }, 500);
   }
 });
 

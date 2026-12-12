@@ -3,7 +3,11 @@
 /**
  * INTERNAL_ADMIN — utbetalningskö.
  * GET  /v1/payouts
+ * GET  /v1/payouts/bank-details               vart pengarna ska
  * PATCH /v1/payouts/:id/status { status: "PAID", paymentReference }
+ * GET  /v1/settlement/admin/campaigns         kampanjer som väntar på avslut eller avräkning
+ * POST /v1/settlement/admin/campaigns/:id/end
+ * POST /v1/settlement/generate/:campaignId
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -21,10 +25,38 @@ import {
   CheckCircle2,
   ShieldAlert,
   Banknote,
+  CalendarX,
+  FileText,
+  Landmark,
+  AlertTriangle,
 } from "lucide-react";
+import { LocaleLink } from "@/components/locale-link";
+import { OrgFinanceDialog } from "@/components/org-finance-dialog";
+import type { PayoutDetails } from "@/components/association-payout-details-card";
+import { formatKrExact } from "@/lib/association-overview";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+
+type BankStatus = { state: "MISSING" | "NEW" | "CHANGED" | "OK"; updatedAt: string | null };
+
+/** Föreningens bankuppgifter för utbetalningen. `details` är null för demokontot. */
+type OrgBank = { orgId: string; status: BankStatus; details: PayoutDetails | null };
+
+/** En kampanj där föreningen inte avslutat eller inte startat avräkningen. */
+type WaitingCampaign = {
+  id: string;
+  name: string;
+  status: "ACTIVE" | "ENDED";
+  endDate: string;
+  orgId: string;
+  orgName: string;
+  totalSalesOre: number;
+  teamShareOre: number;
+  orderCount: number;
+  payoutDetails: BankStatus;
+};
 
 type Payout = {
   id: string;
@@ -33,6 +65,7 @@ type Payout = {
   orgId: string;
   orgName: string | null;
   teamId: string;
+  teamName?: string | null;
   totalSalesOre: number;
   teamShareOre: number;
   rootsShareOre: number;
@@ -50,10 +83,13 @@ type Payout = {
     needsReview: boolean;
     correctTeamShareOre: number;
     correctTotalSalesOre: number;
-    /** Total mellanskillnad mot det låsta beloppet. */
+    /** För mycket utbetalt mot det låsta beloppet (en order återbetalad efteråt). */
     overpaidOre: number;
+    /** Kvar att få mot det låsta beloppet (en order betald efteråt). */
+    underpaidOre?: number;
     /** Det som tillkommit sedan senaste kvitteringen. */
     outstandingOre: number;
+    outstandingUnderpaidOre?: number;
     /** Det som redan kvitterats. */
     settledOre: number;
   } | null;
@@ -63,10 +99,20 @@ type Payout = {
 export default function UtbetalningarPage() {
   const { locale } = useLocale();
   const t = portalPages.utbetalningar[locale];
+  const a = associationFinance.payoutsAdmin[locale];
   const shared = portalShared[locale];
   const payoutLabels = shared.payoutStatus;
   const { toast } = useToast();
   const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [bank, setBank] = useState<Record<string, OrgBank>>({});
+  const [bankRedacted, setBankRedacted] = useState(false);
+  // Gick bankuppgifterna inte att hämta får det inte se ut som att de saknas.
+  const [bankFailed, setBankFailed] = useState(false);
+  const [campaigns, setCampaigns] = useState<WaitingCampaign[]>([]);
+  /** Demokontot får bara antalet kampanjer som väntar. */
+  const [campaignsRedactedCount, setCampaignsRedactedCount] = useState(0);
+  const [campaignsFailed, setCampaignsFailed] = useState(false);
+  const [editingOrg, setEditingOrg] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -77,9 +123,25 @@ export default function UtbetalningarPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ payouts?: Payout[]; error?: string }>(
-        "/v1/payouts"
-      );
+      const [res, bankRes, campaignRes] = await Promise.all([
+        apiFetch<{ payouts?: Payout[]; error?: string }>("/v1/payouts"),
+        apiFetch<{ organizations?: OrgBank[]; redacted?: boolean }>("/v1/payouts/bank-details"),
+        apiFetch<{ campaigns?: WaitingCampaign[]; redacted?: boolean; count?: number }>(
+          "/v1/settlement/admin/campaigns"
+        ),
+      ]);
+      setBankFailed(!bankRes.ok);
+      if (bankRes.ok) {
+        setBank(Object.fromEntries((bankRes.data.organizations ?? []).map((o) => [o.orgId, o])));
+        setBankRedacted(Boolean(bankRes.data.redacted));
+      }
+      setCampaignsFailed(!campaignRes.ok);
+      if (campaignRes.ok) {
+        setCampaigns(campaignRes.data.campaigns ?? []);
+        setCampaignsRedactedCount(
+          campaignRes.data.redacted ? (campaignRes.data.count ?? 0) : 0
+        );
+      }
       if (!res.ok) {
         setError(
           res.status === 403
@@ -158,8 +220,60 @@ export default function UtbetalningarPage() {
     }
   }
 
+  /** Avslutar en kampanj i föreningens ställe. Avräkningen startas för sig. */
+  async function endCampaign(campaign: WaitingCampaign) {
+    if (!window.confirm(tFill(a.confirmEnd, { campaign: campaign.name, club: campaign.orgName }))) {
+      return;
+    }
+    setActingId(campaign.id);
+    try {
+      const res = await apiFetch<{ error?: string }>(
+        `/v1/settlement/admin/campaigns/${campaign.id}/end`,
+        { method: "POST", body: { locale } }
+      );
+      if (!res.ok) {
+        toast(res.data?.error || a.endFail, "error");
+        return;
+      }
+      toast(a.endOk, "success");
+      await load();
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  /** Startar avräkningen. Utbetalningen skapas som väntande; ingenting betalas. */
+  async function startSettlement(campaign: WaitingCampaign) {
+    if (
+      !window.confirm(tFill(a.confirmSettle, { campaign: campaign.name, club: campaign.orgName }))
+    ) {
+      return;
+    }
+    setActingId(campaign.id);
+    try {
+      const res = await apiFetch<{ error?: string }>(
+        `/v1/settlement/generate/${campaign.id}`,
+        { method: "POST", body: { locale } }
+      );
+      if (!res.ok) {
+        toast(res.data?.error || a.settleFail, "error");
+        return;
+      }
+      toast(a.settleOk, "success");
+      await load();
+    } finally {
+      setActingId(null);
+    }
+  }
+
   const open = payouts.filter((p) => p.status !== "PAID");
   const paid = payouts.filter((p) => p.status === "PAID");
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
 
   return (
     <div className="page-enter space-y-6">
@@ -201,7 +315,98 @@ export default function UtbetalningarPage() {
         </div>
       ) : null}
 
-      {!loading && !error && payouts.length === 0 ? (
+      {campaignsFailed && !loading ? (
+        <p className="text-sm text-destructive" role="alert">
+          {a.campaignsLoadFail}
+        </p>
+      ) : null}
+
+      {campaignsRedactedCount > 0 && (
+        <p className="text-pretty text-sm text-muted-foreground">
+          {tFill(t.campaignsRedacted, { count: campaignsRedactedCount })}
+        </p>
+      )}
+
+      {campaigns.length > 0 && (
+        <section id="kampanjer" className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {tFill(a.campaignsTitle, { count: campaigns.length })}
+            </h2>
+            <p className="mt-1 text-pretty text-sm text-muted-foreground">{a.campaignsHint}</p>
+          </div>
+          {campaigns.map((campaign) => {
+            const busy = actingId === campaign.id;
+            return (
+              <Card key={campaign.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50">
+                      <CalendarX className="h-5 w-5 text-brand-700" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold">{campaign.orgName || t.unknownClub}</p>
+                        <Badge variant="warning">
+                          {campaign.status === "ACTIVE" ? a.statusACTIVE : a.statusENDED}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {campaign.name} · {tFill(a.endDate, { date: day(campaign.endDate) })}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {tFill(a.liveSums, {
+                          sales: formatKr(campaign.totalSalesOre, locale),
+                          share: formatKrExact(campaign.teamShareOre, locale),
+                        })}
+                      </p>
+                      {campaign.payoutDetails.state === "MISSING" && (
+                        <p className="mt-1 flex items-start gap-1.5 text-pretty text-xs text-warning-strong">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          {a.bankHiddenMissing}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {campaign.status === "ENDED" && (
+                      <Button type="button" size="sm" variant="outline" asChild>
+                        <LocaleLink href={`/portal/utbetalningar/nota/${campaign.id}`}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          {a.statement}
+                        </LocaleLink>
+                      </Button>
+                    )}
+                    {campaign.status === "ACTIVE" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void endCampaign(campaign)}
+                      >
+                        {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {a.endCampaign}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void startSettlement(campaign)}
+                      >
+                        {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {a.startSettlement}
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </section>
+      )}
+
+      {!loading && !error && payouts.length === 0 && campaigns.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
             <CheckCircle2 className="h-8 w-8 text-brand-500" />
@@ -220,6 +425,13 @@ export default function UtbetalningarPage() {
           </h2>
           {open.map((p) => {
             const busy = actingId === p.id;
+            // Utan bankuppgifter finns inget konto att ha betalat till. Servern
+            // säger samma sak; här syns det innan någon trycker.
+            const bankBlock = bankFailed
+              ? t.markPaidBankUnknown
+              : !bankRedacted && (bank[p.orgId]?.status.state ?? "MISSING") === "MISSING"
+                ? t.markPaidNoBank
+                : null;
             return (
               <Card key={p.id}>
                 <CardContent className="space-y-4 p-5">
@@ -233,9 +445,13 @@ export default function UtbetalningarPage() {
                           {p.orgName || t.unknownClub}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {p.campaignName || t.campaign} · {t.shareToPay}{" "}
-                          <strong className="text-foreground">
-                            {formatKr(p.teamShareOre, locale)}
+                          {[p.campaignName || t.campaign, p.teamName].filter(Boolean).join(" · ")}
+                        </p>
+                        {/* Beloppet med ören: det är det som ska föras över. */}
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {a.amountToPay}{" "}
+                          <strong className="text-base text-foreground tabular-nums">
+                            {formatKrExact(p.teamShareOre, locale)}
                           </strong>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -246,10 +462,25 @@ export default function UtbetalningarPage() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant="secondary">
-                      {payoutLabels[p.status]}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" size="sm" variant="outline" asChild>
+                        <LocaleLink href={`/portal/utbetalningar/nota/${p.campaignId}`}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          {a.statement}
+                        </LocaleLink>
+                      </Button>
+                      <Badge variant="secondary">
+                        {payoutLabels[p.status]}
+                      </Badge>
+                    </div>
                   </div>
+
+                  <BankBox
+                    bank={bank[p.orgId] ?? null}
+                    redacted={bankRedacted}
+                    failed={bankFailed}
+                    onEdit={() => setEditingOrg({ id: p.orgId, name: p.orgName || t.unknownClub })}
+                  />
 
                   <ReviewNotice
                     payout={p}
@@ -278,7 +509,8 @@ export default function UtbetalningarPage() {
                     </div>
                     <Button
                       type="button"
-                      disabled={busy || !(refs[p.id] || "").trim()}
+                      disabled={busy || !!bankBlock || !(refs[p.id] || "").trim()}
+                      aria-describedby={bankBlock ? `bank-block-${p.id}` : undefined}
                       onClick={() => {
                         if (!window.confirm(t.confirmPaid)) return;
                         void markPaid(p.id, p.teamShareOre);
@@ -292,6 +524,15 @@ export default function UtbetalningarPage() {
                       {t.markPaid}
                     </Button>
                   </div>
+                  {bankBlock && (
+                    <p
+                      id={`bank-block-${p.id}`}
+                      className="flex items-start gap-2 text-pretty text-sm text-muted-foreground"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      {bankBlock}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -313,11 +554,18 @@ export default function UtbetalningarPage() {
                     <div>
                       <p className="font-medium">{p.orgName}</p>
                       <p className="text-sm text-muted-foreground">
-                        {p.campaignName} · {formatKr(p.teamShareOre, locale)}
+                        {[p.campaignName, p.teamName].filter(Boolean).join(" · ")} ·{" "}
+                        {formatKrExact(p.teamShareOre, locale)}
                         {p.paymentReference ? ` · ${p.paymentReference}` : ""}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" size="sm" variant="ghost" asChild>
+                        <LocaleLink href={`/portal/utbetalningar/nota/${p.campaignId}`}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          {a.statement}
+                        </LocaleLink>
+                      </Button>
                       {needsReview && (
                         <Badge variant="destructive">{t.reviewBadge}</Badge>
                       )}
@@ -338,6 +586,95 @@ export default function UtbetalningarPage() {
             );
           })}
         </div>
+      )}
+
+      <OrgFinanceDialog
+        orgId={editingOrg?.id ?? null}
+        orgName={editingOrg?.name ?? ""}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setEditingOrg(null);
+        }}
+        onSaved={() => void load()}
+      />
+    </div>
+  );
+}
+
+/**
+ * Vart utbetalningen ska: föreningens bankuppgifter, med en varning när de
+ * saknas eller har lagts in eller ändrats de senaste 14 dagarna. Ett nytt
+ * eller ändrat konto strax före en utbetalning är skäl att ringa föreningen.
+ */
+function BankBox({
+  bank,
+  redacted,
+  failed,
+  onEdit,
+}: {
+  bank: OrgBank | null;
+  redacted: boolean;
+  /** Hämtningen misslyckades: läget är okänt, inte "saknas". */
+  failed: boolean;
+  onEdit: () => void;
+}) {
+  const { locale } = useLocale();
+  const a = associationFinance.payoutsAdmin[locale];
+  const t = portalPages.utbetalningar[locale];
+  const methods = associationFinance.payoutMethods[locale];
+  const state = bank?.status.state ?? "MISSING";
+  const date = bank?.status.updatedAt
+    ? new Date(bank.status.updatedAt).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE")
+    : "";
+  const warning = failed
+    ? t.bankLoadFailed
+    : state === "MISSING"
+      ? a.bankMissing
+      : state === "NEW"
+        ? tFill(a.bankNew, { date })
+        : state === "CHANGED"
+          ? tFill(a.bankChanged, { date })
+          : null;
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border px-4 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <Landmark className="h-3.5 w-3.5" />
+          {a.payTo}
+        </p>
+        {!redacted && !failed && (
+          <button
+            type="button"
+            className="text-xs font-medium text-brand-700 underline-offset-2 hover:underline"
+            onClick={onEdit}
+          >
+            {a.edit}
+          </button>
+        )}
+      </div>
+      {bank?.details ? (
+        <div>
+          <p className="text-sm">
+            {methods[bank.details.method]}{" "}
+            <span className="font-mono text-base font-semibold tabular-nums">
+              {bank.details.formatted}
+            </span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {tFill(a.holder, { name: bank.details.accountHolder })}
+          </p>
+        </div>
+      ) : redacted && state !== "MISSING" ? (
+        <p className="text-pretty text-sm text-muted-foreground">{a.bankHidden}</p>
+      ) : null}
+      {warning && (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-warning-edge bg-warning-surface/40 px-3 py-2 text-pretty text-sm text-warning-strong"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {warning}
+        </p>
       )}
     </div>
   );
@@ -364,6 +701,9 @@ function ReviewNotice({
   const { locale } = useLocale();
   const t = portalPages.utbetalningar[locale];
   if (!payout.reviewRequiredAt || !payout.review) return null;
+  // En sen betalning gör att föreningen har pengar kvar att få; en
+  // återbetalning att den fått för mycket.
+  const late = (payout.review.underpaidOre ?? 0) > 0;
 
   if (!payout.review.needsReview && payout.reviewResolvedAt) {
     return (
@@ -386,20 +726,34 @@ function ReviewNotice({
       <div className="flex items-start gap-2">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
         <div className="space-y-1">
-          <p className="font-semibold">{t.reviewTitle}</p>
-          <p className="text-pretty text-muted-foreground">{t.reviewBody}</p>
+          <p className="font-semibold">{late ? t.reviewLateTitle : t.reviewTitle}</p>
+          <p className="text-pretty text-muted-foreground">
+            {late ? t.reviewLateBody : t.reviewBody}
+          </p>
+          {/* Med ören: det är de beloppen som ska regleras. */}
           <p className="text-pretty">
-            {tFill(t.reviewNumbers, {
-              paid: formatKr(payout.teamShareOre, locale),
-              correct: formatKr(payout.review.correctTeamShareOre, locale),
-              over: formatKr(payout.review.overpaidOre, locale),
-            })}
+            {late
+              ? tFill(t.reviewLateNumbers, {
+                  paid: formatKrExact(payout.teamShareOre, locale),
+                  correct: formatKrExact(payout.review.correctTeamShareOre, locale),
+                  under: formatKrExact(payout.review.underpaidOre ?? 0, locale),
+                })
+              : tFill(t.reviewNumbers, {
+                  paid: formatKrExact(payout.teamShareOre, locale),
+                  correct: formatKrExact(payout.review.correctTeamShareOre, locale),
+                  over: formatKrExact(payout.review.overpaidOre, locale),
+                })}
           </p>
           {payout.review.settledOre > 0 && (
             <p className="text-pretty">
-              {tFill(t.reviewOutstanding, {
-                settled: formatKr(payout.review.settledOre, locale),
-                outstanding: formatKr(payout.review.outstandingOre, locale),
+              {tFill(late ? t.reviewLateOutstanding : t.reviewOutstanding, {
+                settled: formatKrExact(payout.review.settledOre, locale),
+                outstanding: formatKrExact(
+                  late
+                    ? (payout.review.outstandingUnderpaidOre ?? 0)
+                    : payout.review.outstandingOre,
+                  locale
+                ),
               })}
             </p>
           )}

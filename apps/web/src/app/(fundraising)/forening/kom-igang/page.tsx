@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
 import { AssociationQuickStart } from "@/components/association-quick-start";
 
@@ -24,8 +25,10 @@ type StepId =
   | "org_details"
   | "campaign"
   | "team"
+  | "delivery_address"
   | "team_leader"
-  | "first_sale";
+  | "first_sale"
+  | "payout_details";
 
 interface OnboardingStep {
   id: StepId;
@@ -40,6 +43,8 @@ interface OnboardingStatus {
   orgId: string;
   orgName: string;
   orgApproved?: boolean;
+  /** Granskningens utfall. Vid avvisning står Roots motivering här. */
+  review?: { status: "APPROVED" | "PENDING" | "REJECTED"; reason?: string };
   completed: boolean;
   completedCount: number;
   totalSteps: number;
@@ -48,8 +53,11 @@ interface OnboardingStatus {
 
 function localizeStep(
   step: OnboardingStep,
-  t: (typeof fundraisingPages.getStarted)["sv"]
+  t: (typeof fundraisingPages.getStarted)["sv"],
+  g: (typeof associationFinance.getStarted)["sv"],
+  state: { rejected: boolean; orgDetailsMissing: boolean }
 ): OnboardingStep {
+  const { rejected } = state;
   const map: Record<
     StepId,
     { label: string; descDone: string; descTodo: string; ctaDone: string; ctaTodo: string }
@@ -57,9 +65,14 @@ function localizeStep(
     approval: {
       label: t.step_approval_label,
       descDone: t.step_approval_desc_done,
-      descTodo: t.step_approval_desc_todo,
+      descTodo: rejected ? g.step_approval_desc_rejected : t.step_approval_desc_todo,
       ctaDone: t.step_approval_cta_done,
-      ctaTodo: t.step_approval_cta_todo,
+      // "Komplettera" bara när något saknas för granskningen.
+      ctaTodo: rejected
+        ? g.rejectedCta
+        : state.orgDetailsMissing
+          ? t.step_approval_cta_todo
+          : t.step_approval_cta_done,
     },
     org_details: {
       label: t.step_org_details_label,
@@ -82,6 +95,13 @@ function localizeStep(
       ctaDone: t.step_team_cta_done,
       ctaTodo: t.step_team_cta_todo,
     },
+    delivery_address: {
+      label: g.step_delivery_address_label,
+      descDone: g.step_delivery_address_desc,
+      descTodo: g.step_delivery_address_desc,
+      ctaDone: g.step_delivery_address_cta_done,
+      ctaTodo: g.step_delivery_address_cta_todo,
+    },
     team_leader: {
       label: t.step_team_leader_label,
       descDone: t.step_team_leader_desc,
@@ -95,6 +115,13 @@ function localizeStep(
       descTodo: t.step_first_sale_desc,
       ctaDone: t.step_first_sale_cta_done,
       ctaTodo: t.step_first_sale_cta_todo,
+    },
+    payout_details: {
+      label: g.step_payout_details_label,
+      descDone: g.step_payout_details_desc,
+      descTodo: g.step_payout_details_desc,
+      ctaDone: g.step_payout_details_cta_done,
+      ctaTodo: g.step_payout_details_cta_todo,
     },
   };
   const copy = map[step.id];
@@ -111,6 +138,7 @@ function KomIgangInner() {
   const params = useSearchParams();
   const { locale } = useLocale();
   const t = fundraisingPages.getStarted[locale];
+  const g = associationFinance.getStarted[locale];
   const c = fundraisingPages.common[locale];
   const isFreshSignup = params.get("onboarding") === "1";
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
@@ -179,7 +207,11 @@ function KomIgangInner() {
   const progress = Math.round(
     (status.completedCount / status.totalSteps) * 100
   );
-  const steps = status.steps.map((step) => localizeStep(step, t));
+  const rejected = status.review?.status === "REJECTED";
+  const orgDetailsMissing = status.steps.some((s) => s.id === "org_details" && !s.completed);
+  const steps = status.steps.map((step) =>
+    localizeStep(step, t, g, { rejected, orgDetailsMissing })
+  );
 
   return (
     <div className="page-enter space-y-6">
@@ -200,9 +232,30 @@ function KomIgangInner() {
             ? t.completedBody
             : showQuickStart
               ? t.introQuickStart
-              : t.introBody}
+              : g.introBody}
         </p>
       </header>
+
+      {rejected ? (
+        <Card className="border-warning-edge bg-warning-surface/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5" role="alert">
+            <div className="min-w-0">
+              <p className="font-semibold text-warning-strong">{g.rejectedTitle}</p>
+              {status.review?.reason ? (
+                <p className="mt-1 whitespace-pre-line text-pretty text-sm">
+                  {status.review.reason}
+                </p>
+              ) : null}
+            </div>
+            <Button asChild size="sm">
+              <LocaleLink href="/installningar">
+                {g.rejectedCta}
+                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </LocaleLink>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {showQuickStart ? (
         <AssociationQuickStart

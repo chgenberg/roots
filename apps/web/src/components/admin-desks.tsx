@@ -449,8 +449,8 @@ export function AdminDesks() {
           Agenten och de anställda
         </h2>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Samma figurer som i Billboard. Klicka en anställd för att utbilda
-          hen. Utan ditt ja går inget irreversibelt ut.
+          Klicka en anställd för att utbilda hen. Utan ditt ja går inget
+          irreversibelt ut.
         </p>
       </div>
 

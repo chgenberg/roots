@@ -32,28 +32,27 @@ import {
   Loader2,
   Plus,
   Calendar,
+  Pencil,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
-import type { AssociationDashboard as AssociationDashboardData, Campaign, CustomerOrder } from "@/types/fundraising";
+import type { AssociationDashboard as AssociationDashboardData, CustomerOrder } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
-import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
+import { formatKr, pluralSv } from "@/lib/format";
+import {
+  currentCampaign,
+  fetchAssociationOverview,
+  goalProgress,
+  teamsInCampaign,
+  type AssociationOverview,
+} from "@/lib/association-overview";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { ForestHero, forestHeroActionClassName } from "@/components/forest-hero";
+import { AssociationCampaignEditDialog } from "@/components/association-campaign-edit-dialog";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 
 const API_URL = getBrowserApiBase();
-
-/** Hela dagar kvar till kampanjens slutdatum (0 = sista dagen, negativt = slut). */
-function daysUntil(endDate: string | null): number | null {
-  if (!endDate) return null;
-  const end = new Date(endDate);
-  if (Number.isNaN(end.getTime())) return null;
-  const today = new Date();
-  const startOfToday = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const endDay = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
-  return Math.round((endDay - startOfToday) / 86_400_000);
-}
 
 // Helper for the campaign-form date defaults: today + 60 days as a sane
 // initial end date so the user doesn't have to type both ends manually.
@@ -63,24 +62,19 @@ function isoDate(offsetDays = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
-interface TeamData {
-  id: string;
-  name: string;
-  memberCount: number;
-  totalSalesOre: number;
-  orderCount: number;
-  goalValue: number;
-  inviteToken?: string | null;
-}
-
 function AssociationDashboardInner() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.associationDashboard[locale];
   const c = fundraisingPages.common[locale];
+  const o = associationFinance.overview[locale];
+  const phases = associationFinance.phases[locale];
   const dateLocale = appCommon[locale].dateLocale;
   const router = useRouter();
   const params = useSearchParams();
   const [data, setData] = useState<AssociationDashboardData | null>(null);
+  // Kampanjens läge, målet och försäljningen: samma källa som mål,
+  // kalender, avräkning och statistik läser.
+  const [overview, setOverview] = useState<AssociationOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,14 +86,21 @@ function AssociationDashboardInner() {
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(
     () => params.get("openCampaign") === "1"
   );
+  // ?editCampaign=1 kommer från checklistans "Hantera kampanj" och öppnar
+  // ändringen av kampanjen som finns, när översikten har laddats.
+  const [editRequested, setEditRequested] = useState(
+    () => params.get("editCampaign") === "1"
+  );
+  const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
 
   // När user kommer från checklist:en med ?openCampaign=1 vill vi rensa
   // query-strängen efter att dialogen har triggats — så att en
   // F5/refresh inte spammar dialogen igen och URL-baren blir städad.
   useEffect(() => {
-    if (params.get("openCampaign") === "1") {
+    if (params.get("openCampaign") === "1" || params.get("editCampaign") === "1") {
       const next = new URLSearchParams(params.toString());
       next.delete("openCampaign");
+      next.delete("editCampaign");
       const qs = next.toString();
       router.replace(href(`/forening${qs ? `?${qs}` : ""}`));
     }
@@ -128,8 +129,9 @@ function AssociationDashboardInner() {
 
   async function load(silent = false) {
     try {
-      const [res] = await Promise.all([
+      const [res, nextOverview] = await Promise.all([
         rootsFetch(`${API_URL}/v1/dashboard/association`),
+        fetchAssociationOverview(),
         apiFetch<OnboardingStatus>("/v1/association/onboarding-status").then(
           ({ ok, data: status }) => {
             if (ok && status) setOnboarding(status);
@@ -141,8 +143,9 @@ function AssociationDashboardInner() {
           }
         ),
       ]);
-      if (res.ok) {
+      if (res.ok && nextOverview) {
         setData(await res.json());
+        setOverview(nextOverview);
       } else if (!silent) {
         setError(t.loadFailed);
       }
@@ -160,6 +163,17 @@ function AssociationDashboardInner() {
     return () => clearInterval(id);
      
   }, []);
+
+  useEffect(() => {
+    if (!editRequested || !overview) return;
+    setEditRequested(false);
+    const current = currentCampaign(overview);
+    if (current && (current.status === "DRAFT" || current.status === "ACTIVE")) {
+      setEditingCampaignId(current.id);
+    } else {
+      setCampaignDialogOpen(true);
+    }
+  }, [editRequested, overview]);
 
   async function handleCreateCampaign() {
     const trimmed = newName.trim();
@@ -236,53 +250,56 @@ function AssociationDashboardInner() {
     );
   }
 
-  const teams: TeamData[] = data?.teams || [];
-  const totalSales = data?.stats?.totalSalesOre || 0;
-  const totalOrders = data?.stats?.totalOrders || 0;
   // En kampanj som lagts upp före godkännandet är ett utkast tills Roots
   // godkänner föreningen; den visas som föreningens kampanj ändå.
-  const activeCampaign =
-    data?.campaigns?.find((c: Campaign) => c.status === "ACTIVE") ??
-    data?.campaigns?.find((c: Campaign) => c.status === "DRAFT");
-  const awaitingApproval = activeCampaign?.status === "DRAFT";
-  const campaignGoal = activeCampaign?.goalValue || 0;
-  const isPackageGoal = activeCampaign?.goalType === "PACKAGES";
-  const progress =
-    campaignGoal > 0
-      ? Math.min(
-          100,
-          Math.round(
-            isPackageGoal
-              ? (totalOrders / campaignGoal) * 100
-              : (totalSales / (campaignGoal * 100)) * 100
-          )
-        )
-      : 0;
+  const activeCampaign = currentCampaign(overview);
+  const teams = teamsInCampaign(overview, activeCampaign?.id);
+  const totalSales = activeCampaign?.totals.salesOre ?? 0;
+  const totalOrders = activeCampaign?.totals.orderCount ?? 0;
+  // Samma belopp som avräkningen ger, inte en egen uträkning på summan.
+  const clubShareOre = activeCampaign?.totals.clubShareOre ?? 0;
+  const sellerCount = teams.reduce((sum, team) => sum + team.memberCount, 0);
+  // Lag som lagts upp men vars lagledare inte skapat sitt konto än.
+  const pendingTeams = activeCampaign?.pendingTeamCount ?? 0;
+  const canEditCampaign =
+    activeCampaign?.status === "DRAFT" || activeCampaign?.status === "ACTIVE";
+  const deliveryMissing =
+    Boolean(overview?.organization.deliveryAddressMissing) &&
+    canEditCampaign &&
+    activeCampaign?.deliveryType !== "DIRECT";
+  const goal = activeCampaign?.goal ?? null;
+  const progress = goal
+    ? goalProgress(goal, { salesOre: totalSales, orderCount: totalOrders })
+    : null;
+  const formatGoal = (type: "AMOUNT" | "PACKAGES", value: number) =>
+    type === "PACKAGES" ? `${value.toLocaleString(dateLocale)} ${c.packages}` : formatKr(value * 100, locale);
 
-  const daysLeft = daysUntil(activeCampaign?.endDate ?? null);
-  const timeLeft = awaitingApproval
-    ? t.campaignWaitingApproval
-    : daysLeft === null
-      ? null
-      : daysLeft < 0
-        ? t.campaignEnded
-        : daysLeft === 0
-          ? t.lastDay
-          : daysLeft === 1
-            ? t.oneDayLeft
-            : tFill(t.daysLeft, { n: daysLeft });
+  const daysLeft = activeCampaign?.daysLeft ?? null;
+  const phase = activeCampaign?.phase ?? null;
+  // Ett och samma läge på alla sidor: "slutdatum passerat" är inte "avslutad".
+  const timeLeft = !activeCampaign || !phase
+    ? null
+    : phase === "ONGOING"
+      ? daysLeft === 0
+        ? t.lastDay
+        : daysLeft === 1
+          ? t.oneDayLeft
+          : tFill(t.daysLeft, { n: daysLeft ?? 0 })
+      : phase === "UPCOMING"
+        ? tFill(o.startsOn, {
+            date: new Date(`${activeCampaign.startDate}T12:00:00`).toLocaleDateString(
+              dateLocale,
+              { day: "numeric", month: "long" }
+            ),
+          })
+        : phases[phase];
 
-  const sortedTeams = [...teams].sort(
-    (a, b) => b.totalSalesOre - a.totalSalesOre
-  );
-  const clubShareOre = Math.round(
-    (totalSales * LOCKED_MARGIN_PERCENT) / 100
-  );
   const nextStep = !activeCampaign
     ? "campaign"
-    : teams.length === 0
+    : teams.length + pendingTeams === 0
       ? "teams"
       : "settlement";
+  const needsClosing = phase === "PAST_END" || phase === "ENDED";
 
   return (
     <div className="page-enter space-y-6">
@@ -305,20 +322,65 @@ function AssociationDashboardInner() {
           </p>
         </div>
         {activeCampaign ? (
-          <Button variant="outline" onClick={() => setCampaignDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t.newCampaign}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {canEditCampaign ? (
+              <Button variant="outline" onClick={() => setEditingCampaignId(activeCampaign.id)}>
+                <Pencil className="mr-2 h-4 w-4" />
+                {o.editCampaign}
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={() => setCampaignDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t.newCampaign}
+            </Button>
+          </div>
         ) : null}
       </div>
+
+      {deliveryMissing ? (
+        <Card className="border-warning-edge bg-warning-surface/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <div>
+              <p className="font-semibold text-warning-strong">{o.deliveryMissingTitle}</p>
+              <p className="mt-1 text-pretty text-sm text-muted-foreground">
+                {o.deliveryMissingBody}
+              </p>
+            </div>
+            <Button size="sm" asChild>
+              <LocaleLink href="/installningar#leverans">
+                {o.deliveryMissingCta}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </LocaleLink>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {needsClosing ? (
+        <Card className="border-warning-edge bg-warning-surface/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <div>
+              <p className="font-semibold text-warning-strong">
+                {phase === "PAST_END" ? o.pastEndTitle : o.endedTitle}
+              </p>
+              <p className="mt-1 text-pretty text-sm text-muted-foreground">
+                {phase === "PAST_END" ? o.pastEndBody : o.endedBody}
+              </p>
+            </div>
+            <Button size="sm" asChild>
+              <LocaleLink href="/forening/avrakning">
+                {o.toSettlement}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </LocaleLink>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <ForestHero
         label={t.clubShare}
         value={formatKr(clubShareOre, locale)}
-        hint={tFill(t.clubShareHint, {
-          pct: LOCKED_MARGIN_PERCENT,
-          gross: formatKr(totalSales, locale),
-        })}
+        hint={tFill(o.clubShareHint, { pct: LOCKED_MARGIN_PERCENT })}
       >
         {nextStep === "campaign" && teams.length === 0 ? (
           <LocaleLink
@@ -375,15 +437,18 @@ function AssociationDashboardInner() {
         <Card>
           <CardContent className="p-4 sm:p-5">
             <p className="text-xs text-muted-foreground sm:text-sm">{c.teams}</p>
-            <p className="mt-1 text-xl font-bold sm:text-2xl">{teams.length}</p>
+            <p className="mt-1 text-xl font-bold sm:text-2xl">{teams.length + pendingTeams}</p>
+            {pendingTeams > 0 ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {tFill(o.teamsWaiting, { n: pendingTeams })}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 sm:p-5">
             <p className="text-xs text-muted-foreground sm:text-sm">{c.sellers}</p>
-            <p className="mt-1 text-xl font-bold sm:text-2xl">
-              {data?.sellers?.length || 0}
-            </p>
+            <p className="mt-1 text-xl font-bold sm:text-2xl">{sellerCount}</p>
           </CardContent>
         </Card>
       </div>
@@ -434,18 +499,19 @@ function AssociationDashboardInner() {
         </CardContent>
       </Card>
 
-      {/* Försäljningstrend */}
+      {/* Försäljningstrend. Summan står redan i rutan "Total försäljning". */}
       <MiniTrendCard
         path="/v1/dashboard/association/stats"
         href="/forening/statistik"
+        hideTotal
       />
 
-      {/* Progress */}
-      {campaignGoal > 0 && (
+      {/* Framsteg mot målet: samma mål som på Mål och Statistik. */}
+      {goal && goal.value > 0 && progress !== null && (
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium">{t.progressTitle}</p>
+              <p className="text-sm font-medium">{o.goalTitle}</p>
               <span className="text-sm font-bold">{progress}%</span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-brand-100">
@@ -455,56 +521,77 @@ function AssociationDashboardInner() {
               />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              {isPackageGoal
-                ? tFill(t.packagesOf, {
-                    current: totalOrders,
-                    goal: campaignGoal,
-                  })
-                : tFill(t.amountOf, {
-                    current: formatKr(totalSales, locale),
-                    goal:
-                      locale === "en"
-                        ? `SEK ${campaignGoal.toLocaleString(dateLocale)}`
-                        : `${campaignGoal.toLocaleString(dateLocale)} kr`,
-                  })}
+              {tFill(o.goalOf, { pct: progress, goal: formatGoal(goal.type, goal.value) })}
+              {goal.source === "TEAMS" ? ` ${o.goalFromTeams}` : ""}
             </p>
           </CardContent>
         </Card>
       )}
 
-      {/* Leaderboard */}
+      {/* Lagens framsteg mot sina mål, det som sålt mest först */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">{t.teamRanking}</CardTitle>
+          <CardTitle className="text-base">{o.teamProgressTitle}</CardTitle>
           <Trophy className="h-4 w-4 text-brand-500" />
         </CardHeader>
         <CardContent>
-          {sortedTeams.length === 0 ? (
+          {teams.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t.noTeamsRegistered}
+              {pendingTeams > 0
+                ? tFill(associationFinance.teamsPending[locale].body, { n: pendingTeams })
+                : t.noTeamsRegistered}
             </p>
           ) : (
             <div className="space-y-3">
-              {sortedTeams.map((team, i) => (
-                <div
-                  key={team.id}
-                  className="flex items-center gap-3 rounded-lg border p-3"
-                >
-                  <span className="text-sm font-medium text-brand-500 w-5 text-center shrink-0">
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{team.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {pluralSv(team.memberCount, c.sellerSingular, c.sellerPlural)} ·{" "}
-                      {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
-                    </p>
+              {teams.map((team, i) => {
+                const teamGoalType = team.goalType ?? goal?.type ?? "AMOUNT";
+                const teamProgress = goalProgress(
+                  { type: teamGoalType, value: team.goalValue },
+                  team
+                );
+                return (
+                  <div key={team.id} className="rounded-lg border p-3">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-medium text-brand-500 w-5 text-center shrink-0">
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{team.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {pluralSv(team.memberCount, c.sellerSingular, c.sellerPlural)} ·{" "}
+                          {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
+                        </p>
+                      </div>
+                      <p className="text-sm font-semibold">
+                        {formatKr(team.salesOre, locale)}
+                      </p>
+                    </div>
+                    <div className="mt-2 pl-8">
+                      <div className="h-2 overflow-hidden rounded-full bg-brand-100">
+                        <div
+                          className="club-meter h-full rounded-full transition-all duration-500"
+                          style={{ width: `${teamProgress ?? 0}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {teamProgress === null
+                          ? o.teamNoGoal
+                          : tFill(o.teamGoalOf, {
+                              pct: teamProgress,
+                              goal: formatGoal(teamGoalType, team.goalValue),
+                            })}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold">
-                    {formatKr(team.totalSalesOre, locale)}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
+              <LocaleLink
+                href="/forening/mal"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:text-brand-800"
+              >
+                {o.setGoals}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </LocaleLink>
             </div>
           )}
         </CardContent>
@@ -541,6 +628,14 @@ function AssociationDashboardInner() {
           </Card>
         </LocaleLink>
       </div>
+
+      <AssociationCampaignEditDialog
+        campaignId={editingCampaignId}
+        onOpenChange={(open) => {
+          if (!open) setEditingCampaignId(null);
+        }}
+        onSaved={() => void load(true)}
+      />
 
       <OrderDetailDialog
         open={detailOpen}

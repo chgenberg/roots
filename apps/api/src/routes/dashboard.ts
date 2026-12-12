@@ -15,6 +15,7 @@ import {
   payouts,
 } from "@roots/db/schema";
 import {
+  BUNDLE_SLUGS,
   LOCKED_MARGIN_PERCENT,
   REVENUE_ORDER_STATUSES,
   countsAsRevenue,
@@ -26,8 +27,14 @@ import { getAchievedMilestones, getNextMilestone, getSellerGrade } from "../lib/
 import { getEmailSender } from "../lib/email";
 import { welcomeEmail } from "../lib/email/templates";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import { getShippingSettings } from "../lib/platform-settings";
+import {
+  shopOrderAvailability,
+  type CampaignSalesFields,
+} from "../lib/shop-availability";
 import { childLogger } from "../lib/logger";
 import { stockholmDateIso } from "../lib/date";
+import { shopSlug as makeShopSlug } from "../lib/slug";
 import { goodsSumSql } from "../lib/order-money";
 import { beginPayoutAdjustment } from "../lib/settlement/compute";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
@@ -90,6 +97,65 @@ function cardOrderState(order: {
 
 export const dashboard = new Hono();
 
+type SalesState = "AWAITING_APPROVAL" | "NOT_STARTED" | "OPEN" | "ENDED";
+
+/**
+ * Läget för försäljningen, för raden överst hos lagledaren och säljaren.
+ * Byggt på butikens egna spärrar, så att raden och butiken aldrig säger
+ * olika saker. `state` är null när det inte finns något att säga (ingen
+ * kampanj, eller butiken stängd av ett skäl som Roots själv rättar).
+ */
+async function salesStatus(
+  campaign: (CampaignSalesFields & { id: string }) | null | undefined,
+  team: { id: string; orgId: string } | null | undefined
+): Promise<{ state: SalesState | null; startDate: string | null; payoutPaid: boolean }> {
+  if (!campaign || !team) return { state: null, startDate: null, payoutPaid: false };
+  const orgApproved = await isOrgApprovedForPublicSales(team.orgId);
+  const { reason } = shopOrderAvailability({
+    campaign,
+    orgApproved,
+    shipping: await getShippingSettings(),
+    today: stockholmDateIso(),
+  });
+  let state: SalesState | null;
+  switch (reason) {
+    case null:
+      state = "OPEN";
+      break;
+    case "CAMPAIGN_ENDED":
+    case "AFTER_SALES_PERIOD":
+      state = "ENDED";
+      break;
+    case "ORG_NOT_APPROVED":
+      state = "AWAITING_APPROVAL";
+      break;
+    case "CAMPAIGN_NOT_STARTED":
+      state = orgApproved ? "NOT_STARTED" : "AWAITING_APPROVAL";
+      break;
+    case "BEFORE_SALES_PERIOD":
+      state = "NOT_STARTED";
+      break;
+    default:
+      state = null;
+  }
+  const [paid] = await db
+    .select({ id: payouts.id })
+    .from(payouts)
+    .where(
+      and(
+        eq(payouts.teamId, team.id),
+        eq(payouts.campaignId, campaign.id),
+        eq(payouts.status, "PAID")
+      )
+    )
+    .limit(1);
+  return {
+    state,
+    startDate: reason === "BEFORE_SALES_PERIOD" ? campaign.startDate : null,
+    payoutPaid: Boolean(paid),
+  };
+}
+
 /**
  * Får den inloggade användaren bekräfta den här manuella ordern?
  *
@@ -129,6 +195,21 @@ const STATS_WINDOW_DAYS = 90;
 // som hunnit markeras som skickad eller levererad. Grafer och KPI:er visade
 // då mindre än laget faktiskt sålt.
 const PAID_IN_STATS = inArray(customerOrders.status, REVENUE_ORDER_STATUSES);
+
+/**
+ * Antal sålda paket (Basic, Premium, Exclusive) i betalda ordrar. En order
+ * kan innehålla flera paket eller bara lösa flaskor, så antalet ordrar säger
+ * inte hur många paket som sålts. Delmålen "5 paket sålda" räknar härifrån.
+ */
+async function packagesSold(scope: ReturnType<typeof and> | undefined): Promise<number> {
+  const [row] = await db
+    .select({ qty: sql<number>`COALESCE(SUM(${customerOrderLines.qty}), 0)` })
+    .from(customerOrderLines)
+    .innerJoin(customerOrders, eq(customerOrderLines.orderId, customerOrders.id))
+    .innerJoin(products, eq(customerOrderLines.productId, products.id))
+    .where(and(scope, PAID_IN_STATS, inArray(products.slug, [...BUNDLE_SLUGS])));
+  return Number(row?.qty ?? 0);
+}
 
 /** Tidigaste datum vi tar med i tidsserien. */
 function statsSince(): Date {
@@ -487,6 +568,8 @@ dashboard.get("/team/:teamId", async (c) => {
     if (!hasAccess) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
+    const seesBuyerContact =
+      session.role === "INTERNAL_ADMIN" || session.role === "ASSOCIATION_ADMIN";
 
     const sellerList = await db
       .select()
@@ -516,6 +599,7 @@ dashboard.get("/team/:teamId", async (c) => {
 
     const totalSales = salesBySeller.reduce((s, r) => s + Number(r.total), 0);
     const totalOrderCount = salesBySeller.reduce((s, r) => s + Number(r.count), 0);
+    const totalPackages = await packagesSold(eq(customerOrders.teamId, teamId));
 
     // Villkoret speglar settlement.ts: en manuell order som är betald men
     // obekräftad räknas i statistiken men hålls utanför utbetalningen.
@@ -544,14 +628,14 @@ dashboard.get("/team/:teamId", async (c) => {
     const goalPackages = campaign?.goalType === "PACKAGES" && campaign?.goalValue ? campaign.goalValue : undefined;
     const achieved = getAchievedMilestones(
       totalSales,
-      totalOrderCount,
+      totalPackages,
       goalOre,
       goalPackages,
       locale
     );
     const next = getNextMilestone(
       totalSales,
-      totalOrderCount,
+      totalPackages,
       goalOre,
       goalPackages,
       locale
@@ -594,7 +678,8 @@ dashboard.get("/team/:teamId", async (c) => {
       orders: orders.map((o) => ({
         id: o.id,
         customerName: o.customerName,
-        customerEmail: o.customerEmail,
+        // Lagledaren får köparens namn, inte e-postadressen.
+        ...(seesBuyerContact ? { customerEmail: o.customerEmail } : {}),
         totalOre: o.totalOre,
         shippingOre: o.shippingOre,
         refundedOre: o.refundedOre,
@@ -620,6 +705,7 @@ dashboard.get("/team/:teamId", async (c) => {
       stats: {
         totalSalesOre: totalSales,
         totalOrders: totalOrderCount,
+        totalPackages,
         teamEarningsOre,
         marginPercent,
         // Summan som väntar på bekräftelse, så avräkningsvyn kan visa
@@ -638,6 +724,7 @@ dashboard.get("/team/:teamId", async (c) => {
           ? { id: next.id, label: next.label, remaining: next.remaining }
           : null,
       },
+      salesStatus: await salesStatus(campaign, team),
     });
   } catch (err) {
     log.error({ err }, "Failed to fetch team dashboard");
@@ -827,10 +914,7 @@ dashboard.post("/team/:teamId/sellers", async (c) => {
     }
 
     const passwordHash = await hash(password, ARGON2_OPTIONS);
-    const shopSlug =
-      displayName.toLowerCase().replace(/[^a-z0-9]/g, "-") +
-      "-" +
-      crypto.randomUUID().slice(0, 6);
+    const shopSlug = makeShopSlug(displayName);
 
     const result = await db.transaction(async (tx) => {
       const [user] = await tx
@@ -1032,10 +1116,7 @@ dashboard.post("/team/:teamId/sellers/import", async (c) => {
         const tempPassword =
           crypto.randomUUID().replace(/-/g, "").slice(0, 14) + "9A";
         const passwordHash = await hash(tempPassword, ARGON2_OPTIONS);
-        const shopSlug =
-          p.displayName.toLowerCase().replace(/[^a-z0-9]/g, "-") +
-          "-" +
-          crypto.randomUUID().slice(0, 6);
+        const shopSlug = makeShopSlug(p.displayName);
 
         await db.transaction(async (tx) => {
           const [user] = await tx
@@ -1349,18 +1430,19 @@ dashboard.get("/seller", async (c) => {
 
     const totalSalesOre = Number(salesResult[0]?.total || 0);
     const orderCount = Number(salesResult[0]?.count || 0);
+    const packageCount = await packagesSold(eq(customerOrders.sellerId, seller.id));
     const sellerGoalOre = seller.individualGoal ? seller.individualGoal * 100 : undefined;
 
     const achieved = getAchievedMilestones(
       totalSalesOre,
-      orderCount,
+      packageCount,
       sellerGoalOre,
       undefined,
       locale
     );
     const next = getNextMilestone(
       totalSalesOre,
-      orderCount,
+      packageCount,
       sellerGoalOre,
       undefined,
       locale
@@ -1389,6 +1471,7 @@ dashboard.get("/seller", async (c) => {
       stats: {
         totalSalesOre,
         orderCount,
+        packageCount,
         estimatedEarningsOre,
       },
       grade: getSellerGrade(totalSalesOre, locale),
@@ -1417,6 +1500,7 @@ dashboard.get("/seller", async (c) => {
         isManual: o.isManual,
         verifiedAt: o.verifiedAt,
       })),
+      salesStatus: await salesStatus(campaign, team),
     });
   } catch (err) {
     log.error({ err }, "Failed to fetch seller dashboard");
@@ -1445,14 +1529,13 @@ dashboard.post("/seller/orders", async (c) => {
 
 /**
  * Single order detail for the logged-in seller's own order. Used by
- * the /min-shop/bestallningar order-detail dialog. Returns customer
- * contact info, shipping address, line items with product names, and
- * status/payment metadata.
+ * the order-detail dialog. Returns the customer's name, line items with
+ * product names, and status/payment metadata.
  *
  * RBAC: the order must reference the seller row that belongs to the
  * caller. INTERNAL_ADMIN and the team's leader / association admin
- * can also view, to keep this endpoint useful for the same UX in
- * other portals later (currently only wired up for SELLER).
+ * can also view. The customer's e-mail, phone and shipping address are
+ * only included for the association admin and internal admin.
  */
 dashboard.get("/seller/orders/:orderId", async (c) => {
   const session = await requireSession(c);
@@ -1502,6 +1585,7 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
     if (!isOwner && !isInternalAdmin && !isTeamLeader && !isAssocAdmin) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
+    const seesBuyerContact = isInternalAdmin || isAssocAdmin;
 
     const card = cardOrderState(order);
 
@@ -1571,7 +1655,9 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
         totalOre: order.totalOre,
         shippingOre: order.shippingOre,
         klarnaOrderId: order.klarnaOrderId,
-        stripeCheckoutSessionId: order.stripeCheckoutSessionId,
+        // Betalningens id hos Stripe säger bara något för den som kan slå upp
+        // den. Säljare och lagledare ser betalsättet ("Kort").
+        stripeCheckoutSessionId: seesBuyerContact ? order.stripeCheckoutSessionId : null,
         note: order.note,
         shippedAt: order.shippedAt,
         deliveredAt: order.deliveredAt,
@@ -1623,17 +1709,26 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
           card.paid &&
           card.hasStripePayment &&
           order.refundedOre < order.totalOre,
-        customer: {
-          name: order.customerName,
-          email: order.customerEmail,
-          phone: order.customerPhone,
-        },
-        shipping: {
-          line1: order.shippingAddressLine1,
-          line2: order.shippingAddressLine2,
-          city: order.shippingCity,
-          postalCode: order.shippingPostalCode,
-        },
+        // Säljaren (ofta ett barn) och lagledaren får köparens namn, inget
+        // mer. E-post, telefon och adress lämnar bara API:t till föreningens
+        // admin och intern admin.
+        customer: seesBuyerContact
+          ? {
+              name: order.customerName,
+              email: order.customerEmail,
+              phone: order.customerPhone,
+            }
+          : { name: order.customerName },
+        ...(seesBuyerContact
+          ? {
+              shipping: {
+                line1: order.shippingAddressLine1,
+                line2: order.shippingAddressLine2,
+                city: order.shippingCity,
+                postalCode: order.shippingPostalCode,
+              },
+            }
+          : {}),
       },
       lines: lines.map((l) => ({
         id: l.id,

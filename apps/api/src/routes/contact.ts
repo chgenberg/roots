@@ -4,6 +4,7 @@ import { db } from "@roots/db";
 import { contactMessages } from "@roots/db/schema";
 import { getEmailSender } from "../lib/email";
 import { checkRateLimit } from "../lib/rate-limit";
+import { getClientIp, ipRateKey } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 
@@ -57,7 +58,7 @@ contact.post("/", async (c) => {
     return c.json({ error: uiError(locale, "invalidEmail") }, 400);
   }
 
-  const ip = c.req.header("x-forwarded-for") || "unknown";
+  const ip = ipRateKey(getClientIp(c));
   const rateCheck = await checkRateLimit(`contact:${ip}`, 5, 3600);
   if (!rateCheck.allowed) {
     return c.json({ error: uiError(locale, "rateLimited") }, 429);

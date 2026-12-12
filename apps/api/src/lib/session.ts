@@ -54,6 +54,10 @@ function pruneUserSyncCache() {
 const DEMO_EMAIL_PATTERNS: RegExp[] = [
   /@demo\.se$/i,
   /@demo-if\.se$/i,
+  // Rollgenomgångens interna testkonto (scripts/roots-walkthrough) är inget
+  // personligt adminkonto och ska vara skrivskyddat som demokontot. Övriga
+  // walk.*-konton registrerar föreningar i genomgången och ska kunna skriva.
+  /^walk\.intern(?:\.[^@]*)?@roots\.nu$/i,
 ];
 // Pre-prod scout fix 2026-05-26 (Demo-C1): seed.ts skapar
 // admin@roots.se (INTERNAL_ADMIN) + salj@roots.se (SALES_REP) med
@@ -65,11 +69,30 @@ const DEMO_SEEDED_EMAILS = new Set<string>([
   "admin@roots.se",
   "salj@roots.se",
 ]);
-function isDemoEmail(email: string | null | undefined): boolean {
+export function isDemoEmail(email: string | null | undefined): boolean {
   if (!email) return false;
   const lower = email.toLowerCase();
   if (DEMO_SEEDED_EMAILS.has(lower)) return true;
   return DEMO_EMAIL_PATTERNS.some((re) => re.test(lower));
+}
+
+/**
+ * Demokonton är alltid på utanför produktion. I produktion krävs både
+ * ROOTS_ENABLE_DEMO_ACCOUNTS=true och ett eget lösenord (samma villkor som
+ * validate-env). Gäller inloggning och redan skapade sessioner, både för
+ * konton i minnet och för seedade rader i databasen: annars stänger flaggan
+ * bara genvägen i minnet medan de seedade kontona fortsätter att fungera.
+ */
+export function demoAccountsEnabled(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  if (env.NODE_ENV !== "production") return true;
+  const password = env.ROOTS_DEMO_PASSWORD?.trim();
+  return (
+    env.ROOTS_ENABLE_DEMO_ACCOUNTS?.trim().toLowerCase() === "true" &&
+    !!password &&
+    password.length >= 12
+  );
 }
 
 async function syncUserAuthFromDb(
@@ -225,6 +248,8 @@ export async function getSession(id: string): Promise<SessionData | null> {
 
   if (!session) return null;
 
+  if (session.demoProfile && !demoAccountsEnabled()) return null;
+
   // P2.7: hämta färska role/orgId från DB för icke-demo-sessioner.
   // Om användaren har raderats (deletedAt satt) returnerar vi null
   // så att gamla session-zombies inte fortsätter ha åtkomst. Demo-
@@ -233,6 +258,9 @@ export async function getSession(id: string): Promise<SessionData | null> {
     const fresh = await syncUserAuthFromDb(session.userId);
     if (fresh) {
       if (fresh.deletedAt) {
+        return null;
+      }
+      if (fresh.isDemoAccount && !demoAccountsEnabled()) {
         return null;
       }
       // Returnera en kopia med uppdaterad role/orgId så caller alltid

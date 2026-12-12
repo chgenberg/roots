@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db } from "@roots/db";
 import { trafficEvents } from "@roots/db/schema";
 import { checkRateLimit } from "../lib/rate-limit";
+import { getClientIp, ipRateKey } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 
 const log = childLogger("traffic");
@@ -47,10 +48,7 @@ trafficTelemetry.post("/traffic", async (c) => {
   const sessionUser = c.get("sessionUser" as never) as { role?: string } | undefined;
   if (sessionUser?.role === "INTERNAL_ADMIN") return c.body(null, 204);
 
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-    c.req.header("x-real-ip") ||
-    "unknown";
+  const ip = ipRateKey(getClientIp(c));
   const rate = await checkRateLimit(`traffic:${ip}`, 600, 60 * 60);
   if (!rate.allowed) return c.body(null, 204);
 

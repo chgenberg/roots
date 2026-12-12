@@ -34,8 +34,9 @@ export async function createSalesFixture(opts: {
   const run = `${opts.label}-${randomUUID().slice(0, 8)}`;
   const shopSlug = `e2e-${run}`;
   // Egen adress per körning, så att kassans spärr per IP inte delas mellan
-  // testfiler eller upprepade körningar.
-  const clientIp = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
+  // testfiler eller upprepade körningar. 198.18.0.0/15 är reserverat för
+  // mätningar: en privat adress (10.x) räknas som proxy och ger ingen egen spärr.
+  const clientIp = `198.${18 + Math.floor(Math.random() * 2)}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
 
   const [org] = await db
     .insert(schema.organizations)

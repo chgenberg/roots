@@ -2,9 +2,26 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { BellRing, CheckCircle2, ChevronDown, Copy, MessageCircle, Share2 } from "lucide-react";
+import {
+  BellRing,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Share2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { shareHref } from "@/components/share-templates";
@@ -12,6 +29,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { absoluteLocaleUrl } from "@/i18n/paths";
+import { apiFetch } from "@/lib/api";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import type { Seller } from "@/types/fundraising";
 
@@ -25,14 +43,19 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function TeamInviteCard({
+  teamId,
   inviteUrl,
   campaignName,
   collapsed = false,
+  onRotated,
 }: {
+  teamId: string;
   inviteUrl: string;
   campaignName: string;
   /** När laget redan är igång räcker en rad; QR och länk fälls ut vid behov. */
   collapsed?: boolean;
+  /** Laget har fått en ny inbjudningslänk; den gamla gäller inte längre. */
+  onRotated: (inviteToken: string) => void;
 }) {
   const { locale } = useLocale();
   const t = fundraisingPages.teamDashboard[locale];
@@ -41,6 +64,8 @@ export function TeamInviteCard({
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(!collapsed);
+  const [rotateOpen, setRotateOpen] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const message = tFill(t.inviteMessage, { campaign: campaignName, url: inviteUrl });
 
   useEffect(() => {
@@ -73,6 +98,30 @@ export function TeamInviteCard({
       }
     }
     if (await copyText(message)) toast(t.reminderCopied, "success");
+  }
+
+  async function rotate() {
+    setRotating(true);
+    try {
+      // Utan utgångsdatum, som lagets första länk: den nya gäller tills den
+      // byts igen.
+      const res = await apiFetch<{ ok?: boolean; inviteToken?: string; error?: string }>(
+        `/v1/dashboard/team/${teamId}/rotate-invite-token`,
+        { method: "POST", body: { expiresInDays: 0 } }
+      );
+      if (res.ok && res.data?.inviteToken) {
+        onRotated(res.data.inviteToken);
+        setCopied(false);
+        setRotateOpen(false);
+        toast(t.inviteRotateDone, "success");
+      } else {
+        toast(res.data?.error || t.inviteRotateFailed, "error");
+      }
+    } catch {
+      toast(c.networkError, "error");
+    } finally {
+      setRotating(false);
+    }
   }
 
   if (!open) {
@@ -138,8 +187,43 @@ export function TeamInviteCard({
               </a>
             </Button>
           </div>
+          <div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-auto px-0 text-xs text-muted-foreground underline underline-offset-2 hover:bg-transparent hover:text-foreground"
+              onClick={() => setRotateOpen(true)}
+            >
+              <RefreshCw className="mr-1.5 h-3 w-3" />
+              {t.inviteRotate}
+            </Button>
+          </div>
         </div>
       </div>
+
+      <Dialog open={rotateOpen} onOpenChange={(next) => !rotating && setRotateOpen(next)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t.inviteRotateTitle}</DialogTitle>
+            <DialogDescription className="pt-2 leading-relaxed">
+              {t.inviteRotateBody}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRotateOpen(false)} disabled={rotating}>
+              {c.cancel}
+            </Button>
+            <Button onClick={() => void rotate()} disabled={rotating}>
+              {rotating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-2 h-4 w-4" />
+              )}
+              {t.inviteRotateConfirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

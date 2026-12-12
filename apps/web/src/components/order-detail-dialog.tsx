@@ -102,12 +102,16 @@ export interface OrderDetail {
     sentToWarehouseAt?: string | null;
     /** Betald, men inte lämnad till lagret än: lag och förening kan inte markera leverans. */
     awaitingWarehouse?: boolean;
+    /**
+     * Säljare och lagledare får bara köparens namn. E-post, telefon och
+     * adress skickas bara till föreningens admin och intern admin.
+     */
     customer: {
       name: string;
-      email: string;
-      phone: string | null;
+      email?: string | null;
+      phone?: string | null;
     };
-    shipping: {
+    shipping?: {
       line1: string | null;
       line2: string | null;
       city: string | null;
@@ -189,7 +193,7 @@ export function OrderDetailDialog({
   const dateLocale = appCommon[locale].dateLocale;
   const paymentLabels: Record<string, string> = {
     KLARNA: "Klarna",
-    STRIPE: "Stripe",
+    STRIPE: fundraisingPages.paymentMethod[locale].card,
     DIRECT_TO_LEADER: t.paymentDirectToLeader,
   };
   const deliveryLabels: Record<string, string> = {
@@ -410,11 +414,9 @@ export function OrderDetailDialog({
     onStatusChange?.(orderId, data.order.status);
   }
 
+  const shipping = detail?.order.shipping ?? null;
   const hasShipping =
-    detail &&
-    (detail.order.shipping.line1 ||
-      detail.order.shipping.city ||
-      detail.order.shipping.postalCode);
+    !!shipping && !!(shipping.line1 || shipping.city || shipping.postalCode);
   const subtotalOre = detail
     ? detail.lines.reduce((sum, l) => sum + l.lineTotalOre, 0)
     : 0;
@@ -966,21 +968,15 @@ export function OrderDetailDialog({
                       </a>
                     </p>
                   )}
-                  {hasShipping && (
+                  {hasShipping && shipping && (
                     <div className="mt-2 flex items-start gap-2 text-muted-foreground">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <div>
-                        {detail.order.shipping.line1 && (
-                          <p>{detail.order.shipping.line1}</p>
-                        )}
-                        {detail.order.shipping.line2 && (
-                          <p>{detail.order.shipping.line2}</p>
-                        )}
-                        {(detail.order.shipping.postalCode ||
-                          detail.order.shipping.city) && (
+                        {shipping.line1 && <p>{shipping.line1}</p>}
+                        {shipping.line2 && <p>{shipping.line2}</p>}
+                        {(shipping.postalCode || shipping.city) && (
                           <p>
-                            {detail.order.shipping.postalCode}{" "}
-                            {detail.order.shipping.city}
+                            {shipping.postalCode} {shipping.city}
                           </p>
                         )}
                       </div>

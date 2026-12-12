@@ -65,7 +65,9 @@ export function reportWebError(error: unknown, options: ReportOptions = {}): voi
     const payload = JSON.stringify({
       message: message.slice(0, 1000),
       stack: stackParts.join("").slice(0, 8000) || undefined,
-      url: window.location.href.slice(0, 500),
+      // Utan frågedel och fragment: där ligger engångslänkarnas token
+      // (återställning, inbjudan, kvitto) som inte ska hamna i felloggen.
+      url: `${window.location.origin}${window.location.pathname}`.slice(0, 500),
       kind: options.kind ?? "manual",
       digest: options.digest,
     });

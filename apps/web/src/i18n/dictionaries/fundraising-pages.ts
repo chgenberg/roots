@@ -48,7 +48,7 @@ export const fundraisingPages = {
       collectByLeader: "Samlas in av ansvarig",
       viewOrderDetails: "Visa detaljer för order från {name}",
       exportCsv: "Exportera CSV",
-      searchPlaceholder: "Sök kund, e-post eller säljare…",
+      searchPlaceholder: "Sök kund eller säljare…",
       dateFrom: "Från-datum",
       dateTo: "Till-datum",
       statistics: "Statistik",
@@ -106,7 +106,7 @@ export const fundraisingPages = {
       collectByLeader: "Collected by team leader",
       viewOrderDetails: "View details for order from {name}",
       exportCsv: "Export CSV",
-      searchPlaceholder: "Search customer, email or seller…",
+      searchPlaceholder: "Search customer or seller…",
       dateFrom: "From date",
       dateTo: "To date",
       statistics: "Statistics",
@@ -154,20 +154,20 @@ export const fundraisingPages = {
 
   paymentMethod: d(
     {
-      swish: "Swish",
+      swish: "Via laget",
       card: "Kort",
       klarna: "Stripe",
       stripe: "Stripe",
-      cash: "Kontant",
+      cash: "Via laget",
       viaTeam: "Via laget",
       unknown: "Okänd",
     },
     {
-      swish: "Swish",
+      swish: "Via the team",
       card: "Card",
       klarna: "Stripe",
       stripe: "Stripe",
-      cash: "Cash",
+      cash: "Via the team",
       viaTeam: "Via the team",
       unknown: "Unknown",
     }
@@ -232,6 +232,7 @@ export const fundraisingPages = {
       ofGoal: "av målet",
       unitsSold: "{n} sålda enheter",
       ordersCount: "{n} ordrar",
+      ordersCountOne: "{n} order",
       vsPrevious: "vs förra perioden",
       associationSubtitle:
         "Följ föreningens försäljning, mål och trender i realtid.",
@@ -284,6 +285,7 @@ export const fundraisingPages = {
       ofGoal: "of goal",
       unitsSold: "{n} units sold",
       ordersCount: "{n} orders",
+      ordersCountOne: "{n} order",
       vsPrevious: "vs previous period",
       associationSubtitle:
         "Track your club’s sales, goals and trends live.",
@@ -333,6 +335,7 @@ export const fundraisingPages = {
       last90: "Sålt totalt över tid · senaste 90 dagarna",
       allStats: "All statistik",
       paidOrders: "{n} betalda ordrar",
+      paidOrdersOne: "{n} betald order",
       empty: "Trenden visas när ni fått era första betalda ordrar.",
     },
     {
@@ -340,6 +343,7 @@ export const fundraisingPages = {
       last90: "Total sold over time · last 90 days",
       allStats: "All statistics",
       paidOrders: "{n} paid orders",
+      paidOrdersOne: "{n} paid order",
       empty: "The trend appears once you have your first paid orders.",
     }
   ),
@@ -571,8 +575,8 @@ export const fundraisingPages = {
       doneBadge: "Klart",
       footerHint:
         "Det här fönstret syns tills allt är klart. Du hittar alltid checklistan på",
-      toDashboard: "Till dashboard",
-      skipDashboard: "Hoppa till dashboard",
+      toDashboard: "Till översikten",
+      skipDashboard: "Gå till översikten",
       loadFailed: "Kunde inte hämta status ({status}).",
       // Step copy (overrides API Swedish labels for EN; SV mirrors API)
       step_approval_label: "Vi granskar föreningen",
@@ -599,12 +603,12 @@ export const fundraisingPages = {
       step_team_cta_todo: "Skapa lag",
       step_team_leader_label: "Få en lagansvarig på plats",
       step_team_leader_desc:
-        "När någon klickar på er invite-länk och registrerar sig får ni en lagansvarig.",
+        "När någon klickar på er inbjudningslänk och registrerar sig får ni en lagansvarig.",
       step_team_leader_cta_done: "Visa lagansvariga",
       step_team_leader_cta_todo: "Visa pågående inbjudningar",
       step_first_sale_label: "Få in er första betalda order",
       step_first_sale_desc:
-        "När er första säljare har stängt en order syns den här — då är ni igång på riktigt.",
+        "När en kund har betalat den första beställningen syns den här. Då är ni igång på riktigt.",
       step_first_sale_cta_done: "Visa beställningar",
       step_first_sale_cta_todo: "Tips för att komma igång",
     },
@@ -624,8 +628,8 @@ export const fundraisingPages = {
       doneBadge: "Done",
       footerHint:
         "This screen stays until everything is complete. You can always find the checklist at",
-      toDashboard: "Go to dashboard",
-      skipDashboard: "Skip to dashboard",
+      toDashboard: "Go to the overview",
+      skipDashboard: "Go to the overview",
       loadFailed: "Could not load status ({status}).",
       step_approval_label: "We are reviewing the club",
       step_approval_desc_done:
@@ -656,7 +660,7 @@ export const fundraisingPages = {
       step_team_leader_cta_todo: "View pending invites",
       step_first_sale_label: "Get your first paid order",
       step_first_sale_desc:
-        "When your first seller completes an order, it appears here — then you’re properly up and running.",
+        "When a customer has paid the first order, it appears here. Then you are properly up and running.",
       step_first_sale_cta_done: "View orders",
       step_first_sale_cta_todo: "Tips to get started",
     }
@@ -692,7 +696,7 @@ export const fundraisingPages = {
       leaderEmail: "E-post till lagansvarig (valfritt)",
       leaderEmailPlaceholder: "coach@klubben.se",
       leaderEmailHint:
-        "Vi sparar adressen men du måste själv skicka länken manuellt just nu.",
+        "Lagledaren får länken på mejl. Före Roots godkännande skickas den så snart föreningen är godkänd.",
       createInvite: "Skapa inbjudan",
       inviteCreated: "Inbjudan skapad.",
       inviteCreatedNoEmail:
@@ -730,7 +734,7 @@ export const fundraisingPages = {
       leaderEmail: "Email to team leader (optional)",
       leaderEmailPlaceholder: "coach@club.com",
       leaderEmailHint:
-        "We save the address but you still need to send the link yourself for now.",
+        "The team leader gets the link by email. Before Roots has approved the club, it is sent as soon as the club is approved.",
       createInvite: "Create invite",
       inviteCreated: "Invite created.",
       inviteCreatedNoEmail:
@@ -848,7 +852,7 @@ export const fundraisingPages = {
       generateFailed: "Avräkningen misslyckades.",
       generateOk: "Avräkningen är klar. Roots hanterar utbetalningen.",
       generateOkUnverified:
-        "Avräkningen är klar. {count} obekräftade kontantordrar ({amount}) räknas inte med förrän lagledaren bekräftar dem.",
+        "Avräkningen är klar. {count} obekräftade manuella ordrar ({amount}) räknas inte med förrän lagledaren bekräftar dem.",
       payouts: "Utbetalningar",
       payoutsEmpty:
         "När ni genererat avräkning syns utbetalningarna här. Roots markerar dem som utbetalda när pengarna skickats.",
@@ -883,7 +887,7 @@ export const fundraisingPages = {
       generateFailed: "Could not create the payout statement.",
       generateOk: "Payout statement is ready. Roots handles the transfer.",
       generateOkUnverified:
-        "Payout statement is ready. {count} unconfirmed cash orders ({amount}) are not included until the team leader confirms them.",
+        "Payout statement is ready. {count} unconfirmed manual orders ({amount}) are not included until the team leader confirms them.",
       payouts: "Payouts",
       payoutsEmpty:
         "Once you create the payout statement, payouts appear here. Roots marks them paid when the money has been sent.",
@@ -923,12 +927,19 @@ export const fundraisingPages = {
       reminderCopied: "Kopierad",
       remindAll: "Påminn alla",
       remindAllMessage:
-        "Hej alla! Glöm inte att dela er shop med familj och vänner. Varje köp går till laget. Er länk finns här när ni loggat in: {url}",
+        "Hej alla! Glöm inte att dela er shop med familj och vänner. Varje köp stöttar laget. Er länk finns här när ni loggat in: {url}",
       remindVia: "Påminn {name} via {channel}",
       inviteMoreTitle: "Bjud in fler spelare",
       inviteShow: "Visa QR-kod och länk",
       reminderMessage:
-        "Hej {name}! Glöm inte att dela din shop med familj och vänner. Varje köp går till laget: {url}",
+        "Hej {name}! Glöm inte att dela din shop med familj och vänner. Varje köp stöttar laget: {url}",
+      inviteRotate: "Ny inbjudningslänk",
+      inviteRotateTitle: "Skapa en ny inbjudningslänk?",
+      inviteRotateBody:
+        "Den gamla länken och QR-koden slutar fungera direkt. Använd det här om länken har hamnat i fel grupp. Spelare som redan har registrerat sig påverkas inte, men de som inte hunnit registrera sig behöver den nya länken.",
+      inviteRotateConfirm: "Skapa ny länk",
+      inviteRotateDone: "Ny inbjudningslänk skapad. Den gamla fungerar inte längre.",
+      inviteRotateFailed: "Kunde inte skapa en ny länk. Försök igen.",
     },
     {
       titleFallback: "Team dashboard",
@@ -964,6 +975,13 @@ export const fundraisingPages = {
       inviteShow: "Show QR code and link",
       reminderMessage:
         "Hi {name}! Don't forget to share your shop with family and friends. Every purchase supports the team: {url}",
+      inviteRotate: "New invite link",
+      inviteRotateTitle: "Create a new invite link?",
+      inviteRotateBody:
+        "The old link and QR code stop working immediately. Use this if the link has ended up in the wrong group. Players who have already registered are not affected, but anyone who has not yet registered needs the new link.",
+      inviteRotateConfirm: "Create new link",
+      inviteRotateDone: "New invite link created. The old one no longer works.",
+      inviteRotateFailed: "Could not create a new link. Try again.",
     }
   ),
 
@@ -982,10 +1000,11 @@ export const fundraisingPages = {
       created: "Säljare tillagd!",
       createFailed: "Kunde inte skapa säljare.",
       orShareInvite: "Eller dela inbjudningslänken",
+      shareInvite: "Dela inbjudningslänken",
       leaderboard: "Topplista",
       allSellers: "Alla säljare",
       empty:
-        "Inga säljare har anslutit ännu. Lägg till eller dela inbjudningslänken!",
+        "Inga säljare har anslutit ännu. Dela inbjudningslänken!",
       setGoal: "Sätt mål",
       goalUpdated: "Mål uppdaterat.",
       goalUpdateFailed: "Kunde inte uppdatera mål.",
@@ -1020,9 +1039,10 @@ export const fundraisingPages = {
       created: "Seller added!",
       createFailed: "Could not create seller.",
       orShareInvite: "Or share the invite link",
+      shareInvite: "Share the invite link",
       leaderboard: "Leaderboard",
       allSellers: "All sellers",
-      empty: "No sellers have joined yet. Add one or share the invite link!",
+      empty: "No sellers have joined yet. Share the invite link!",
       setGoal: "Set goal",
       goalUpdated: "Goal updated.",
       goalUpdateFailed: "Could not update goal.",
@@ -1137,8 +1157,10 @@ export const fundraisingPages = {
       paidOrders: "Betalda ordrar",
       paidViaKlarna: "Betalt via Stripe",
       klarnaHint: "{n} ordrar — betalat direkt till Roots",
+      klarnaHintOne: "{n} order — betalat direkt till Roots",
       payToLeader: "Betala till ansvarig",
       directHint: "{n} ordrar — ska samlas in",
+      directHintOne: "{n} order — ska samlas in",
       directDeliveries: "Direktleveranser",
       directDeliveriesHint: "Skickas direkt hem till kund",
       paymentPerCustomer: "Betalstatus per kund",
@@ -1157,8 +1179,10 @@ export const fundraisingPages = {
       paidOrders: "Paid orders",
       paidViaKlarna: "Paid via Stripe",
       klarnaHint: "{n} orders — paid directly to Roots",
+      klarnaHintOne: "{n} order — paid directly to Roots",
       payToLeader: "Pay to team leader",
       directHint: "{n} orders — to be collected",
+      directHintOne: "{n} order — to be collected",
       directDeliveries: "Direct deliveries",
       directDeliveriesHint: "Shipped straight to the customer",
       paymentPerCustomer: "Payment status per customer",
@@ -1185,12 +1209,15 @@ export const fundraisingPages = {
       welcomeTitle: "Klart, {firstName}! Ditt konto är skapat.",
       welcomeBody:
         "Nu är det bara att dela din länk. Varje köp hjälper laget.",
+      welcomeBodyNotOpen:
+        "Din butik är klar. Dela länken när försäljningen har startat.",
       copyLink: "Kopiera länk",
       qrAlt: "QR-kod till din shop",
       shareSocial: "Dela via SMS/sociala medier",
       openShop: "Öppna min shop",
       viewAll: "Visa alla →",
       noOrdersHint: "Inga beställningar ännu. Dela din länk för att komma igång!",
+      noOrdersYet: "Inga beställningar ännu.",
       shareTitle: "Köp av {name} - Roots",
       shareText: "Stöd oss genom att köpa Roots-produkter!",
     },
@@ -1211,14 +1238,46 @@ export const fundraisingPages = {
         "The QR code and the link are your shop. Share them — the stats sit below.",
       welcomeTitle: "Done, {firstName}! Your account is ready.",
       welcomeBody: "Now just share your link. Every purchase helps the team.",
+      welcomeBodyNotOpen:
+        "Your shop is ready. Share the link once sales have started.",
       copyLink: "Copy link",
       qrAlt: "QR code to your shop",
       shareSocial: "Share via SMS/social media",
       openShop: "Open my shop",
       viewAll: "View all →",
       noOrdersHint: "No orders yet. Share your link to get started!",
+      noOrdersYet: "No orders yet.",
       shareTitle: "Buy from {name} - Roots",
       shareText: "Support us by buying Roots products!",
+    }
+  ),
+
+  salesStatus: d(
+    {
+      awaitingApproval: "Försäljningen startar när Roots har godkänt föreningen.",
+      awaitingApprovalTeamHint:
+        "Ni kan redan nu bjuda in spelarna. Butikerna tar emot beställningar efter godkännandet.",
+      awaitingApprovalSellerHint:
+        "Din butik tar emot beställningar efter godkännandet. Vänta med att dela länken tills dess.",
+      notStarted: "Försäljningen har inte startat än.",
+      startsOn: "Försäljningen startar {date}.",
+      notStartedHint: "Butiken tar inte emot beställningar än.",
+      ended: "Försäljningen är avslutad.",
+      endedHint: "Butiken tar inte emot fler beställningar.",
+      payoutPaid: "Föreningens andel är utbetald.",
+    },
+    {
+      awaitingApproval: "Sales start once Roots has approved the club.",
+      awaitingApprovalTeamHint:
+        "You can already invite the players. The shops accept orders after the approval.",
+      awaitingApprovalSellerHint:
+        "Your shop accepts orders after the approval. Wait to share the link until then.",
+      notStarted: "Sales have not started yet.",
+      startsOn: "Sales start on {date}.",
+      notStartedHint: "The shop does not accept orders yet.",
+      ended: "Sales have ended.",
+      endedHint: "The shop no longer accepts orders.",
+      payoutPaid: "The club's share has been paid out.",
     }
   ),
 
@@ -1303,7 +1362,7 @@ export const fundraisingPages = {
       loadFailed: "Kunde inte hämta dina kontouppgifter.",
       profile: "Min profil",
       profileDesc:
-        "Kontouppgifter som föreningen ser. Vill du ändra något — kontakta din lagansvarige eller föreningens administratör.",
+        "Kontouppgifter som föreningen ser. Vill du ändra något, fråga den som bjöd in dig. Är du föreningens administratör, mejla hej@roots.nu.",
       name: "Namn",
       email: "E-post",
       role: "Roll",
@@ -1348,9 +1407,9 @@ export const fundraisingPages = {
       passwordFailed: "Kunde inte byta lösenord. Försök igen.",
       notifications: "Notifikationer",
       notificationsDesc:
-        "E-post- och push-notiser för nya beställningar, mål-uppdateringar och tävlingar. Kommer i nästa version.",
+        "Nya beställningar och ändrad orderstatus visas under klockan när du är inloggad.",
       notificationsBody:
-        "Just nu skickas notifieringar automatiskt vid större händelser (avslutad kampanj, nytt mål nått). Inställbara preferenser släpps i nästa uppdatering.",
+        "Föreningens administratör får mejl när Roots godkänner eller avvisar föreningen och när föreningens andel är utbetald. Utöver det mejlar vi bara om ditt konto, till exempel en länk när du har glömt lösenordet. Notiser med push finns inte, och det finns inga inställningar för notiser än.",
       appearance: "Utseende",
       appearanceDesc: "Språk och tema för den här enheten.",
       language: "Språk",
@@ -1362,7 +1421,7 @@ export const fundraisingPages = {
       loadFailed: "Could not load your account details.",
       profile: "My profile",
       profileDesc:
-        "Account details visible to the club. To change something — contact your team leader or the club administrator.",
+        "Account details visible to the club. To change something, ask the person who invited you. If you are the club administrator, email hej@roots.nu.",
       name: "Name",
       email: "Email",
       role: "Role",
@@ -1407,9 +1466,9 @@ export const fundraisingPages = {
       passwordFailed: "Could not change password. Please try again.",
       notifications: "Notifications",
       notificationsDesc:
-        "Email and push notifications for new orders, goal updates and competitions. Coming in the next version.",
+        "New orders and order status changes appear under the bell when you are signed in.",
       notificationsBody:
-        "For now, notifications are sent automatically for major events (ended campaign, new goal reached). Configurable preferences arrive in a later update.",
+        "The club administrator gets an email when Roots approves or rejects the club and when the club's share has been paid out. Beyond that we only email you about your account, for example a link when you have forgotten your password. There are no push notifications and no notification settings yet.",
       appearance: "Appearance",
       appearanceDesc: "Language and theme for this device.",
       language: "Language",
@@ -1511,14 +1570,14 @@ export const fundraisingPages = {
       bodySmsShort:
         "Hej! Jag säljer Roots Schampoo och balsam för {campaignName} 🌱 Köp via min länk så stöttar du mig direkt: {shopUrl} – Tack! /{displayName}",
       bodyWaFamily:
-        "Hej! 💛\n\nVi i {teamName} säljer Roots-produkter för att finansiera {campaignName}. Det är riktigt bra schampo och balsam som dessutom är svensktillverkat.\n\nKöp via min personliga länk så går pengarna till oss:\n{shopUrl}\n\nTack för att du stöttar! /{displayName}",
+        "Hej! 💛\n\nVi i {teamName} säljer Roots-produkter för att finansiera {campaignName}. Det är riktigt bra schampo och balsam som dessutom är svensktillverkat.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nTack för att du stöttar! /{displayName}",
       bodyInstagram:
         "Vi säljer Roots ✨\nSchampo och balsam i världsklass, made in Sweden.\nVarje köp via min länk stöttar {campaignName} – tack! 🙏\n\n👉 {shopUrl}\n\n#roots #stöttavårtlag #{hashtag} #svensktillverkat",
       bodyFacebook:
-        "Hej alla! 👋\n\nVi i {teamName} har dragit igång vår försäljning för att finansiera {campaignName}. Vi säljer Roots Schampoo och balsam – svensktillverkade, riktigt bra produkter som dessutom är prisvärda.\n\nKöp via min personliga länk så går pengarna direkt till oss istället för till mellanhänder:\n{shopUrl}\n\nDela gärna inlägget om du gillar det – varje köp gör skillnad! 💚\n\n/{displayName}",
+        "Hej alla! 👋\n\nVi i {teamName} har dragit igång vår försäljning för att finansiera {campaignName}. Vi säljer Roots Schampoo och balsam – svensktillverkade, riktigt bra produkter som dessutom är prisvärda.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nDela gärna inlägget om du gillar det – varje köp gör skillnad! 💚\n\n/{displayName}",
       subjectEmail: "Vill du stötta mig? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är svensktillverkade produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar på vanliga butiker. Skillnaden är att en del av pengarna går direkt till oss istället för till en stor kedja.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nDet du beställer levereras hem till dig. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
+        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är svensktillverkade produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar på vanliga butiker. Skillnaden är att 35 % av det du handlar för går till vår förening.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nVarorna levereras samlat till laget när försäljningen är slut, och sedan lämnar jag dem till dig. Ibland går det också att välja hemleverans i kassan. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
       bodySmsFriends:
         "Hej! Säljer Roots Schampoo/balsam (svensktillverkat, riktigt bra) för att finansiera vår laginsamling. Köp via min länk om du har lust: {shopUrl} /{displayName}",
     },
@@ -1541,14 +1600,14 @@ export const fundraisingPages = {
       bodySmsShort:
         "Hi! I’m selling Roots Schampoo and conditioner for {campaignName} 🌱 Buy via my link and you’ll support me directly: {shopUrl} – Thanks! /{displayName}",
       bodyWaFamily:
-        "Hi! 💛\n\nWe're selling with {teamName} — Roots products to fund {campaignName}. It’s really good shampoo and conditioner, made in Sweden.\n\nBuy via my personal link and the money goes to us:\n{shopUrl}\n\nThanks for your support! /{displayName}",
+        "Hi! 💛\n\nWe're selling with {teamName} — Roots products to fund {campaignName}. It’s really good shampoo and conditioner, made in Sweden.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nThanks for your support! /{displayName}",
       bodyInstagram:
         "We’re selling Roots ✨\nWorld-class shampoo and conditioner, made in Sweden.\nEvery purchase via my link supports {campaignName} – thank you! 🙏\n\n👉 {shopUrl}\n\n#roots #supportourteam #{hashtag} #madeinsweden",
       bodyFacebook:
-        "Hi everyone! 👋\n\nAt {teamName} we've started our fundraising to fund {campaignName}. We’re selling Roots Schampoo and conditioner – made in Sweden, genuinely good products that are also good value.\n\nBuy via my personal link and the money goes straight to us instead of middlemen:\n{shopUrl}\n\nPlease share the post if you like it – every purchase makes a difference! 💚\n\n/{displayName}",
+        "Hi everyone! 👋\n\nAt {teamName} we've started our fundraising to fund {campaignName}. We’re selling Roots Schampoo and conditioner – made in Sweden, genuinely good products that are also good value.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nPlease share the post if you like it – every purchase makes a difference! 💚\n\n/{displayName}",
       subjectEmail: "Would you like to support me? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hi!\n\nAt {teamName} we've started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThey’re Swedish-made products of really fine quality – roughly the same price range as regular shops. The difference is that part of the money goes straight to us instead of a big chain.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nWhat you order is delivered to your home. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
+        "Hi!\n\nAt {teamName} we've started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThey’re Swedish-made products of really fine quality – roughly the same price range as regular shops. The difference is that 35% of what you spend goes to our club.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nThe items are delivered to the team in one batch when the sale has ended, and then I hand them over to you. Sometimes home delivery can also be chosen at checkout. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
       bodySmsFriends:
         "Hi! Selling Roots Schampoo/conditioner (made in Sweden, really good) to fund our team fundraiser. Buy via my link if you’d like: {shopUrl} /{displayName}",
     }

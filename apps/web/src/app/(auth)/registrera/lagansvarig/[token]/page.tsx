@@ -283,7 +283,25 @@ export default function TeamLeaderClaimPage() {
           </Button>
 
           <p className="text-center text-xs text-muted-foreground">
-            {t.legalNote}
+            {t.legalNoteBefore}
+            <LocaleLink
+              href="/villkor"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              {t.termsLink}
+            </LocaleLink>
+            {t.legalNoteMiddle}
+            <LocaleLink
+              href="/integritet"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              {t.privacyLink}
+            </LocaleLink>
+            {t.legalNoteAfter}
           </p>
         </form>
       </CardContent>

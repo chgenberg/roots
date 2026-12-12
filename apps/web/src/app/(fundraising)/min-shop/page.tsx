@@ -29,6 +29,7 @@ import { GradeBadge, GradeProgress } from "@/components/seller-grade";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { MiniTrendCard } from "@/components/charts/mini-trend-card";
 import { ShareTemplates } from "@/components/share-templates";
+import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
 import type { SellerDashboard as SellerDashboardData, Milestone } from "@/types/fundraising";
 import QRCode from "qrcode";
 
@@ -37,7 +38,7 @@ import { rootsFetch } from "@/lib/api";
 import { formatKr, formatKrValue } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
-import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
+import { LOCKED_MARGIN_PERCENT, publicSellerName } from "@roots/contracts";
 
 const API_URL = getBrowserApiBase();
 
@@ -131,7 +132,7 @@ export default function SellerDashboard() {
     }
     try {
       await navigator.share({
-        title: tFill(t.shareTitle, { name: data.seller.displayName }),
+        title: tFill(t.shareTitle, { name: publicSellerName(data.seller.displayName) }),
         text: data.campaign?.story || t.shareText,
         url,
       });
@@ -186,9 +187,13 @@ export default function SellerDashboard() {
       ? Math.min(100, Math.round((totalSales / (goal * 100)) * 100))
       : null;
   const milestones = data.milestones;
+  // Texterna säljaren delar hamnar ofta öppet på sociala medier. De
+  // undertecknas med förnamnet, aldrig med hela namnet.
+  const firstName = publicSellerName(data.seller.displayName).split(" ")[0] ?? "";
   const hasMilestones = Boolean(
     milestones && (milestones.achieved?.length > 0 || milestones.next)
   );
+  const open = salesOpen(data.salesStatus);
 
   return (
     <div className="page-enter space-y-6">
@@ -202,15 +207,17 @@ export default function SellerDashboard() {
         </div>
       </div>
 
+      <SalesStatusNotice status={data.salesStatus} audience="seller" />
+
       <section className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-6 sm:p-8">
         {welcome ? (
           <div className="mb-5" role="status">
             <p className="text-xl font-bold text-foreground">
-              {tFill(t.welcomeTitle, {
-                firstName: data.seller.displayName.split(" ")[0] ?? "",
-              })}
+              {tFill(t.welcomeTitle, { firstName })}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{t.welcomeBody}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {open ? t.welcomeBody : t.welcomeBodyNotOpen}
+            </p>
           </div>
         ) : null}
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">
@@ -371,14 +378,17 @@ export default function SellerDashboard() {
       )}
 
       {/* Sprint E12: ready-made share copy. Sellers told us the hardest
-          part isn't sharing — it's writing the message. */}
-      <ShareTemplates
-        displayName={data.seller.displayName}
-        shopUrl={shopUrl}
-        campaignName={data.campaign?.name ?? c.ourTeam}
-        teamName={data.team?.name ?? c.ourTeam}
-        initialCount={2}
-      />
+          part isn't sharing — it's writing the message. Bara när butiken tar
+          emot beställningar. */}
+      {open && (
+        <ShareTemplates
+          displayName={firstName}
+          shopUrl={shopUrl}
+          campaignName={data.campaign?.name ?? c.ourTeam}
+          teamName={data.team?.name ?? c.ourTeam}
+          initialCount={2}
+        />
+      )}
 
       {/* Recent orders */}
       <Card>
@@ -396,7 +406,7 @@ export default function SellerDashboard() {
         <CardContent>
           {!data.orders || data.orders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t.noOrdersHint}
+              {open ? t.noOrdersHint : t.noOrdersYet}
             </p>
           ) : (
             <div className="space-y-2">

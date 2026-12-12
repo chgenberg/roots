@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { publicSellerName } from "@roots/contracts";
 import { getShop } from "@/i18n/get-dictionary";
 import { tFill } from "@/i18n/format";
 import { getRequestLocale, LOCALE_HEADER } from "@/i18n/request-locale";
@@ -15,11 +16,25 @@ import { withLocale } from "@/i18n/paths";
  * Föreningsnära hårvård") för ALLA säljares shops → omöjligt att se
  * skillnad på Anna-och Bertas länk när vänner får dem.
  *
- * Nu: title = "<displayName> säljer Roots", description = kort
+ * Nu: title = "<förnamn + initial> säljer Roots", description = kort
  * org+kampanj-sammanfattning. Fail-soft: om API:t inte svarar returnar
  * vi en generic metadata istället för 500 — Next renderar då page
  * ändå, men utan personlig OG.
+ *
+ * Säljarna är ofta barn. Titel och delningskort visar därför bara förnamn
+ * och efternamnets initial, och butiken är aldrig sökbar (noindex).
  */
+
+const NOT_SEARCHABLE = { index: false, follow: false } as const;
+
+/**
+ * Butikens titel är en vanlig sträng, och då släpper Next rotens mall för
+ * allt under butiken. Kassan och bekräftelsen hette därför bara "Kassa".
+ * Mallen sätts om här så att undersidorna slutar på "— Roots".
+ */
+function shopTitle(title: string) {
+  return { absolute: title, template: "%s — Roots" };
+}
 
 interface ShopMetaData {
   seller?: { displayName?: string };
@@ -64,14 +79,16 @@ export async function generateMetadata({
 
   if (!data?.seller?.displayName) {
     return {
-      title: t.fallbackTitle,
+      title: shopTitle(t.fallbackTitle),
       description: t.fallbackDescription,
       alternates: { canonical },
-      robots: { index: false, follow: false },
+      robots: NOT_SEARCHABLE,
     };
   }
 
-  const displayName = data.seller.displayName;
+  // API:t svarar redan med det korta namnet. Kortningen görs om här så att
+  // en äldre cachad träff aldrig lägger hela namnet i sidhuvudet.
+  const displayName = publicSellerName(data.seller.displayName);
   const orgName = data.organization?.name ?? null;
   const campaignName = data.campaign?.name ?? null;
 
@@ -88,9 +105,10 @@ export async function generateMetadata({
     : t.fallbackDescription;
 
   return {
-    title,
+    title: shopTitle(title),
     description,
     alternates: { canonical },
+    robots: NOT_SEARCHABLE,
     openGraph: {
       type: "website",
       url: canonical,

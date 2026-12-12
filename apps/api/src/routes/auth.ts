@@ -12,10 +12,12 @@ import {
 } from "@roots/db/schema";
 import {
   createSession,
+  demoAccountsEnabled,
   destroySession,
   destroyUserSessions,
   getSession,
   invalidateUserAuthSync,
+  isDemoEmail,
   isDemoSession,
   refreshSession,
   SESSION_COOKIE_NAME,
@@ -26,6 +28,7 @@ import type { SessionData } from "../lib/session";
 import { getEmailSender } from "../lib/email";
 import {
   welcomeEmail,
+  associationRegisteredNoticeEmail,
   deletionRequestEmail,
   deletionCancelledEmail,
   passwordResetEmail,
@@ -45,6 +48,8 @@ import {
 import {
   loginRateLimit,
   registrationRateLimit,
+  inviteRegistrationRateLimit,
+  inviteRegistrationTeamRateLimit,
   deletionCancelRateLimit,
   deleteAccountRateLimit,
   changePasswordRateLimit,
@@ -76,6 +81,7 @@ import {
 } from "../lib/ui-locale";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
+import { getClientIp } from "../lib/client-ip";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
 import { scheduleOrgNormalize } from "../lib/jobs/schedule-org-normalize";
 import { shopSlug as makeShopSlug } from "../lib/slug";
@@ -102,15 +108,11 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
  * med bara en flagga så är INTERNAL_ADMIN ett felklick bort.
  */
 const DEMO_PASSWORD_OVERRIDE = process.env.ROOTS_DEMO_PASSWORD?.trim() || null;
-const DEMO_ACCOUNTS_ENABLED =
-  !IS_PRODUCTION ||
-  (process.env.ROOTS_ENABLE_DEMO_ACCOUNTS === "true" &&
-    !!DEMO_PASSWORD_OVERRIDE &&
-    DEMO_PASSWORD_OVERRIDE.length >= 12);
+const DEMO_ACCOUNTS_ENABLED = demoAccountsEnabled();
 
 if (
   IS_PRODUCTION &&
-  process.env.ROOTS_ENABLE_DEMO_ACCOUNTS === "true" &&
+  process.env.ROOTS_ENABLE_DEMO_ACCOUNTS?.trim().toLowerCase() === "true" &&
   !DEMO_ACCOUNTS_ENABLED
 ) {
   log.error(
@@ -326,8 +328,7 @@ auth.post("/login", async (c) => {
   // trimmat därefter, så att ett oavsiktligt mellanslag inte låser ute någon.
   const rawPassword = body.password;
   const password = rawPassword.trim();
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
 
   const rl = await loginRateLimit(ip, email);
   if (!rl.allowed) {
@@ -360,6 +361,20 @@ auth.post("/login", async (c) => {
           userId: user.id,
           action: "auth.login.failed",
           meta: { ...requestContext((n) => c.req.header(n)), reason: "deleted_account" },
+        });
+        return c.json({ error: uiError(locale, "badCredentials") }, 401);
+      }
+
+      // Seedade demokonton har en rad i databasen och når aldrig genvägen i
+      // minnet längre ner. Utan den här kontrollen stänger flaggan ingenting.
+      if (isDemoEmail(user.email) && !demoAccountsEnabled()) {
+        void auditLog({
+          userId: user.id,
+          action: "auth.login.failed",
+          meta: {
+            ...requestContext((n) => c.req.header(n)),
+            reason: "demo_accounts_disabled",
+          },
         });
         return c.json({ error: uiError(locale, "badCredentials") }, 401);
       }
@@ -481,8 +496,7 @@ auth.post("/login/mfa", async (c) => {
 
   // Sex siffror är gissningsbart i tillräckligt många försök, så det här är
   // den enda spärren som gör andra faktorn värd något.
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await mfaAttemptRateLimit(ip, userId);
   if (!rl.allowed) {
     void auditLog({
@@ -630,7 +644,7 @@ auth.post("/mfa/setup", async (c) => {
     .limit(1);
   if (!user) return c.json({ error: uiError(locale, "userNotFound") }, 404);
 
-  if (!(await verify(user.passwordHash, body.password.trim()))) {
+  if (!(await safeVerify(user.passwordHash, body.password.trim()))) {
     void auditLog({
       userId: user.id,
       action: "auth.mfa.setup_bad_password",
@@ -753,8 +767,7 @@ auth.post("/mfa/enable", async (c) => {
   }
   const locale = resolveUiLocale(c, body.locale);
 
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await mfaAttemptRateLimit(ip, session.userId);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedWait") }, 429);
@@ -853,8 +866,7 @@ auth.post("/mfa/disable", async (c) => {
   }
   const locale = resolveUiLocale(c, body.locale);
 
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await mfaAttemptRateLimit(ip, session.userId);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedWait") }, 429);
@@ -1085,8 +1097,7 @@ auth.post("/forgot-password", async (c) => {
     return c.json({ error: uiError(locale, "enterValidEmail") }, 400);
   }
 
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await passwordResetRequestRateLimit(ip, email);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedShort") }, 429);
@@ -1102,6 +1113,10 @@ auth.post("/forgot-password", async (c) => {
       .limit(1);
 
     if (!user || user.deletedAt) return c.json(genericOk);
+
+    // Demokontonas adresser ligger på domäner som inte är våra. Deras
+    // lösenord sätts av seed, aldrig via en länk i ett mejl dit.
+    if (isDemoEmail(user.email)) return c.json(genericOk);
 
     // Inbjudna konton har en `invite-pending-…`-sentinel istället för en
     // riktig hash. De ska gå via inbjudningslänken, inte återställning.
@@ -1155,8 +1170,7 @@ auth.post("/reset-password", async (c) => {
   }
   const locale = resolveUiLocale(c, body.locale);
 
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await passwordResetConfirmRateLimit(ip);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedShort") }, 429);
@@ -1179,7 +1193,9 @@ auth.post("/reset-password", async (c) => {
       .where(eq(users.id, parsed.userId))
       .limit(1);
 
-    if (!user || user.deletedAt) return c.json(invalid, 400);
+    if (!user || user.deletedAt || isDemoEmail(user.email)) {
+      return c.json(invalid, 400);
+    }
     if (!verifyPasswordResetSignature(parsed, user.passwordHash)) {
       void auditLog({
         userId: user.id,
@@ -1193,10 +1209,14 @@ auth.post("/reset-password", async (c) => {
     }
 
     const newHash = await hash(newPassword, ARGON2_OPTIONS);
-    await db
+    // Bara om hashen är den som länken signerades över. Två samtidiga
+    // inlösen, eller en ny länk som skickats under tiden, ger annars båda ok.
+    const updated = await db
       .update(users)
       .set({ passwordHash: newHash, updatedAt: new Date() })
-      .where(eq(users.id, user.id));
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+      .returning({ id: users.id });
+    if (updated.length === 0) return c.json(invalid, 400);
 
     // Den som återställer lösenordet kan ha blivit kapad. Kicka allt.
     let revokedCount = 0;
@@ -1463,7 +1483,7 @@ auth.post("/cancel-deletion", async (c) => {
   // angripare som fångat en deletion-cancel-länk inte kan göra
   // bulk-anrop med olika tokens för att brute-force HMAC eller
   // probeera vilka konton som är i raderingskö.
-  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await deletionCancelRateLimit(ip);
   if (!rl.allowed) {
     c.header("Retry-After", String(rl.resetInSeconds));
@@ -1661,8 +1681,7 @@ auth.get("/me", async (c) => {
 auth.post("/register/association", async (c) => {
   // MASTERPLAN_01 KC2.9: cap 5 registrations/h/IP innan vi rör DB
   // eller skickar welcome-email. Förhindrar trivial signup-flood.
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getClientIp(c);
   const rl = await registrationRateLimit(ip);
   if (!rl.allowed) {
     c.header("Retry-After", String(rl.resetInSeconds));
@@ -1780,6 +1799,30 @@ auth.post("/register/association", async (c) => {
       meta: { ...requestContext((n) => c.req.header(n)) },
     });
 
+    // Besked till Roots så att någon kan godkänna samma dag. Går till samma
+    // adress som driftlarmen och får aldrig stoppa registreringen.
+    void (async () => {
+      try {
+        const recipient = process.env.ALERT_EMAIL?.trim();
+        if (!recipient) {
+          log.warn({ orgId: org.id }, "ALERT_EMAIL saknas, inget besked om ny förening skickades");
+          return;
+        }
+        const result = await getEmailSender().sendEmail({
+          to: recipient,
+          ...associationRegisteredNoticeEmail({
+            orgName: org.name,
+            reviewUrl: `${resolveCanonicalSiteUrl()}/portal/granskning`,
+          }),
+        });
+        if (!result.success) {
+          log.error({ orgId: org.id, error: result.error }, "Besked om ny förening kunde inte skickas");
+        }
+      } catch (err) {
+        log.error({ err, orgId: org.id }, "Besked om ny förening kunde inte skickas");
+      }
+    })();
+
     getEmailSender()
       .sendEmail({
         to: user.email,
@@ -1867,12 +1910,11 @@ auth.get("/seller-invite/:token", async (c) => {
 });
 
 auth.post("/register/seller", async (c) => {
-  // MASTERPLAN_01 KC2.9: cap 5 registrations/h/IP. Seller-flow är extra
-  // intressant att skydda — invite-token gatekeepar typen men token kan
-  // gå viralt och vi vill inte att en miljö som läcker den blir DOSad.
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = await registrationRateLimit(ip);
+  // Ett helt lag registrerar sig ofta från samma adress, så inbjudningslänken
+  // har ett eget, högre tak per adress än registrering utan inbjudan. Taket
+  // per lag längre ner begränsar en länk som hamnat fel.
+  const ip = getClientIp(c);
+  const rl = await inviteRegistrationRateLimit(ip);
   if (!rl.allowed) {
     c.header("Retry-After", String(rl.resetInSeconds));
     return c.json(
@@ -2010,6 +2052,12 @@ auth.post("/register/seller", async (c) => {
 
     if (existing) {
       return c.json({ error: uiError(locale, "emailAlreadyRegistered") }, 409);
+    }
+
+    const teamRl = await inviteRegistrationTeamRateLimit(team.id);
+    if (!teamRl.allowed) {
+      c.header("Retry-After", String(teamRl.resetInSeconds));
+      return c.json({ error: uiError(locale, "registrationRateLimited") }, 429);
     }
 
     const passwordHash = await hash(password, ARGON2_OPTIONS);

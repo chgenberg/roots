@@ -22,7 +22,7 @@ import {
   Trash2,
   ChevronDown,
 } from "lucide-react";
-import { formatKr } from "@/lib/format";
+import { formatDate, formatKr } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -218,9 +218,7 @@ export default function RaknesnurraPage() {
                           {tFill(t.leads, { count: link.leadCount })}
                         </span>
                         <span>
-                          {new Date(link.createdAt).toLocaleDateString(
-                            shared.dateLocale
-                          )}
+                          {formatDate(link.createdAt, locale)}
                         </span>
                       </div>
                     </div>

@@ -11,6 +11,8 @@ import {
   users,
   warehouseBatches,
 } from "@roots/db/schema";
+import { localizedProductName } from "../product-i18n";
+import { isCompleteDeliveryAddress, loadOrgDeliveryAddresses } from "./delivery-address";
 import type { BulkRecipient, WarehouseOrder } from "./shipment";
 
 export { toShipmentOrder, type BulkRecipient, type WarehouseOrder } from "./shipment";
@@ -48,6 +50,7 @@ export async function loadWarehouseOrders(
       qty: customerOrderLines.qty,
       unitPriceOre: customerOrderLines.unitPriceOre,
       sku: products.sku,
+      slug: products.slug,
       productName: products.name,
     })
     .from(customerOrderLines)
@@ -63,7 +66,13 @@ export async function loadWarehouseOrders(
     const list = linesByOrder.get(line.orderId) ?? [];
     list.push({
       sku: line.sku,
-      productName: line.productName ?? "Okänd produkt",
+      // Samma namn som kunden såg i butiken och på kvittot. Produktraden i
+      // databasen kan ha ett äldre namn.
+      productName: localizedProductName("sv", {
+        slug: line.slug,
+        sku: line.sku,
+        fallback: line.productName ?? "Okänd produkt",
+      }),
       qty: line.qty,
       unitPriceOre: line.unitPriceOre,
     });
@@ -109,9 +118,9 @@ export async function loadWarehouseOrders(
 
 /**
  * En mottagare per lag för samlade leveranser. Kunderna hämtar hos
- * lagansvarig, så dit går lådan när lagledaren har en adress. Annars går den
- * till föreningens admin (äldsta kontot, den som registrerade föreningen).
- * Saknar båda adress blir mottagaren utan adress, och plocklistan säger det.
+ * lagansvarig, så dit går lådan när lagledaren har en hel adress. Annars går
+ * den till föreningens leveransadress (se delivery-address.ts). Saknas båda
+ * blir mottagaren utan adress, och plocklistan säger det.
  */
 export async function loadBulkRecipients(
   orders: Array<{ teamId: string; orgId: string }>
@@ -121,43 +130,43 @@ export async function loadBulkRecipients(
   if (teamIds.length === 0) return out;
   const orgIds = [...new Set(orders.map((o) => o.orgId))];
 
-  const contact = {
-    contactName: users.contactName,
-    phone: users.phone,
-    email: users.email,
-    addressLine1: users.addressLine1,
-    postalCode: users.postalCode,
-    city: users.city,
-  };
-
   const leaders = await db
-    .select({ teamId: teams.id, orgId: teams.orgId, ...contact })
+    .select({
+      teamId: teams.id,
+      contactName: users.contactName,
+      phone: users.phone,
+      email: users.email,
+      addressLine1: users.addressLine1,
+      postalCode: users.postalCode,
+      city: users.city,
+    })
     .from(teams)
     .innerJoin(users, eq(teams.leaderId, users.id))
     .where(and(inArray(teams.id, teamIds), isNull(users.deletedAt)));
-
-  const admins = await db
-    .select({ orgId: users.orgId, createdAt: users.createdAt, ...contact })
-    .from(users)
-    .where(
-      and(
-        inArray(users.orgId, orgIds),
-        eq(users.role, "ASSOCIATION_ADMIN"),
-        isNull(users.deletedAt)
-      )
-    )
-    .orderBy(users.createdAt);
-  const adminByOrg = new Map<string, BulkRecipient>();
-  for (const admin of admins) {
-    if (admin.orgId && !adminByOrg.has(admin.orgId)) adminByOrg.set(admin.orgId, admin);
-  }
+  const orgAddresses = await loadOrgDeliveryAddresses(orgIds);
 
   for (const order of orders) {
     if (out.has(order.teamId)) continue;
     const leader = leaders.find((l) => l.teamId === order.teamId);
-    const admin = adminByOrg.get(order.orgId);
-    const recipient = leader?.addressLine1 ? leader : (admin ?? leader);
-    if (recipient) out.set(order.teamId, recipient);
+    const leaderAddress = leader
+      ? { street: leader.addressLine1, postalCode: leader.postalCode, city: leader.city }
+      : null;
+    const org = orgAddresses.get(order.orgId);
+    if (leader && isCompleteDeliveryAddress(leaderAddress)) {
+      out.set(order.teamId, { ...leader, recipient: null });
+    } else if (org) {
+      out.set(order.teamId, {
+        contactName: org.contactName,
+        recipient: org.recipient,
+        phone: org.phone,
+        email: org.email,
+        addressLine1: org.street,
+        postalCode: org.postalCode,
+        city: org.city,
+      });
+    } else if (leader) {
+      out.set(order.teamId, { ...leader, recipient: null });
+    }
   }
   return out;
 }

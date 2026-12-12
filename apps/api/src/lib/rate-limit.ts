@@ -1,5 +1,6 @@
 import { redis } from "./redis";
 import { childLogger } from "./logger";
+import { ipRateKey } from "./client-ip";
 
 const log = childLogger("rate-limit");
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -45,14 +46,16 @@ export async function checkRateLimit(
       resetInSeconds: ttl > 0 ? ttl : windowSeconds,
     };
   } catch (err) {
+    // Nyckeln innehåller adress och ibland e-post. Bara spärrens namn loggas.
+    const bucket = key.split(":")[0];
     if (IS_PROD) {
       log.error(
-        { err, key: key.slice(0, 60) },
+        { err, bucket },
         "rate-limit Redis lookup failed — failing closed"
       );
       return { allowed: false, remaining: 0, resetInSeconds: 30, degraded: true };
     }
-    log.warn({ err, key: key.slice(0, 60) }, "rate-limit Redis unavailable — allowing in dev");
+    log.warn({ err, bucket }, "rate-limit Redis unavailable — allowing in dev");
     return {
       allowed: true,
       remaining: maxAttempts,
@@ -66,7 +69,7 @@ export async function loginRateLimit(
   ip: string,
   email: string
 ): Promise<RateLimitResult> {
-  const key = `login:${ip}:${email}`;
+  const key = `login:${ipRateKey(ip)}:${email}`;
   return checkRateLimit(key, 5, 15 * 60); // 5 attempts per 15 minutes
 }
 
@@ -78,8 +81,35 @@ export async function loginRateLimit(
  * dedupe sker redan i `users`-tabellen via UNIQUE-constraint.
  */
 export async function registrationRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = `register:${ip}`;
+  const key = `register:${ipRateKey(ip)}`;
   return checkRateLimit(key, 5, 60 * 60); // 5 per hour per IP
+}
+
+/**
+ * Registrering via lagets inbjudningslänk. Ett helt lag registrerar sig ofta
+ * på samma träning och samma wifi, alltså från en adress: cirka 40 personer
+ * på en timme, och varje försök räknas, även de som faller på ett fält som
+ * saknas. 120 ger tre försök per person. Utan giltig länk skapas inget konto
+ * och inget mejl skickas, så taket öppnar inte för registrering utan
+ * inbjudan. Registrering av förening har kvar sitt eget, lägre tak.
+ */
+export async function inviteRegistrationRateLimit(ip: string): Promise<RateLimitResult> {
+  return checkRateLimit(`register-invite:${ipRateKey(ip)}`, 120, 60 * 60);
+}
+
+/**
+ * Tak per lag för konton som skapas via inbjudningslänken, oavsett adress.
+ * En länk som hamnat fel ska inte kunna fylla laget med konton och skicka
+ * välkomstmejl i vårt namn från många adresser samtidigt. 100 i timmen är
+ * mer än dubbelt så mycket som ett lag som registrerar sig på en kväll, och
+ * 150 per dygn hindrar att samma länk töms timme efter timme.
+ */
+export async function inviteRegistrationTeamRateLimit(
+  teamId: string
+): Promise<RateLimitResult> {
+  const hourly = await checkRateLimit(`register-invite-team:${teamId}`, 100, 60 * 60);
+  if (!hourly.allowed) return hourly;
+  return checkRateLimit(`register-invite-team-day:${teamId}`, 150, 24 * 60 * 60);
 }
 
 /**
@@ -104,7 +134,7 @@ export async function mfaAttemptRateLimit(
 ): Promise<RateLimitResult> {
   const perUser = await checkRateLimit(`mfa:user:${userId}`, 8, 15 * 60);
   if (!perUser.allowed) return perUser;
-  return checkRateLimit(`mfa:ip:${ip}`, 30, 15 * 60);
+  return checkRateLimit(`mfa:ip:${ipRateKey(ip)}`, 30, 15 * 60);
 }
 
 /** Begäran om återställningslänk — per IP och per e-post. */
@@ -112,14 +142,20 @@ export async function passwordResetRequestRateLimit(
   ip: string,
   email: string
 ): Promise<RateLimitResult> {
-  return checkRateLimit(`pwreset-req:${ip}:${email}`, 5, 60 * 60);
+  return checkRateLimit(`pwreset-req:${ipRateKey(ip)}:${email}`, 5, 60 * 60);
 }
 
-/** Inlösen av återställningstoken — bromsar token-gissning. */
+/**
+ * Inlösen av återställningstoken — bromsar token-gissning.
+ *
+ * 30 per timme och adress: varje försök räknas, även ett nytt lösenord som
+ * inte uppfyller kraven, och flera i samma lag kan byta lösenord från samma
+ * wifi. Länken är signerad och går inte att gissa sig till i den takten.
+ */
 export async function passwordResetConfirmRateLimit(
   ip: string
 ): Promise<RateLimitResult> {
-  return checkRateLimit(`pwreset-confirm:${ip}`, 10, 60 * 60);
+  return checkRateLimit(`pwreset-confirm:${ipRateKey(ip)}`, 30, 60 * 60);
 }
 
 export async function aiRateLimit(userId: string): Promise<RateLimitResult> {
@@ -129,7 +165,7 @@ export async function aiRateLimit(userId: string): Promise<RateLimitResult> {
 
 /** Public hair-analysis endpoint — tight limit per IP */
 export async function hairAnalysisIpRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = `hair:${ip}`;
+  const key = `hair:${ipRateKey(ip)}`;
   return checkRateLimit(key, 15, 24 * 60 * 60); // 15 per 24h per IP
 }
 
@@ -139,7 +175,7 @@ export async function hairAnalysisIpRateLimit(ip: string): Promise<RateLimitResu
  * per IP räcker gott för en legitim förening som testräknar ett par gånger.
  */
 export async function calculatorLeadRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = `calc-lead:${ip}`;
+  const key = `calc-lead:${ipRateKey(ip)}`;
   return checkRateLimit(key, 10, 60 * 60); // 10 per hour per IP
 }
 
@@ -190,12 +226,13 @@ export async function aiGlobalVisionDailyCap(): Promise<RateLimitResult> {
  * shop-slugs kunde skapa tusentals PENDING-orders + Stripe-sessions
  * per minut → Stripe-quota brann + databasen växte med skräp.
  *
- * 60 försök per timme per IP ger gott om utrymme för normal
- * familje-shopping från samma WiFi men stoppar abuse.
+ * 120 försök per timme per IP: en adress kan vara ett helt klubbhus eller
+ * en mobiloperatörs delade adress, inte bara en familj. 40 köpare med tre
+ * försök var ryms, medan ett skript stannar vid två ordrar i minuten.
  */
 export async function checkoutCreateRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = `checkout:${ip}`;
-  return checkRateLimit(key, 60, 60 * 60); // 60 per hour per IP
+  const key = `checkout:${ipRateKey(ip)}`;
+  return checkRateLimit(key, 120, 60 * 60); // 120 per hour per IP
 }
 
 /**
@@ -207,7 +244,7 @@ export async function checkoutCreateRateLimit(ip: string): Promise<RateLimitResu
  * 10 minuter per IP är generöst för en legitim användare.
  */
 export async function deletionCancelRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = `cancel-deletion:${ip}`;
+  const key = `cancel-deletion:${ipRateKey(ip)}`;
   return checkRateLimit(key, 10, 10 * 60); // 10 per 10 min per IP
 }
 
@@ -228,7 +265,7 @@ export async function bankidStartRateLimit(
 ): Promise<RateLimitResult> {
   // start + cancel räknas ihop: en användare som öppnar appen,
   // ångrar sig, försöker igen ska få några försök innan vi stoppar.
-  const key = `bankid:start:${ip}`;
+  const key = `bankid:start:${ipRateKey(ip)}`;
   return checkRateLimit(key, 20, 5 * 60); // 20 starts/cancels per 5 min per IP
 }
 
@@ -238,7 +275,7 @@ export async function bankidCollectRateLimit(
   // Collect poll:as var 2:e sekund och kan i BankID-flödet pågå
   // upp till 180s = max ~90 polls per försök. 300/5min ger ~3 fulla
   // försök parallellt utan att låsa ute legitima användare.
-  const key = `bankid:collect:${ip}`;
+  const key = `bankid:collect:${ipRateKey(ip)}`;
   return checkRateLimit(key, 300, 5 * 60);
 }
 
@@ -256,6 +293,17 @@ export async function teamInviteResendRateLimit(
 ): Promise<RateLimitResult> {
   const key = `team-invite-resend:${inviteId}`;
   return checkRateLimit(key, 5, 10 * 60);
+}
+
+/**
+ * Högst ett utskick i minuten per inbjudan. Räknas först när mejlet
+ * faktiskt ska gå, så att ett försök som stoppas av något annat inte
+ * spärrar nästa.
+ */
+export async function teamInviteResendCooldown(
+  inviteId: string
+): Promise<RateLimitResult> {
+  return checkRateLimit(`team-invite-resend-minute:${inviteId}`, 1, 60);
 }
 
 /**
@@ -278,6 +326,6 @@ export async function deleteAccountRateLimit(
 export async function internalCronFailRateLimit(
   ip: string
 ): Promise<RateLimitResult> {
-  const key = `internal-cron-fail:${ip}`;
+  const key = `internal-cron-fail:${ipRateKey(ip)}`;
   return checkRateLimit(key, 10, 15 * 60);
 }

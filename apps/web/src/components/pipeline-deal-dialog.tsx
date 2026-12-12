@@ -19,7 +19,7 @@ import {
   type PipelineDealDetail,
   type PipelineDealKind,
 } from "@roots/contracts";
-import { formatKr } from "@/lib/format";
+import { formatDate as formatDay, formatKr } from "@/lib/format";
 import {
   QUOTE_STAGES,
   getStageLabels,
@@ -44,7 +44,7 @@ function formatDate(
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(dateLocale);
+  return formatDay(d, dateLocale.startsWith("en") ? "en" : "sv");
 }
 
 function Fact({

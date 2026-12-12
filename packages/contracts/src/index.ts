@@ -14,3 +14,5 @@ export * from "./reviewer";
 export * from "./site";
 export * from "./interest";
 export * from "./desks";
+export * from "./client-ip";
+export * from "./seller-name";

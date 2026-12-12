@@ -195,9 +195,19 @@ warehouseAdmin.get("/orders", async (c) => {
       .groupBy(campaigns.id, campaigns.name)
       .orderBy(campaigns.name);
 
+    // Saknas adressen syns det redan i listan, så att föreningens
+    // leveransadress kan läggas in innan plocklistan skickas.
+    const bulkRecipients = await loadBulkRecipients(
+      orders.filter((o) => o.deliveryType === "BULK")
+    );
+    const withAddressState = orders.map((o) => {
+      const ship = toShipmentOrder(o, bulkRecipients.get(o.teamId));
+      return { ...o, addressMissing: !ship.addressLine1 || !ship.postalCode || !ship.city };
+    });
+
     return c.json({
       view,
-      orders,
+      orders: withAddressState,
       counts: { queue: Number(counts?.queue ?? 0), sent: Number(counts?.sent ?? 0) },
       campaigns: campaignRows.map((r) => ({ ...r, orders: Number(r.orders) })),
     });

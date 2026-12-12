@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { LocaleLink } from "@/components/locale-link";
 import { LegalIdentityBlock } from "@/components/legal-identity-block";
 import { getShop } from "@/i18n/get-dictionary";
 import { LocaleProvider } from "@/i18n/locale-context";
 import { getRequestLocale } from "@/i18n/request-locale";
+
+// Gäller alla sidor under /shop/: butikerna ska inte gå att hitta via
+// sökmotorer.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * Shop (supporter) layout wraps /shop/[slug]/* pages with a thin footer

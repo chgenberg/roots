@@ -16,6 +16,7 @@ import {
   type CalculatorInputs,
 } from "@roots/contracts";
 import { calculatorLeadRateLimit } from "../lib/rate-limit";
+import { getClientIp } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { localizeZodFlatten } from "../lib/zod-i18n";
@@ -151,7 +152,7 @@ calculator.get("/public", async (c) => {
 
 calculator.post("/public/lead", async (c) => {
   const locale = resolveUiLocale(c);
-  const ip = clientIp(c);
+  const ip = getClientIp(c);
   const rl = await calculatorLeadRateLimit(ip);
   if (!rl.allowed) {
     return c.json(
@@ -227,14 +228,6 @@ calculator.post("/public/lead", async (c) => {
   }
 });
 
-function clientIp(c: {
-  req: { header: (n: string) => string | undefined };
-}): string {
-  const xf = c.req.header("x-forwarded-for");
-  if (xf) return xf.split(",")[0]?.trim() || "unknown";
-  return c.req.header("x-real-ip") || "unknown";
-}
-
 // ── Publik: hämta kalkyl-länkens antaganden + produktkontext ───────
 calculator.get("/by-token/:token", async (c) => {
   const locale = resolveUiLocale(c);
@@ -290,7 +283,7 @@ calculator.post("/by-token/:token/lead", async (c) => {
   const locale = resolveUiLocale(c);
   const token = c.req.param("token");
 
-  const ip = clientIp(c);
+  const ip = getClientIp(c);
   const rl = await calculatorLeadRateLimit(ip);
   if (!rl.allowed) {
     return c.json(

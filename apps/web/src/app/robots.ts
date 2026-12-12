@@ -16,10 +16,17 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/shop/"],
-        // Personal shops should be indexable to help viral discovery, but
-        // authenticated portal surfaces, internal tooling and auth pages stay
-        // blocked from crawlers.
+        allow: ["/"],
+        // Säljarnas butiker är inte sökbara: säljarna är ofta barn och
+        // butiken delas med länk och QR-kod, inte via sökmotorer. Butikerna
+        // står ändå inte här. Robotarna som bygger delningskortet (Facebook,
+        // Messenger, X) läser robots.txt, och en spärrad butik delas då utan
+        // namn och bild. Sökmotorerna måste dessutom kunna hämta sidan för
+        // att se `noindex`. Spärren är metataggen i butikens layout och
+        // headern X-Robots-Tag i next.config.ts.
+        //
+        // Inloggade ytor, interna verktyg, inloggningssidor och butikens
+        // kassa, bekräftelse och ordersida är stängda.
         //
         // AI-crawlers (GPTBot, ClaudeBot, Google-Extended m.fl.) tillåts
         // medvetet på publik marknadsföring — intentional LLM SEO. De
@@ -41,11 +48,11 @@ export default function robots(): MetadataRoute.Robots {
           "/aterstall-losenord",
           "/preview-gate",
           "/kalkylator/",
-          // Shop-checkout & orderflöde (Google stödjer * i robots.txt).
-          // Mönster matchar /shop/[slug]/kassa|bekraftelse|order/...
+          // Kassa, bekräftelse och ordersida, även under språkprefix
+          // (Google stödjer * i robots.txt).
           "/*/kassa",
           "/*/bekraftelse",
-          "/shop/*/order/",
+          "/*/order/",
         ],
       },
     ],

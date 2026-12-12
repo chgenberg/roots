@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { eq, sql, desc, and, gte, lt, inArray, isNull } from "drizzle-orm";
-import { createHash } from "node:crypto";
 import { db } from "@roots/db";
 import {
   users,
@@ -34,6 +33,12 @@ import { resolveCanonicalSiteUrl } from "@roots/contracts";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { isEmailPaused } from "../lib/orchestrator/probes";
 import { localizedProductName } from "../lib/product-i18n";
+import {
+  cardSalesAggregate,
+  cardSalesByMonth,
+  cardSalesByOrg,
+  cardSalesTopProducts,
+} from "../lib/card-sales";
 
 const log = childLogger("portal");
 
@@ -269,22 +274,17 @@ portal.get("/dashboard", async (c) => {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
 
-    const totalOrders = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(orders);
+    // Kortförsäljningen sedan start (lib/card-sales.ts): betalda ordrar och
+    // deras varuvärde. Fälten heter som förut; `mrr` är den samlade
+    // försäljningen.
+    const sales = await cardSalesAggregate();
     const totalClubs = await db
       .select({ count: sql<number>`count(*)` })
       .from(organizations);
-    const mrrResult = await db
-      .select({
-        total: sql<number>`coalesce(sum(${orders.totalOre}), 0)`,
-      })
-      .from(orders)
-      .where(eq(orders.invoiceStatus, "PAID"));
 
-    const totalOrdersNum = Number(totalOrders[0]?.count || 0);
+    const totalOrdersNum = sales.orderCount;
     const totalClubsNum = Number(totalClubs[0]?.count || 0);
-    const mrrOre = Number(mrrResult[0]?.total || 0);
+    const mrrOre = sales.revenueOre;
     const isDemo = totalOrdersNum === 0 && totalClubsNum === 0 && mrrOre === 0;
 
     const adminPayload: DashboardResponse = {
@@ -512,163 +512,24 @@ portal.get("/orders/:orderId", async (c) => {
   }
 });
 
+/**
+ * Klubbens egna beställningar är avstängda (beslut 12 nov 2026: bara kort).
+ *
+ * Tidigare lade klubbadmin och klubbmedlem här en beställning utan
+ * betalning. Den hamnade i grossisttabellen `orders`, som ingen hanterar:
+ * ingen betalning, inget lager, ingen faktura. All försäljning går i
+ * stället via föreningsförsäljningen, där köparen betalar med kort i
+ * säljarens butik.
+ *
+ * Vägen ligger kvar och svarar med ett tydligt besked, så att en gammal
+ * klient inte får ett okänt fel. Äldre beställningar finns kvar och visas
+ * som förut av GET /orders.
+ */
 portal.post("/orders", async (c) => {
   const session = await requireSession(c);
-  let locale = resolveUiLocale(c);
+  const locale = resolveUiLocale(c);
   if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
-
-  // P2.4 (audit 2026-05-26): create-pathen är gate:ad på orgId men
-  // inte på portal-roll — fundraising-roller med orgId kunde skapa
-  // B2B-orders. isPortalRole spegar list/detail-endpointens kontroll.
-  if (!isPortalRole(session.role)) {
-    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
-  }
-  // Scout fix 2026-05-26 (Auth-C2): saknades isDemoSession-guard,
-  // demo-konton kunde lägga riktiga B2B-orders.
-  if (isDemoSession(session)) {
-    return c.json({ error: uiError(locale, "demoCannotCreateOrders") }, 403);
-  }
-
-  // The `orders` table requires both org_id and user_id (NOT NULL FKs). A
-  // session without an org would create an orphan row that violates the
-  // schema — fail fast with a 400 instead of letting the DB throw 500.
-  // (Guest checkout has its own dedicated route — not this portal endpoint.)
-  if (!session.orgId) {
-    return c.json(
-      { error: uiError(locale, "orderRequiresClubContext") },
-      400
-    );
-  }
-
-  try {
-    // Rå body för idempotensnyckel: ett dubbelklick eller en retry på
-    // dålig uppkoppling ska inte bli två beställningar (och två fakturor).
-    const rawBody = await c.req.text();
-    let body: { items: { productId: string; qty: number }[] };
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      return c.json({ error: uiError(locale, "invalidJson") }, 400);
-    }
-    locale = resolveUiLocale(c, (body as { locale?: unknown }).locale);
-
-    if (!body.items || body.items.length === 0) {
-      return c.json({ error: uiError(locale, "noProductsSelected") }, 400);
-    }
-
-    const headerKey = c.req.header("idempotency-key")?.trim() ?? "";
-    const idempotencyKey = createHash("sha256")
-      .update(`portal:${session.orgId}:${session.userId}:${headerKey}:${rawBody}`)
-      .digest("hex")
-      .slice(0, 100);
-
-    const [existingByKey] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.idempotencyKey, idempotencyKey))
-      .limit(1);
-    if (existingByKey) {
-      return c.json({ ok: true, idempotent: true, order: existingByKey });
-    }
-
-    // P2.22 (audit 2026-05-26): tidigare hoppades item-validering
-    // helt — NaN/negativa qty fick passera och blev `NaN`-totals.
-    // Spegla checkout.ts: max 100 per rad och högst 200 rader per
-    // beställning för att hindra DoS-storlek.
-    if (body.items.length > 200) {
-      return c.json({ error: uiError(locale, "tooManyOrderLines") }, 400);
-    }
-    for (const item of body.items) {
-      if (
-        !item ||
-        typeof item.productId !== "string" ||
-        !/^[0-9a-f-]{36}$/i.test(item.productId) ||
-        typeof item.qty !== "number" ||
-        !Number.isInteger(item.qty) ||
-        item.qty < 1 ||
-        item.qty > 100
-      ) {
-        return c.json(
-          { error: uiError(locale, "invalidOrderLineProductQty") },
-          400
-        );
-      }
-    }
-
-    const productIds = body.items.map((i) => i.productId);
-    // P2.23 (audit 2026-05-26): byter raw `IN (${productIds})` mot
-    // Drizzles `inArray` så bindningen är konsekvent med övriga
-    // queries och utan risk för parameter-injection.
-    const productList = await db
-      .select()
-      .from(products)
-      .where(inArray(products.id, productIds));
-
-    // P2.21 (audit 2026-05-26): avvisa hela ordern om någon
-    // productId är okänd. Tidigare drop:ades den raden tyst —
-    // klienten trodde "alla items beställda" medan servern
-    // persisterade en partiell order med lägre totalbelopp.
-    const knownIds = new Set(productList.map((p) => p.id));
-    const missingIds = productIds.filter((id) => !knownIds.has(id));
-    if (missingIds.length > 0) {
-      return c.json(
-        {
-          error: uiError(locale, "productsNotFoundPrefix") + missingIds.join(", "),
-          missingProductIds: missingIds,
-        },
-        400
-      );
-    }
-
-    let totalOre = 0;
-    const lines: { productId: string; qty: number; unitPriceOre: number }[] =
-      [];
-    for (const item of body.items) {
-      const p = productList.find((p) => p.id === item.productId);
-      if (!p) continue;
-      const unitPrice = p.priceOre ?? 0;
-      totalOre += unitPrice * item.qty;
-      lines.push({
-        productId: item.productId,
-        qty: item.qty,
-        unitPriceOre: unitPrice,
-      });
-    }
-
-    // Connection-audit P0 #6: wrap header + lines in a single transaction
-    // so we never persist an order header without its lines (which would
-    // leave totals correct on the parent but no item-level audit trail).
-    const order = await db.transaction(async (tx) => {
-      const [newOrder] = await tx
-        .insert(orders)
-        .values({
-          orgId: session.orgId!,
-          userId: session.userId,
-          status: "PENDING",
-          totalOre,
-          idempotencyKey,
-        })
-        .returning();
-
-      if (lines.length > 0) {
-        await tx.insert(orderLines).values(
-          lines.map((l) => ({
-            orderId: newOrder.id,
-            productId: l.productId,
-            qty: l.qty,
-            unitPriceOre: l.unitPriceOre,
-          }))
-        );
-      }
-
-      return newOrder;
-    });
-
-    return c.json({ ok: true, order });
-  } catch (err) {
-    log.error({ err }, "Failed to create order");
-    return c.json({ error: uiError(locale, "couldNotCreateOrder") }, 500);
-  }
+  return c.json({ error: uiError(locale, "clubOrdersClosed") }, 410);
 });
 
 // ── Clubs ────────────────────────────────────────────────────
@@ -734,58 +595,20 @@ portal.get("/clubs", async (c) => {
     )) as unknown as Array<{ org_id: string; c: number }>;
     const memberMap = new Map(memberRows.map((r) => [r.org_id, Number(r.c)]));
 
-    // Revenue + last order — union of paid B2C (customer_orders) and
-    // B2B (orders). For B2C we only count PAID so we don't inflate
-    // numbers with abandoned Klarna sessions; for B2B we count all
-    // because invoiceStatus has its own lifecycle.
-    const revB2cRows = (await db.execute(
-      sql`SELECT org_id::text AS org_id,
-                 COALESCE(SUM(total_ore), 0)::bigint AS total_ore,
-                 MAX(created_at) AS last_at
-          FROM customer_orders
-          WHERE org_id IN (${orgIdsSql}) AND status = 'PAID'
-          GROUP BY org_id`
-    )) as unknown as Array<{
-      org_id: string;
-      total_ore: string;
-      last_at: Date | string | null;
-    }>;
-    const revB2bRows = (await db.execute(
-      sql`SELECT org_id::text AS org_id,
-                 COALESCE(SUM(total_ore), 0)::bigint AS total_ore,
-                 MAX(created_at) AS last_at
-          FROM orders
-          WHERE org_id IN (${orgIdsSql})
-          GROUP BY org_id`
-    )) as unknown as Array<{
-      org_id: string;
-      total_ore: string;
-      last_at: Date | string | null;
-    }>;
-
-    const revenueMap = new Map<string, number>();
-    const lastOrderMap = new Map<string, Date>();
-    function ingest(rows: typeof revB2cRows) {
-      for (const r of rows) {
-        revenueMap.set(
-          r.org_id,
-          (revenueMap.get(r.org_id) ?? 0) + Number(r.total_ore)
-        );
-        if (r.last_at) {
-          const d = r.last_at instanceof Date ? r.last_at : new Date(r.last_at);
-          const cur = lastOrderMap.get(r.org_id);
-          if (!cur || d > cur) lastOrderMap.set(r.org_id, d);
-        }
-      }
-    }
-    ingest(revB2cRows);
-    ingest(revB2bRows);
+    // Försäljning och senaste order: samma underlag som plattformens övriga
+    // siffror (`card-sales.ts`). Alla betalda statusar, varuvärdet utan frakt
+    // och utan återbetalt. Den gamla grossisttabellen `orders` fylls inte
+    // längre på och räknas inte.
+    const sales = await cardSalesByOrg(orgIds);
 
     const enriched = orgList.map((o) => ({
       ...o,
+      // En förening är kund när Roots har godkänt den. CRM-fältet kommer från
+      // det gamla offertflödet och följer inte godkännandet.
+      crmStatus: o.type === "association" ? (o.verified ? "CUSTOMER" : "LEAD") : o.crmStatus,
       membersCount: memberMap.get(o.id) ?? 0,
-      revenueOre: revenueMap.get(o.id) ?? 0,
-      lastOrderAt: lastOrderMap.get(o.id)?.toISOString() ?? null,
+      revenueOre: sales.get(o.id)?.revenueOre ?? 0,
+      lastOrderAt: sales.get(o.id)?.lastSaleAt?.toISOString() ?? null,
     }));
 
     return c.json({ clubs: enriched });
@@ -979,7 +802,8 @@ portal.post("/members/invite", async (c) => {
               created.email.split("@")[0] ||
               (locale === "en" ? "there" : "där"),
             orgName: org?.name ?? (locale === "en" ? "Your club" : "Din klubb"),
-            inviteUrl: `${siteBase}${withLocalePath("/aterstall-losenord", locale)}?token=${encodeURIComponent(token)}`,
+            // `inbjudan=1`: sidan säger att kontot är nytt, inte att lösenordet byts.
+            inviteUrl: `${siteBase}${withLocalePath("/aterstall-losenord", locale)}?token=${encodeURIComponent(token)}&inbjudan=1`,
             expiresInDays: Math.round(INVITE_TTL_S / 86400),
             locale,
           }),
@@ -1531,6 +1355,93 @@ portal.post("/quotes", async (c) => {
 
 // ── Statistics ───────────────────────────────────────────────
 
+const percentChange = (currVal: number, prevVal: number): number | null => {
+  if (prevVal <= 0) return null;
+  return Math.round(((currVal - prevVal) / prevVal) * 1000) / 10;
+};
+
+/**
+ * Statistiken för intern admin och säljchef: kortförsäljningen i hela
+ * plattformen (lib/card-sales.ts). Samma form som klubbarnas statistik, så
+ * att sidan är densamma, men två av korten betyder något annat här: "nya
+ * medlemmar" är nya konton och "aktiva medlemmar" är säljare med minst en
+ * betald order under perioden.
+ */
+async function cardSalesStatistics(locale: "sv" | "en"): Promise<StatisticsResponse> {
+  const months = (await cardSalesByMonth(12)).reverse();
+  const totals = await cardSalesAggregate();
+
+  const now = new Date();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const period30 = new Date(now.getTime() - 30 * DAY_MS);
+  const period60 = new Date(now.getTime() - 60 * DAY_MS);
+  const period90 = new Date(now.getTime() - 90 * DAY_MS);
+
+  const curr = await cardSalesAggregate({ since: period30 });
+  const prev = await cardSalesAggregate({ since: period60, until: period30 });
+
+  const [{ count: newAccounts30 } = { count: 0 }] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(users)
+    .where(and(isNull(users.deletedAt), gte(users.createdAt, period30)));
+  const [{ count: newAccounts60 } = { count: 0 }] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(users)
+    .where(
+      and(
+        isNull(users.deletedAt),
+        gte(users.createdAt, period60),
+        lt(users.createdAt, period30)
+      )
+    );
+
+  const topRows = await cardSalesTopProducts(period90, 5);
+  const topTotalOre = topRows.reduce((acc, r) => acc + r.revenueOre, 0);
+  const avgOrderValueOre =
+    curr.orderCount > 0 ? Math.round(curr.revenueOre / curr.orderCount) : 0;
+
+  return {
+    monthlyData: months.map((m) => ({
+      month: m.month,
+      orderCount: m.orderCount,
+      revenueOre: m.revenueOre,
+      orders: m.orderCount,
+      revenue: formatSek(m.revenueOre, locale),
+    })),
+    isDemo: months.length === 0,
+    totals: {
+      orders: totals.orderCount,
+      revenueOre: totals.revenueOre,
+      revenue: formatSek(totals.revenueOre, locale),
+    },
+    kpis: {
+      totalRevenueOre: curr.revenueOre,
+      totalRevenue: formatSek(curr.revenueOre, locale),
+      avgOrderValueOre,
+      avgOrderValue: formatSek(avgOrderValueOre, locale),
+      totalOrders: curr.orderCount,
+      newMembersThisPeriod: Number(newAccounts30),
+      activeMembersThisPeriod: curr.sellers,
+      prevPeriodRevenuePercent: percentChange(curr.revenueOre, prev.revenueOre),
+      prevPeriodOrdersPercent: percentChange(curr.orderCount, prev.orderCount),
+      prevPeriodMembersPercent: percentChange(
+        Number(newAccounts30),
+        Number(newAccounts60)
+      ),
+    },
+    topProducts: topRows.map((r) => ({
+      productId: r.productId,
+      name: localizedProductName(locale, { slug: r.slug, fallback: r.name }),
+      slug: r.slug,
+      soldUnits: r.soldUnits,
+      revenueOre: r.revenueOre,
+      revenue: formatSek(r.revenueOre, locale),
+      sharePercent:
+        topTotalOre > 0 ? Math.round((r.revenueOre / topTotalOre) * 1000) / 10 : 0,
+    })),
+  };
+}
+
 portal.get("/statistics", async (c) => {
   const session = await requireSession(c);
   let locale = resolveUiLocale(c);
@@ -1554,10 +1465,22 @@ portal.get("/statistics", async (c) => {
   }
 
   const isPlatformAdmin = role === "INTERNAL_ADMIN" || role === "SALES_ADMIN";
-  const orderScope =
-    !isPlatformAdmin && session.orgId
-      ? eq(orders.orgId, session.orgId)
-      : sql`1=1`;
+  if (isPlatformAdmin) {
+    try {
+      return c.json(await cardSalesStatistics(locale));
+    } catch (err) {
+      log.error({ err }, "Failed to fetch statistics");
+      return c.json({ error: uiError(locale, "couldNotFetchStats") }, 500);
+    }
+  }
+
+  // Klubbroller: klubbens egna äldre beställningar i grossisttabellen.
+  // Aldrig utan klubb, då hade summorna gällt alla klubbar.
+  if (!session.orgId) {
+    return c.json({ error: uiError(locale, "clubContextMissing") }, 400);
+  }
+  const clubOrgId = session.orgId;
+  const orderScope = eq(orders.orgId, clubOrgId);
 
   try {
     const monthlyData = await db
@@ -1627,12 +1550,8 @@ portal.get("/statistics", async (c) => {
       buildPeriodAgg(period60, period30),
     ]);
 
-    // New-members scope mirrors the order scope: org-scoped users for
-    // CLUB roles, platform-wide for INTERNAL_ADMIN/SALES_ADMIN.
-    const memberScope =
-      !isPlatformAdmin && session.orgId
-        ? eq(users.orgId, session.orgId)
-        : sql`1=1`;
+    // New-members scope mirrors the order scope: the club's own users.
+    const memberScope = eq(users.orgId, clubOrgId);
     const [{ count: newMembers30 } = { count: 0 }] = await db
       .select({ count: sql<number>`count(*)` })
       .from(users)
@@ -1648,10 +1567,7 @@ portal.get("/statistics", async (c) => {
         )
       );
 
-    const pct = (currVal: number, prevVal: number): number | null => {
-      if (prevVal <= 0) return null;
-      return Math.round(((currVal - prevVal) / prevVal) * 1000) / 10;
-    };
+    const pct = percentChange;
 
     const avgOrderValueOre =
       curr.orderCount > 0 ? Math.round(curr.revenueOre / curr.orderCount) : 0;
@@ -1755,10 +1671,32 @@ portal.get("/income", async (c) => {
   }
 
   const isPlatformAdmin = role === "INTERNAL_ADMIN" || role === "SALES_ADMIN";
-  const incomeScope =
-    !isPlatformAdmin && session.orgId
-      ? and(eq(orders.orgId, session.orgId), eq(orders.invoiceStatus, "PAID"))
-      : eq(orders.invoiceStatus, "PAID");
+  if (isPlatformAdmin) {
+    // Plattformens intäktssida visar kortförsäljningen: betalda ordrar och
+    // deras varuvärde per månad. Föreningarnas 35 % är inte avdragna.
+    try {
+      const months = await cardSalesByMonth(6);
+      const total = await cardSalesAggregate();
+      const payload: IncomeResponse = {
+        months,
+        totalEarnedOre: total.revenueOre,
+      };
+      return c.json(payload);
+    } catch (err) {
+      log.error({ err }, "Failed to fetch income");
+      return c.json({ error: uiError(locale, "couldNotFetchRevenue") }, 500);
+    }
+  }
+
+  // Klubbroller: klubbens egna äldre beställningar i grossisttabellen.
+  // Aldrig utan klubb, då hade summorna gällt alla klubbar.
+  if (!session.orgId) {
+    return c.json({ error: uiError(locale, "clubContextMissing") }, 400);
+  }
+  const incomeScope = and(
+    eq(orders.orgId, session.orgId),
+    eq(orders.invoiceStatus, "PAID")
+  );
 
   try {
     const monthlyRevenue = await db

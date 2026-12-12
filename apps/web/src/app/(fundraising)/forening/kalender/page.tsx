@@ -5,48 +5,43 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays, Loader2, Truck, PackageCheck } from "lucide-react";
-import { getBrowserApiBase } from "@/lib/api-base";
-import { apiFetch, rootsFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
+import {
+  fetchAssociationOverview,
+  type CampaignPhase,
+  type OverviewCampaign,
+} from "@/lib/association-overview";
 
-const API_URL = getBrowserApiBase();
+type CampaignRow = OverviewCampaign;
 
-interface CampaignRow {
-  id: string;
-  name: string;
-  status: string;
-  startDate: string;
-  endDate: string;
-  deliveryDate: string | null;
-  deliveryType: string;
-}
-
-function isActivePeriod(c: CampaignRow): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  return c.startDate <= today && today <= c.endDate;
-}
+/** Ett läge per kampanj, samma som översikten och avräkningen visar. */
+const PHASE_CLASS: Record<CampaignPhase, string> = {
+  ONGOING: "bg-brand-700 text-primary-foreground",
+  UPCOMING: "bg-brand-100 text-brand-700",
+  PAST_END: "bg-warning-surface text-warning-strong",
+  WAITING_APPROVAL: "bg-brand-50 text-brand-600",
+  DRAFT: "bg-brand-50 text-brand-600",
+  ENDED: "bg-muted text-muted-foreground",
+  SETTLED: "bg-muted text-muted-foreground",
+};
 
 export default function AssociationCalendarPage() {
   const { locale } = useLocale();
   const t = fundraisingPages.calendar[locale];
   const c = fundraisingPages.common[locale];
+  const phases = associationFinance.phases[locale];
   const dateLocale = appCommon[locale].dateLocale;
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [shippingId, setShippingId] = useState<string | null>(null);
   const { toast } = useToast();
-
-  const statusLabel: Record<string, { label: string; cls: string }> = {
-    ACTIVE: { label: c.active, cls: "bg-brand-100 text-brand-700" },
-    DRAFT: { label: c.draft, cls: "bg-brand-50 text-brand-600" },
-    ENDED: { label: c.ended, cls: "bg-muted text-muted-foreground" },
-    SETTLED: { label: c.settled, cls: "bg-muted text-muted-foreground" },
-  };
 
   function fmt(d: string | null): string {
     if (!d) return "—";
@@ -65,10 +60,9 @@ export default function AssociationCalendarPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await rootsFetch(`${API_URL}/v1/dashboard/association`);
-      if (res.ok) {
-        const d = await res.json();
-        setCampaigns(d.campaigns || []);
+      const overview = await fetchAssociationOverview();
+      if (overview) {
+        setCampaigns(overview.campaigns);
       } else {
         setError(t.loadFailed);
       }
@@ -144,27 +138,15 @@ export default function AssociationCalendarPage() {
       ) : (
         <div className="space-y-3">
           {sorted.map((campaign) => {
-            const active =
-              isActivePeriod(campaign) && campaign.status === "ACTIVE";
-            const status = statusLabel[campaign.status] ?? {
-              label: campaign.status,
-              cls: "bg-muted text-muted-foreground",
-            };
+            const active = campaign.phase === "ONGOING";
             return (
               <Card
                 key={campaign.id}
                 className={active ? "ring-1 ring-brand-300" : ""}
               >
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    {campaign.name}
-                    {active && (
-                      <Badge className="bg-brand-700 text-primary-foreground">
-                        {t.ongoing}
-                      </Badge>
-                    )}
-                  </CardTitle>
-                  <Badge className={status.cls}>{status.label}</Badge>
+                  <CardTitle className="text-base">{campaign.name}</CardTitle>
+                  <Badge className={PHASE_CLASS[campaign.phase]}>{phases[campaign.phase]}</Badge>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-3">

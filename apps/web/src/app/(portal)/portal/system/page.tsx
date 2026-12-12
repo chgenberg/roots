@@ -50,12 +50,24 @@ interface RecentEventRow {
   type: string;
 }
 
+/** Namnet API:t använder för raden om chattens OpenAI-nyckel. */
+const CHAT_SERVICE = "AI / Open Claw";
+
 const SERVICE_ICON_MAP: Record<string, typeof Server> = {
   "API (Hono)": Server,
   PostgreSQL: Database,
   Redis: Database,
-  "AI / Open Claw": Cpu,
+  [CHAT_SERVICE]: Cpu,
 };
+
+/**
+ * Bara de här raderna bygger på ett riktigt anrop med mätt svarstid. Övriga
+ * rader säger bara om tjänsten är konfigurerad. De visas därför aldrig som
+ * grön "Operativ" med en svarstid som ingen har mätt.
+ */
+const MEASURED_SERVICES = new Set(["PostgreSQL", "Redis"]);
+/** API:t svarade, annars hade sidan inget att visa. Svarstiden mäts inte. */
+const REACHED_SERVICE = "API (Hono)";
 
 export default function SystemPage() {
   const { locale } = useLocale();
@@ -108,38 +120,62 @@ export default function SystemPage() {
       {error && <LoadError message={error} onRetry={load} inline />}
 
       {services.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {services.map((s) => (
-            <Card key={s.name}>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`h-2.5 w-2.5 rounded-full ${s.ok ? "bg-success" : "bg-destructive"}`}
-                    />
-                    <span className="text-sm font-medium">{s.name}</span>
-                  </div>
-                  <s.icon className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground">{t.uptime}</p>
-                    <p className="text-sm font-semibold">{s.uptime}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground">{t.latency}</p>
-                    <p className="text-sm font-semibold">{s.latency}</p>
-                  </div>
-                </div>
-                <Badge
-                  variant={s.ok ? "success" : "destructive"}
-                  className="mt-3 text-[10px]"
-                >
-                  {s.status}
-                </Badge>
-              </CardContent>
-            </Card>
-          ))}
+        <div className="space-y-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {services.map((s) => {
+              const measured = MEASURED_SERVICES.has(s.name);
+              const checked = measured || s.name === REACHED_SERVICE;
+              return (
+                <Card key={s.name}>
+                  <CardContent className="p-5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            !s.ok
+                              ? "bg-destructive"
+                              : checked
+                                ? "bg-success"
+                                : "bg-muted-foreground/40"
+                          }`}
+                        />
+                        <span className="text-sm font-medium">
+                          {s.name === CHAT_SERVICE ? t.chatService : s.name}
+                        </span>
+                      </div>
+                      <s.icon className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="text-[10px] uppercase text-muted-foreground">{t.uptime}</p>
+                        <p className="text-sm font-semibold">{s.uptime}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase text-muted-foreground">{t.latency}</p>
+                        <p className="text-sm font-semibold">{measured ? s.latency : "—"}</p>
+                      </div>
+                    </div>
+                    {checked ? (
+                      <Badge
+                        variant={s.ok ? "success" : "destructive"}
+                        className="mt-3 text-[10px]"
+                      >
+                        {s.status}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant={s.ok ? "outline" : "destructive"}
+                        className="mt-3 text-[10px]"
+                      >
+                        {s.ok ? t.configured : t.notConfigured}
+                      </Badge>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">{t.statusLegend}</p>
         </div>
       ) : (
         <Card>

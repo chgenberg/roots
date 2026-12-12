@@ -22,6 +22,7 @@ import { auth } from "@/i18n/dictionaries/auth";
 import { cn } from "@/lib/utils";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
+import { useDocumentTitle } from "@/lib/use-document-title";
 
 const MIN_LENGTH = 12;
 
@@ -54,9 +55,14 @@ function Skeleton() {
 
 function ResetPasswordInner() {
   const router = useRouter();
-  const token = useSearchParams().get("token");
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
+  // Inbjudningar till nya konton använder samma engångslänk som en
+  // återställning. Parametern sätts av inbjudan och styr bara texterna.
+  const invited = searchParams.get("inbjudan") === "1";
   const { locale, href } = useLocale();
   const t = auth.reset[locale];
+  useDocumentTitle(invited ? t.inviteMetaTitle : null);
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [loading, setLoading] = useState(false);
@@ -101,7 +107,9 @@ function ResetPasswordInner() {
         <CardHeader className="text-center">
           <GateWordmark href="/" ariaLabel={auth.layout[locale].ariaHome} />
           <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">{t.missingTitle}</CardTitle>
-          <CardDescription>{t.missingDescription}</CardDescription>
+          <CardDescription>
+            {invited ? t.inviteMissingDescription : t.missingDescription}
+          </CardDescription>
         </CardHeader>
         <CardFooter className="justify-center pt-2 text-sm">
           <LocaleLink
@@ -124,8 +132,12 @@ function ResetPasswordInner() {
             className="mx-auto mb-2 mt-6 h-8 w-8 text-muted-foreground"
             aria-hidden="true"
           />
-          <CardTitle role="heading" aria-level={1} className="text-2xl">{t.doneTitle}</CardTitle>
-          <CardDescription>{t.doneDescription}</CardDescription>
+          <CardTitle role="heading" aria-level={1} className="text-2xl">
+            {invited ? t.inviteDoneTitle : t.doneTitle}
+          </CardTitle>
+          <CardDescription>
+            {invited ? t.inviteDoneDescription : t.doneDescription}
+          </CardDescription>
         </CardHeader>
         <CardFooter className="justify-center pt-2 text-sm">
           <LocaleLink
@@ -143,9 +155,13 @@ function ResetPasswordInner() {
     <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
       <CardHeader className="text-center">
         <GateWordmark href="/" ariaLabel={auth.layout[locale].ariaHome} />
-        <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">{t.title}</CardTitle>
+        <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">
+          {invited ? t.inviteTitle : t.title}
+        </CardTitle>
         <CardDescription>
-          {tFill(t.description, { minLength: MIN_LENGTH })}
+          {tFill(invited ? t.inviteDescription : t.description, {
+            minLength: MIN_LENGTH,
+          })}
         </CardDescription>
       </CardHeader>
       <CardContent>

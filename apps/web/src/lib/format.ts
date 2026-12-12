@@ -52,3 +52,27 @@ export function pluralSv(
 ): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+/**
+ * Datum utan klockslag: "2026-12-12" på svenska, "12 Dec 2026" på engelska.
+ * Engelskans standard (12/12/2026) läses som månad först i USA och dag först
+ * i Storbritannien, så månaden skrivs ut. Ett datum utan tid ("2026-12-12")
+ * tolkas som en kalenderdag och flyttas inte av tidszonen.
+ */
+export function formatDate(
+  value: string | number | Date,
+  locale: "sv" | "en" = "sv"
+): string {
+  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const timeZone = dateOnly ? "UTC" : undefined;
+  return locale === "en"
+    ? d.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone,
+      })
+    : d.toLocaleDateString("sv-SE", { timeZone });
+}

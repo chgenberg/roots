@@ -1,17 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { newAttemptKey } from "@/lib/attempt-key";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogBody,
-} from "@/components/ui/dialog";
 import {
   Table,
   TableHeader,
@@ -22,8 +14,6 @@ import {
 } from "@/components/ui/table";
 import {
   ShoppingCart,
-  Plus,
-  Minus,
   Package,
   Truck,
   CheckCircle2,
@@ -33,47 +23,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { portalFetch } from "@/lib/portal-api";
 import { LoadError } from "@/components/load-error";
-import {
-  publicProductHref,
-  byCatalogOrder,
-  BUNDLE_SLUG,
-} from "@/lib/product-catalog";
+import { ClubOrdersClosedNotice } from "@/components/club-orders-closed-notice";
 import { PortalOrderDialog } from "@/components/portal-order-dialog";
 import { downloadPortalOrdersCsv } from "@/lib/orders-csv";
 import { formatKrValue } from "@/lib/format";
-import { LocaleLink } from "@/components/locale-link";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
-import { displayProductName } from "@/i18n/product-name";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
-import { useToast } from "@/components/ui/toast";
-
-type PortalOrderProduct = {
-  id: string;
-  name: string;
-  priceOre: number;
-  slug: string;
-};
 
 type DisplayStatus = "delivered" | "shipped" | "processing";
-
-function catalogFallbackProducts(
-  bundleName: string
-): PortalOrderProduct[] {
-  return [
-    { id: "1", name: "Roots Schampoo", priceOre: 19900, slug: "shampoo" },
-    { id: "2", name: "Roots Conditioner", priceOre: 19900, slug: "conditioner" },
-    { id: "3", name: "Roots Body Wash", priceOre: 17900, slug: "body-wash" },
-    {
-      id: "4",
-      name: bundleName,
-      priceOre: 39900,
-      slug: BUNDLE_SLUG,
-    },
-  ];
-}
 
 type OrderRow = {
   id: string;
@@ -132,45 +91,24 @@ function statusIcon(status: DisplayStatus) {
 }
 
 export default function BestallningarPage() {
-  // Beställningar skapas i klubbens namn — bara klubbroller har den kopplingen.
+  // Sidan visar äldre beställningar. Nya läggs inte här: all försäljning går
+  // via föreningsförsäljningen och betalas med kort. Klubbrollerna, som
+  // tidigare beställde här, får en förklaring i stället för knappen.
   const portalUser = usePortalUser();
-  const canOrder = portalUser.role === "CLUB_ADMIN" || portalUser.role === "CLUB_MEMBER";
+  const isClubRole =
+    portalUser.role === "CLUB_ADMIN" || portalUser.role === "CLUB_MEMBER";
   const { locale } = useLocale();
   const t = portalPages.bestallningar[locale];
   const shared = portalShared[locale];
-  const common = appCommon[locale];
   const statusLabels = shared.orderStatusDisplay;
-  const bundleName = portalPages.produkter[locale].bundleName;
-  const { toast } = useToast();
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [cart, setCart] = useState<Record<string, number>>({});
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [ordersError, setOrdersError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [usingFallbackProducts, setUsingFallbackProducts] = useState(true);
-  const [apiProducts, setApiProducts] = useState<PortalOrderProduct[]>(() =>
-    catalogFallbackProducts(bundleName)
-  );
-
-  useEffect(() => {
-    if (usingFallbackProducts) {
-      setApiProducts(catalogFallbackProducts(bundleName));
-    }
-  }, [bundleName, usingFallbackProducts]);
 
   const loadOrders = useCallback(() => {
     setLoadingOrders(true);
     setOrdersError(null);
-    portalFetch<{ products: PortalOrderProduct[] }>("/products")
-      .then((data) => {
-        if (data.products.length > 0) {
-          setUsingFallbackProducts(false);
-          setApiProducts([...data.products].sort(byCatalogOrder));
-        }
-      })
-      .catch(() => {});
     portalFetch<{
       orders: Array<{
         id: string;
@@ -198,31 +136,12 @@ export default function BestallningarPage() {
         setOrdersError(t.loadError);
       })
       .finally(() => setLoadingOrders(false));
-  }, [shared.kr, t.loadError]);
+  }, [locale, shared.kr, t.loadError]);
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
 
-  function updateQty(productId: string, delta: number) {
-    setCart((prev) => {
-      const next = { ...prev };
-      const val = (next[productId] || 0) + delta;
-      if (val <= 0) delete next[productId];
-      else next[productId] = val;
-      return next;
-    });
-  }
-
-  const cartTotal = Object.entries(cart).reduce((sum, [id, qty]) => {
-    const p = apiProducts.find((p) => p.id === id);
-    return sum + (p ? p.priceOre * qty : 0);
-  }, 0);
-
-  const cartCount = Object.values(cart).reduce((s, q) => s + q, 0);
-
-  const [submitting, setSubmitting] = useState(false);
-  const attemptKey = useRef<string>(newAttemptKey());
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -231,81 +150,6 @@ export default function BestallningarPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | DisplayStatus>(
     "ALL"
   );
-
-  async function handleSubmit() {
-    if (cartCount === 0) return;
-    setSubmitting(true);
-
-    const items = Object.entries(cart).map(([productId, qty]) => ({
-      productId,
-      qty,
-    }));
-
-    try {
-      const created = await portalFetch<{
-        order?: {
-          id: string;
-          createdAt: string;
-          totalOre: number;
-          status: string;
-        };
-      }>("/orders", {
-        method: "POST",
-        body: { items },
-        // En nyckel per beställning: samma varor som förra månaden ska bli en ny order.
-        headers: { "Idempotency-Key": attemptKey.current },
-      });
-
-      if (!created.order) {
-        toast(t.createFailed, "error");
-        return;
-      }
-
-      const itemStr = Object.entries(cart)
-        .map(([id, qty]) => {
-          const p = apiProducts.find((p) => p.id === id);
-          const name = p
-            ? displayProductName(locale, { slug: p.slug, name: p.name })
-            : "";
-          return `${qty} × ${name}`;
-        })
-        .join(", ");
-
-      const o = created.order;
-      setOrders((prev) => [
-        {
-          id: o.id,
-          date:
-            o.createdAt?.split("T")[0] ??
-            new Date().toISOString().split("T")[0],
-          items: itemStr,
-          total: `${formatKrValue(o.totalOre, locale)} ${shared.kr}`,
-          status: "processing",
-          createdAt: o.createdAt ?? new Date().toISOString(),
-          totalOre: o.totalOre,
-          statusRaw: o.status,
-        },
-        ...prev,
-      ]);
-      attemptKey.current = newAttemptKey();
-      setCart({});
-      setSubmitted(true);
-    } catch (err) {
-      console.error("Order creation failed", err);
-      toast(
-        err instanceof Error && err.message ? err.message : t.createFailed,
-        "error"
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  function closeDialog() {
-    setDialogOpen(false);
-    setSubmitted(false);
-    setCart({});
-  }
 
   const filterKeys = [
     "ALL",
@@ -316,127 +160,12 @@ export default function BestallningarPage() {
 
   return (
     <div className="page-enter space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
-        </div>
-        {canOrder && (
-          <Button
-            onClick={() => {
-              setDialogOpen(true);
-              setSubmitted(false);
-              setCart({});
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t.newOrder}
-          </Button>
-        )}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={closeDialog}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {submitted ? t.orderSent : t.newOrder}
-            </DialogTitle>
-          </DialogHeader>
-
-          {submitted ? (
-            <DialogBody className="flex flex-col items-center gap-4 py-6">
-              <CheckCircle2 className="h-12 w-12 text-brand-500" />
-              <p className="text-sm text-muted-foreground text-center">
-                {t.orderRegistered}
-              </p>
-              <Button onClick={closeDialog}>{common.close}</Button>
-            </DialogBody>
-          ) : (
-            <DialogBody className="space-y-4">
-              {apiProducts.map((p) => {
-                const qty = cart[p.id] || 0;
-                return (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <LocaleLink
-                        href={publicProductHref(p.slug)}
-                        className="block truncate text-sm font-medium hover:text-brand-800 hover:underline"
-                      >
-                        {displayProductName(locale, {
-                          slug: p.slug,
-                          name: p.name,
-                        })}
-                      </LocaleLink>
-                      <p className="text-xs text-muted-foreground">
-                        {formatKrValue(p.priceOre, locale)} {shared.perUnit}
-                      </p>
-                    </div>
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => updateQty(p.id, -1)}
-                        disabled={qty === 0}
-                        aria-label={tFill(t.decreaseAria, {
-                          name: displayProductName(locale, {
-                            slug: p.slug,
-                            name: p.name,
-                          }),
-                        })}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span
-                        className="w-6 text-center text-sm font-medium tabular-nums"
-                        aria-live="polite"
-                      >
-                        {qty}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => updateQty(p.id, 1)}
-                        aria-label={tFill(t.increaseAria, {
-                          name: displayProductName(locale, {
-                            slug: p.slug,
-                            name: p.name,
-                          }),
-                        })}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              <div className="flex items-center justify-between border-t pt-3">
-                <p className="text-sm text-muted-foreground">
-                  {cartCount}{" "}
-                  {cartCount === 1 ? t.productOne : t.productMany}
-                </p>
-                <p className="font-semibold tabular-nums">
-                  {formatKrValue(cartTotal, locale)} {shared.kr}
-                </p>
-              </div>
-
-              <Button
-                className="w-full"
-                onClick={handleSubmit}
-                disabled={cartCount === 0 || submitting}
-              >
-                <ShoppingCart className="h-4 w-4" />
-                {submitting ? t.sending : t.sendOrder}
-              </Button>
-            </DialogBody>
-          )}
-        </DialogContent>
-      </Dialog>
+      {isClubRole && <ClubOrdersClosedNotice />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>

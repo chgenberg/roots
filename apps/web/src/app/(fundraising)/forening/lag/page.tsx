@@ -35,6 +35,12 @@ import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { formatKr, pluralSv } from "@/lib/format";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { AssociationInvitesCard } from "@/components/association-invites-card";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
+import {
+  fetchAssociationOverview,
+  type CampaignPhase,
+} from "@/lib/association-overview";
 
 const API_URL = getBrowserApiBase();
 
@@ -50,8 +56,8 @@ interface Team {
 interface Campaign {
   id: string;
   name: string;
-  slug: string;
   status: string;
+  phase: CampaignPhase;
 }
 
 interface NewInvite {
@@ -64,6 +70,8 @@ export default function TeamsManagementPage() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.teams[locale];
   const c = fundraisingPages.common[locale];
+  const phases = associationFinance.phases[locale];
+  const pendingCopy = associationFinance.teamsPending[locale];
   const dateLocale = appCommon[locale].dateLocale;
 
   const [teams, setTeams] = useState<Team[]>([]);
@@ -78,20 +86,31 @@ export default function TeamsManagementPage() {
   const [newCampaignId, setNewCampaignId] = useState("");
   const [newInvitedEmail, setNewInvitedEmail] = useState("");
   const [createdInvite, setCreatedInvite] = useState<NewInvite | null>(null);
+  // Ökas när en inbjudan skapats, så att listan över inbjudningar laddas om.
+  const [invitesVersion, setInvitesVersion] = useState(0);
+  // Lag som väntar på sin lagledare. Laget finns först när hen tagit emot inbjudan.
+  const [pendingInvites, setPendingInvites] = useState(0);
 
   const { toast } = useToast();
 
   async function loadData() {
     try {
-      const res = await rootsFetch(`${API_URL}/v1/dashboard/association`);
+      const [res, overview] = await Promise.all([
+        rootsFetch(`${API_URL}/v1/dashboard/association`),
+        fetchAssociationOverview(),
+      ]);
       if (res.ok) {
         const data = await res.json();
         const list = (data.teams || []) as Team[];
-        setCampaigns(data.campaigns || []);
-        const active = (data.campaigns || []).find(
-          (c: Campaign) => c.status === "ACTIVE"
+        // Nya lag läggs i kampanjen som föreningens övriga sidor handlar om,
+        // även när den väntar på godkännandet. Avslutade kampanjer tar inte
+        // emot nya lag.
+        const open = (overview?.campaigns ?? []).filter(
+          (camp) => camp.status === "ACTIVE" || camp.status === "DRAFT"
         );
-        if (active && !newCampaignId) setNewCampaignId(active.id);
+        setCampaigns(open);
+        const current = open.find((camp) => camp.id === overview?.currentCampaignId) ?? open[0];
+        if (current && !newCampaignId) setNewCampaignId(current.id);
 
         const withTokens = await Promise.all(
           list.map(async (team) => {
@@ -161,6 +180,7 @@ export default function TeamsManagementPage() {
         teamName?: string;
         campaignId?: string;
         emailSent?: boolean;
+        emailQueued?: boolean;
         error?: string;
       }>("/v1/association/team-invites", {
         method: "POST",
@@ -176,8 +196,9 @@ export default function TeamsManagementPage() {
           teamName: res.data.teamName ?? newTeamName.trim(),
           campaignId: res.data.campaignId ?? newCampaignId,
         });
+        setInvitesVersion((v) => v + 1);
         toast(
-          newInvitedEmail.trim() && res.data.emailSent === false
+          newInvitedEmail.trim() && res.data.emailSent === false && !res.data.emailQueued
             ? t.inviteCreatedNoEmail
             : t.inviteCreated,
           "success"
@@ -233,10 +254,22 @@ export default function TeamsManagementPage() {
         </Button>
       </div>
 
+      <AssociationInvitesCard reloadKey={invitesVersion} onLoaded={setPendingInvites} />
+
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
         </div>
+      ) : teams.length === 0 && pendingInvites > 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
+            <Users className="h-10 w-10 text-muted-foreground" />
+            <p className="font-medium">{pendingCopy.title}</p>
+            <p className="max-w-md text-pretty text-sm text-muted-foreground">
+              {tFill(pendingCopy.body, { n: pendingInvites })}
+            </p>
+          </CardContent>
+        </Card>
       ) : teams.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12">
@@ -396,7 +429,8 @@ export default function TeamsManagementPage() {
                   </option>
                   {campaigns.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.status !== "ACTIVE" ? `(${c.status})` : ""}
+                      {c.name}
+                      {c.phase !== "ONGOING" ? ` (${phases[c.phase]})` : ""}
                     </option>
                   ))}
                 </select>

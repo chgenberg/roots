@@ -72,6 +72,7 @@ oftast nätverket mellan vakten och Railway, inte oss.
 | `GET /readyz` | Publik | Ska den här instansen ta trafik? Pingar databas och Redis. 503 när något är nere. **Peka uppetidsvakten hit.** |
 | `GET /v1/internal/cron/status` | Bearer-token | Allt ovan plus varje jobbs senaste körning. För felsökning. |
 | `POST /v1/internal/cron/monitoring-check` | Bearer-token | Kontrollerar och larmar. Schemaläggs var femte minut. |
+| `POST /v1/internal/cron/payment-reconcile` | Bearer-token | Stämmer av obetalda kortordrar mot Stripe en omgång direkt. Körs annars av schemaläggaren var femte minut. |
 
 ## Jobb som övervakas
 
@@ -83,6 +84,7 @@ tystnaden passerat intervall plus tolerans.
 | --- | --- | --- | --- |
 | `deletion-purge` | 24 h | 12 h | Vi behåller personuppgifter som någon bett oss radera. |
 | `lead-retention` | 24 h | 12 h | Vi sparar håranalys-leads längre än vi sagt att vi gör. |
+| `payment-reconcile` | 6 min | 54 min | En betald order blir liggande som obetald om köparen stänger fliken före kvittot och webhooken inte når fram. |
 
 Ett jobb som aldrig rapporterat räknas som tystnat. Det är oftast en cron som
 inte konfigurerats efter en miljöflytt, vilket är precis vad vi vill se.
@@ -106,6 +108,21 @@ se i efterhand att databasen låg nere strax före de tvåhundra 500-svaren.
 **Samma larm skickas inte igen inom fyra timmar.** En femminuterscron skulle
 annars skicka 288 mejl per dygn för ett pågående avbrott, och då slutar
 mottagaren läsa dem — vilket gör att nästa riktiga larm också missas.
+
+### Betalningslarm
+
+Avstämningen mot Stripe (`apps/api/src/lib/payments/reconcile-unpaid.ts`)
+frågar Stripe om kortordrar som väntat på betalning i mer än tio minuter.
+Larmen går till samma adress (`ALERT_EMAIL`), ett per order, och bär bara
+order-id och belopp:
+
+| Larm | Vad som hänt | Vad du gör |
+| --- | --- | --- |
+| En betald order låg som obetald och har lagats | Köparen betalade men kom aldrig till kvittot. Ordern är nu betald och bekräftelsen skickad. | Inget, om det inte händer ofta. Händer det ofta når webhooken inte fram. |
+| Betalt belopp stämmer inte med ordern | Stripe har tagit ett annat belopp eller en annan valuta än ordern säger. Ordern är inte markerad som betald. | Kontrollera betalningen i Stripe och betala tillbaka om den är fel. |
+| Betalning för en stängd order | Stripe har tagit betalt för en order som är stängd hos oss. | Betala tillbaka i Stripe eller hör av dig till köparen. |
+| Order betald efter att utbetalningen var klar | Betalningen kom efter att lagets utbetalning fakturerats eller betalats. Utbetalningen är inte ändrad. | Reglera mellanskillnaden med föreningen för hand. |
+| Avstämningen av obetalda ordrar mot Stripe fungerar inte | Jobbet kunde inte fråga Stripe om någon order. | Kontrollera Stripe-nyckeln och Stripes driftstatus. Kör sedan en omgång via cron-adressen ovan. |
 
 Spärren rensas när problemet försvinner, så ett avbrott som återkommer larmar
 direkt istället för att tystas av en gammal spärr.

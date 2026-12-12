@@ -1,6 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@roots/db";
-import { organizations } from "@roots/db/schema";
+import { auditLogs, organizations, organizationReviewRejections } from "@roots/db/schema";
 import { childLogger } from "./logger";
 
 const log = childLogger("org-approval");
@@ -8,12 +8,55 @@ const log = childLogger("org-approval");
 /**
  * Föreningar som väntar på granskning. Leads från intresseanmälan är
  * overifierade men har inga användare och kan inte sälja; de hör hemma i
- * pipelinen, inte i granskningskön, tills de blir kunder.
+ * pipelinen, inte i granskningskön, tills de blir kunder. En avvisad
+ * förening har fått besked och väntar inte på oss: den kommer tillbaka i
+ * kön när den rättar sina uppgifter.
  */
 export const pendingOrgReviewWhere = and(
   eq(organizations.verified, false),
-  sql`${organizations.crmStatus} IS DISTINCT FROM 'LEAD'`
+  sql`${organizations.crmStatus} IS DISTINCT FROM 'LEAD'`,
+  sql`NOT EXISTS (SELECT 1 FROM ${organizationReviewRejections} WHERE ${organizationReviewRejections.orgId} = ${organizations.id})`
 );
+
+/** Avvisade föreningar som inte har rättat något sedan dess. */
+export const rejectedOrgReviewWhere = and(
+  eq(organizations.verified, false),
+  sql`EXISTS (SELECT 1 FROM ${organizationReviewRejections} WHERE ${organizationReviewRejections.orgId} = ${organizations.id})`
+);
+
+type Reader = Pick<typeof db, "select">;
+
+/**
+ * Har föreningen någon gång varit godkänd? Då är organisationsnummer och
+ * bankuppgifter låsta för föreningen, även om godkännandet har återkallats:
+ * ett återkallande ska inte låta någon byta kontot pengarna går till.
+ *
+ * `verifiedAt` sätts vid godkännandet och står kvar när det återkallas, och
+ * läses under samma radlås som sparandet. Föreningar som godkändes före
+ * flödet (migration 0018) saknar tidpunkten; för dem räknas ett godkännande
+ * eller återkallande i audit-loggen.
+ */
+export async function orgHasBeenApproved(
+  org: { id: string; verified: boolean; verifiedAt: Date | null },
+  executor: Reader = db
+): Promise<boolean> {
+  if (org.verified || org.verifiedAt) return true;
+  const [row] = await executor
+    .select({ id: auditLogs.id })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.entityType, "organization"),
+        eq(auditLogs.entityId, org.id),
+        inArray(auditLogs.action, [
+          "admin.organization.approved",
+          "admin.organization.approval_revoked",
+        ])
+      )
+    )
+    .limit(1);
+  return Boolean(row);
+}
 
 /**
  * Får den här föreningen sälja till allmänheten?

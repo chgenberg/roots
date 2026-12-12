@@ -59,6 +59,9 @@ import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { ClubBrandCard } from "@/components/club-brand/club-brand-card";
+import { AssociationPayoutDetailsCard } from "@/components/association-payout-details-card";
+import { AssociationDeliveryAddressCard } from "@/components/association-delivery-address-card";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 
 const API_URL = getBrowserApiBase();
 
@@ -100,6 +103,9 @@ export default function InstallningarPage() {
   const [postalCode, setPostalCode] = useState("");
   const [municipality, setMunicipality] = useState("");
   const [orgVerified, setOrgVerified] = useState(false);
+  // Efter godkännandet kan föreningen inte byta organisationsnummer själv.
+  const [orgNumberLocked, setOrgNumberLocked] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [orgLoaded, setOrgLoaded] = useState(false);
   const [orgSaving, setOrgSaving] = useState(false);
 
@@ -126,6 +132,8 @@ export default function InstallningarPage() {
 
         if (meData.user?.role === "ASSOCIATION_ADMIN") {
           const orgRes = await apiFetch<{
+            orgNumberLocked?: boolean;
+            review?: { status: string; reason?: string };
             organization?: {
               orgNumber?: string | null;
               sportType?: string | null;
@@ -143,6 +151,12 @@ export default function InstallningarPage() {
             setPostalCode(o.postalCode ?? "");
             setMunicipality(o.municipality ?? "");
             setOrgVerified(!!o.verified);
+            setOrgNumberLocked(Boolean(orgRes.data.orgNumberLocked));
+            setRejectionReason(
+              orgRes.data.review?.status === "REJECTED"
+                ? (orgRes.data.review.reason ?? "")
+                : null
+            );
             setOrgLoaded(true);
           }
         }
@@ -163,12 +177,18 @@ export default function InstallningarPage() {
     if (orgSaving) return;
     setOrgSaving(true);
     try {
-      const res = await apiFetch<{ ok?: boolean; error?: string }>(
+      const res = await apiFetch<{
+        ok?: boolean;
+        error?: string;
+        orgNumberLocked?: boolean;
+        backInReview?: boolean;
+      }>(
         "/v1/association/org",
         {
           method: "PATCH",
           body: {
-            orgNumber,
+            // Ett låst nummer skickas inte: det går inte att ändra här.
+            ...(orgNumberLocked ? {} : { orgNumber }),
             sportType,
             nationalFederation,
             postalCode,
@@ -177,7 +197,14 @@ export default function InstallningarPage() {
         }
       );
       if (res.ok) {
-        toast(t.orgSaved, "success");
+        setOrgNumberLocked(Boolean(res.data.orgNumberLocked));
+        if (res.data.backInReview) setRejectionReason(null);
+        toast(
+          res.data.backInReview
+            ? associationFinance.payoutDetails[locale].backInReview
+            : t.orgSaved,
+          "success"
+        );
       } else {
         toast(res.data?.error || t.orgSaveFailed, "error");
       }
@@ -384,6 +411,22 @@ export default function InstallningarPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {rejectionReason !== null && (
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-warning-edge bg-warning-surface/40 p-4 text-sm"
+              >
+                <p className="font-semibold text-warning-strong">
+                  {associationFinance.payoutDetails[locale].rejectedTitle}
+                </p>
+                {rejectionReason && (
+                  <p className="mt-1 whitespace-pre-line text-pretty">{rejectionReason}</p>
+                )}
+                <p className="mt-2 text-muted-foreground">
+                  {associationFinance.payoutDetails[locale].rejectedBody}
+                </p>
+              </div>
+            )}
             <form onSubmit={handleSaveOrg} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
@@ -394,7 +437,18 @@ export default function InstallningarPage() {
                     onChange={(e) => setOrgNumber(e.target.value)}
                     placeholder="556677-8899"
                     autoComplete="organization"
+                    readOnly={orgNumberLocked}
+                    aria-describedby={orgNumberLocked ? "orgNumberLockedHint" : undefined}
+                    className={orgNumberLocked ? "bg-muted/40" : undefined}
                   />
+                  {orgNumberLocked && (
+                    <p
+                      id="orgNumberLockedHint"
+                      className="mt-1 text-pretty text-xs text-muted-foreground"
+                    >
+                      {associationFinance.payoutDetails[locale].orgNumberLocked}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="sportType">{t.sportType}</Label>
@@ -445,6 +499,15 @@ export default function InstallningarPage() {
             </form>
           </CardContent>
         </Card>
+      )}
+
+      {me.role === "ASSOCIATION_ADMIN" && me.orgId && <AssociationDeliveryAddressCard />}
+
+      {me.role === "ASSOCIATION_ADMIN" && me.orgId && (
+        <AssociationPayoutDetailsCard
+          orgName={me.orgName}
+          onBackInReview={() => setRejectionReason(null)}
+        />
       )}
 
       {me.role === "ASSOCIATION_ADMIN" && me.orgId && (

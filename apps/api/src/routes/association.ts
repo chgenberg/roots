@@ -23,17 +23,47 @@ import {
   resolveCanonicalSiteUrl,
 } from "@roots/contracts";
 import { getShippingSettings } from "../lib/platform-settings";
+import {
+  campaignPhase,
+  daysBetween,
+  pickCurrentCampaign,
+  resolveCampaignGoal,
+} from "../lib/association-overview";
+import { stockholmDateIso } from "../lib/date";
+import {
+  errorWithoutValues,
+  parsePayoutDetails,
+  payoutDetailsAuditMeta,
+  payoutDetailsView,
+  sameNumber,
+} from "../lib/payout-details";
+import { loadPayoutDetails } from "../lib/payout-details-store";
+import { endCampaignForSettlement } from "../lib/settlement/close";
+import { computeSettlementByTeam } from "../lib/settlement/compute";
 import { pauseBetweenSends, sendTeamLeaderInvite } from "../lib/team-invite-email";
 import { onOrgApproved } from "../lib/org-onboarding";
-import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import { isOrgApprovedForPublicSales, orgHasBeenApproved } from "../lib/org-approval";
+import { notifyOrgResubmitted } from "../lib/org-review-notice";
+import {
+  deliveryAddressChangedFields,
+  deliveryAddressView,
+  isCompleteDeliveryAddress,
+  loadOrgDeliveryAddress,
+  parseDeliveryAddress,
+  saveOrgDeliveryAddress,
+} from "../lib/warehouse/delivery-address";
 import { hash } from "@node-rs/argon2";
 import { randomBytes } from "crypto";
 import { db } from "@roots/db";
 import {
   organizations,
+  organizationPayoutDetails,
+  organizationReviewRejections,
   campaigns,
   teams,
+  teamGoals,
   teamInvites,
+  sellers,
   users,
   customerOrders,
 } from "@roots/db/schema";
@@ -42,7 +72,7 @@ import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { auditLog, requestContext } from "../lib/audit";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
-import { teamInviteResendRateLimit } from "../lib/rate-limit";
+import { teamInviteResendCooldown, teamInviteResendRateLimit } from "../lib/rate-limit";
 import { validatePassword } from "./auth";
 import { childLogger } from "../lib/logger";
 import { setCookie } from "hono/cookie";
@@ -96,8 +126,10 @@ function generateToken(): string {
  *   - `org_details`     — orgNumber satt i organizations
  *   - `campaign`        — minst en kampanj finns (oavsett status)
  *   - `team`            — minst ett team finns ELLER en pending invite
+ *   - `delivery_address` — gatuadress, postnummer och ort för samlad leverans
  *   - `team_leader`     — minst en TEAM_LEADER-user i org:en
  *   - `first_sale`      — minst en PAID customer-order
+ *   - `payout_details`  — bankuppgifter för utbetalningen är sparade
  *
  * `completed: true` om ALLA steg är klara. Front-end använder det för
  * att gömma onboarding-banner permanent.
@@ -182,12 +214,29 @@ association.get("/onboarding-status", async (c) => {
         )
       );
 
+    const [payoutDetails, deliveryAddress] = await Promise.all([
+      loadPayoutDetails(orgId),
+      loadOrgDeliveryAddress(orgId),
+    ]);
+    const [rejection] = org.verified
+      ? []
+      : await db
+          .select({
+            reason: organizationReviewRejections.reason,
+            rejectedAt: organizationReviewRejections.rejectedAt,
+          })
+          .from(organizationReviewRejections)
+          .where(eq(organizationReviewRejections.orgId, orgId))
+          .limit(1);
+
     const hasOrgDetails = Boolean(org.orgNumber);
+    const hasPayoutDetails = Boolean(payoutDetails);
     const hasCampaign = (campaignCount?.c ?? 0) > 0;
     const hasTeam =
       (teamCount?.c ?? 0) > 0 || (pendingInviteCount?.c ?? 0) > 0;
     const hasTeamLeader = (teamLeaderCount?.c ?? 0) > 0;
     const firstSaleMade = (paidOrderCount?.c ?? 0) > 0;
+    const hasDeliveryAddress = isCompleteDeliveryAddress(deliveryAddress);
 
     const en = locale === "en";
     const steps = [
@@ -201,18 +250,27 @@ association.get("/onboarding-status", async (c) => {
           ? en
             ? "The club is approved and can accept orders."
             : "Föreningen är godkänd och kan ta emot beställningar."
-          : en
-            ? "Before your shop can accept payments we check that the details are correct. You can set everything else up in the meantime."
-            : "Innan er butik kan ta emot betalningar kontrollerar vi att uppgifterna stämmer. Ni kan sätta upp allt annat under tiden.",
+          : rejection
+            ? en
+              ? "We could not approve the club yet. Correct the details under Settings and save, and we will look again."
+              : "Vi kunde inte godkänna föreningen ännu. Rätta uppgifterna under Inställningar och spara, så tittar vi igen."
+            : en
+              ? "Before your shop can accept payments we check that the details are correct. You can set everything else up in the meantime."
+              : "Innan er butik kan ta emot betalningar kontrollerar vi att uppgifterna stämmer. Ni kan sätta upp allt annat under tiden.",
         completed: !!org.verified,
         ctaHref: "/installningar",
-        ctaLabel: org.verified
+        // "Komplettera" bara när något faktiskt saknas för granskningen.
+        ctaLabel: !org.verified && rejection
           ? en
-            ? "View details"
-            : "Visa uppgifter"
-          : en
-            ? "Complete details"
-            : "Komplettera uppgifter",
+            ? "Correct the details"
+            : "Rätta uppgifterna"
+          : !org.verified && !hasOrgDetails
+            ? en
+              ? "Complete details"
+              : "Komplettera uppgifter"
+            : en
+              ? "View details"
+              : "Visa uppgifter",
       },
       {
         id: "org_details" as const,
@@ -239,7 +297,7 @@ association.get("/onboarding-status", async (c) => {
           ? "Set a goal and start/end dates. This becomes your shared sales period."
           : "Sätt mål, start- och slutdatum. Den blir er gemensamma försäljningsperiod.",
         completed: hasCampaign,
-        ctaHref: "/forening?openCampaign=1",
+        ctaHref: hasCampaign ? "/forening?editCampaign=1" : "/forening?openCampaign=1",
         ctaLabel: hasCampaign
           ? en
             ? "Manage campaign"
@@ -265,13 +323,31 @@ association.get("/onboarding-status", async (c) => {
             : "Skapa lag",
       },
       {
+        // Samlad leverans är det enda leveranssättet i piloten: utan adress
+        // vet lagret inte vart lådan ska.
+        id: "delivery_address" as const,
+        label: en ? "Add the delivery address" : "Lägg in leveransadressen",
+        description: en
+          ? "Where the boxes are delivered when the sale is over. You can change it until then."
+          : "Hit levereras lådorna när försäljningen är klar. Ni kan ändra den fram till dess.",
+        completed: hasDeliveryAddress,
+        ctaHref: "/installningar#leverans",
+        ctaLabel: hasDeliveryAddress
+          ? en
+            ? "View address"
+            : "Visa adressen"
+          : en
+            ? "Fill in now"
+            : "Fyll i nu",
+      },
+      {
         id: "team_leader" as const,
         label: en
           ? "Get a team leader in place"
           : "Få en lagansvarig på plats",
         description: en
           ? "When someone clicks your invite link and registers, you get a team leader."
-          : "När någon klickar på er invite-länk och registrerar sig får ni en lagansvarig.",
+          : "När någon klickar på er inbjudningslänk och registrerar sig får ni en lagansvarig.",
         completed: hasTeamLeader,
         ctaHref: "/forening/lag",
         ctaLabel: hasTeamLeader
@@ -288,8 +364,8 @@ association.get("/onboarding-status", async (c) => {
           ? "Get your first paid order"
           : "Få in er första betalda order",
         description: en
-          ? "When your first seller closes an order it shows up here — then you are truly up and running."
-          : "När er första säljare har stängt en order syns den här — då är ni igång på riktigt.",
+          ? "When a customer has paid the first order it shows up here — then you are truly up and running."
+          : "När en kund har betalat den första beställningen syns den här. Då är ni igång på riktigt.",
         completed: firstSaleMade,
         ctaHref: firstSaleMade ? "/forening/statistik" : "/forening/lag",
         ctaLabel: firstSaleMade
@@ -299,6 +375,25 @@ association.get("/onboarding-status", async (c) => {
           : en
             ? "Invite sellers"
             : "Bjud in säljare",
+      },
+      {
+        // Sist i listan: uppgifterna behövs först när Roots ska betala ut.
+        id: "payout_details" as const,
+        label: en
+          ? "Add bank details for the payout"
+          : "Lägg in bankuppgifter för utbetalningen",
+        description: en
+          ? "We need to know where to pay the club share after the payout statement. This can wait until the campaign is coming to an end."
+          : "Vi behöver veta vart föreningens andel ska betalas efter avräkningen. Det kan vänta tills kampanjen närmar sig slutet.",
+        completed: hasPayoutDetails,
+        ctaHref: "/installningar#utbetalning",
+        ctaLabel: hasPayoutDetails
+          ? en
+            ? "View details"
+            : "Visa uppgifter"
+          : en
+            ? "Fill in now"
+            : "Fyll i nu",
       },
     ];
 
@@ -312,6 +407,15 @@ association.get("/onboarding-status", async (c) => {
         org.displayName ?? org.name
       ),
       orgApproved: !!org.verified,
+      review: org.verified
+        ? { status: "APPROVED" as const }
+        : rejection
+          ? {
+              status: "REJECTED" as const,
+              reason: rejection.reason,
+              rejectedAt: rejection.rejectedAt.toISOString(),
+            }
+          : { status: "PENDING" as const },
       completed,
       completedCount,
       totalSteps: steps.length,
@@ -478,6 +582,103 @@ association.post("/team-invites", async (c) => {
   } catch (err) {
     log.error({ err }, "team invite create failed");
     return c.json({ error: uiError(locale, "couldNotCreateInvite") }, 500);
+  }
+});
+
+// ── GET /team-invites — föreningens inbjudningar till lagledare ──
+/**
+ * Alla inbjudningar föreningen lagt upp, med läget för var och en, så att
+ * föreningen ser vilka lagledare som inte kommit in och kan skicka igen.
+ *
+ *   USED              lagledaren har skapat sitt konto
+ *   EXPIRED           giltighetstiden gick ut innan den användes
+ *   WAITING_APPROVAL  mejlas när Roots har godkänt föreningen
+ *   SENT              mejlad till lagledaren
+ *   NOT_SENT          mejlet gick inte iväg; kan skickas igen
+ *   LINK_ONLY         ingen adress angavs; länken delas för hand
+ */
+association.get("/team-invites", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (session.role !== "ASSOCIATION_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  const orgId = session.orgId;
+
+  try {
+    const approved = await isOrgApprovedForPublicSales(orgId);
+    const [rejection] = approved
+      ? []
+      : await db
+          .select({ orgId: organizationReviewRejections.orgId })
+          .from(organizationReviewRejections)
+          .where(eq(organizationReviewRejections.orgId, orgId))
+          .limit(1);
+    const rows = await db
+      .select({
+        id: teamInvites.id,
+        teamName: teamInvites.teamName,
+        invitedEmail: teamInvites.invitedEmail,
+        token: teamInvites.token,
+        campaignId: teamInvites.campaignId,
+        campaignName: campaigns.name,
+        campaignSlug: campaigns.slug,
+        createdAt: teamInvites.createdAt,
+        expiresAt: teamInvites.expiresAt,
+        emailSentAt: teamInvites.emailSentAt,
+        usedAt: teamInvites.usedAt,
+      })
+      .from(teamInvites)
+      .leftJoin(campaigns, eq(teamInvites.campaignId, campaigns.id))
+      .where(eq(teamInvites.orgId, orgId))
+      .orderBy(desc(teamInvites.createdAt))
+      .limit(200);
+
+    const now = Date.now();
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      approved,
+      // Avvisad: inbjudningarna väntar tills föreningen rättat sina uppgifter.
+      rejected: Boolean(rejection),
+      invites: rows.map((r) => {
+        const open = !r.usedAt && r.expiresAt.getTime() > now;
+        const status = r.usedAt
+          ? ("USED" as const)
+          : !open
+            ? ("EXPIRED" as const)
+            : !r.invitedEmail
+              ? ("LINK_ONLY" as const)
+              : r.emailSentAt
+                ? ("SENT" as const)
+                : approved
+                  ? ("NOT_SENT" as const)
+                  : ("WAITING_APPROVAL" as const);
+        return {
+          id: r.id,
+          teamName: localizeDemoTeamName(locale, r.teamName),
+          invitedEmail: r.invitedEmail,
+          campaignId: r.campaignId,
+          campaignName: r.campaignName
+            ? localizeDemoCampaignName(locale, r.campaignName, r.campaignSlug)
+            : null,
+          status,
+          createdAt: r.createdAt.toISOString(),
+          expiresAt: r.expiresAt.toISOString(),
+          emailSentAt: r.emailSentAt ? r.emailSentAt.toISOString() : null,
+          usedAt: r.usedAt ? r.usedAt.toISOString() : null,
+          // Länken gäller bara så länge inbjudan är öppen.
+          inviteUrl: open
+            ? `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${r.token}`, locale)}`
+            : null,
+          canResend: open && Boolean(r.invitedEmail) && approved,
+        };
+      }),
+    });
+  } catch (err) {
+    log.error({ err }, "team invite list failed");
+    return c.json({ error: uiError(locale, "couldNotFetchInvites") }, 500);
   }
 });
 
@@ -851,6 +1052,11 @@ association.post("/team-invites/:id/resend", async (c) => {
     if (!(await isOrgApprovedForPublicSales(invite.orgId))) {
       return c.json({ error: uiError(locale, "invitesWaitForApproval") }, 409);
     }
+    const cooldown = await teamInviteResendCooldown(invite.id);
+    if (!cooldown.allowed) {
+      c.header("Retry-After", String(cooldown.resetInSeconds));
+      return c.json({ error: uiError(locale, "inviteResendWaitMinute") }, 429);
+    }
 
     const [campaign] = await db
       .select({ name: campaigns.name, orgId: campaigns.orgId })
@@ -962,6 +1168,21 @@ function stockholmDate(offsetDays = 0): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Text från föreningen som hamnar i mejlens ämnesrad och i säljarnas texter:
+ * inga radbrytningar eller styrtecken.
+ */
+function oneLine(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return Array.from(raw, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 32 || code === 127 ? " " : ch;
+  })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function defaultCampaignName(startDate: string, locale: UiLocale): string {
   const [year, month] = startDate.split("-").map(Number);
   const spring = month <= 6;
@@ -986,6 +1207,8 @@ association.post("/quick-start", async (c) => {
   type Body = {
     teams?: Array<{ name?: string; leaderEmail?: string }>;
     endDate?: string;
+    /** Ändamålet, "Vad samlar ni in till?". Blir kampanjens namn. */
+    campaignName?: string;
     locale?: unknown;
   };
   let body: Body;
@@ -1000,13 +1223,7 @@ association.post("/quick-start", async (c) => {
   const teamsIn = rows
     .map((r) => ({
       // Lagnamnet hamnar i mejlens ämnesrad; inga radbrytningar eller styrtecken.
-      name: Array.from(r?.name ?? "", (ch) => {
-        const code = ch.charCodeAt(0);
-        return code < 32 || code === 127 ? " " : ch;
-      })
-        .join("")
-        .replace(/\s+/g, " ")
-        .trim(),
+      name: oneLine(r?.name),
       email: (r?.leaderEmail ?? "").trim().toLowerCase() || null,
     }))
     .filter((r) => r.name || r.email);
@@ -1036,6 +1253,11 @@ association.post("/quick-start", async (c) => {
     }
   }
 
+  const purpose = oneLine(body.campaignName);
+  if (purpose && (purpose.length < 3 || purpose.length > 255)) {
+    return c.json({ error: uiError(locale, "campaignNameLength") }, 400);
+  }
+
   const startDate = stockholmDate();
   const endDate = body.endDate ?? stockholmDate(QUICK_START_DEFAULT_DAYS);
   const endParsed = new Date(`${endDate}T00:00:00Z`);
@@ -1062,7 +1284,7 @@ association.post("/quick-start", async (c) => {
 
       let campaign = existing;
       if (!campaign) {
-        const name = defaultCampaignName(startDate, locale);
+        const name = purpose || defaultCampaignName(startDate, locale);
         const slug = await ensureUniqueSlug(slugify(name));
         [campaign] = await tx
           .insert(campaigns)
@@ -1334,6 +1556,30 @@ association.post("/campaigns", async (c) => {
 
 // ── GET/PATCH /org — föreningens uppgifter (org.nr m.m.) ─────────
 
+type ReviewState =
+  | { status: "APPROVED" }
+  | { status: "PENDING" }
+  | { status: "REJECTED"; reason: string; rejectedAt: string };
+
+async function loadReviewState(orgId: string, verified: boolean): Promise<ReviewState> {
+  if (verified) return { status: "APPROVED" };
+  const [rejection] = await db
+    .select({
+      reason: organizationReviewRejections.reason,
+      rejectedAt: organizationReviewRejections.rejectedAt,
+    })
+    .from(organizationReviewRejections)
+    .where(eq(organizationReviewRejections.orgId, orgId))
+    .limit(1);
+  return rejection
+    ? {
+        status: "REJECTED",
+        reason: rejection.reason,
+        rejectedAt: rejection.rejectedAt.toISOString(),
+      }
+    : { status: "PENDING" };
+}
+
 association.get("/org", async (c) => {
   const session = await requireSession(c);
   let locale = resolveUiLocale(c);
@@ -1347,7 +1593,7 @@ association.get("/org", async (c) => {
   }
 
   try {
-    const [org] = await db
+    const [row] = await db
       .select({
         id: organizations.id,
         name: organizations.name,
@@ -1358,15 +1604,29 @@ association.get("/org", async (c) => {
         postalCode: organizations.postalCode,
         municipality: organizations.municipality,
         verified: organizations.verified,
+        verifiedAt: organizations.verifiedAt,
       })
       .from(organizations)
       .where(eq(organizations.id, session.orgId))
       .limit(1);
 
-    if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    if (!row) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    const { verifiedAt, ...org } = row;
     const homeDeliveryAvailable = isHomeDeliveryAvailable(await getShippingSettings());
+    const [payoutDetails, review, everApproved] = await Promise.all([
+      loadPayoutDetails(org.id),
+      loadReviewState(org.id, org.verified),
+      orgHasBeenApproved({ id: org.id, verified: org.verified, verifiedAt }),
+    ]);
     return c.json({
       homeDeliveryAvailable,
+      // Efter godkännandet kan föreningen inte byta organisationsnummer
+      // själv: det är numret Roots granskade och betalar ut till. Låset
+      // står kvar om godkännandet återkallas.
+      orgNumberLocked: everApproved && Boolean(org.orgNumber),
+      // Bara om de finns. Själva uppgifterna hämtas från /payout-details.
+      payoutDetailsSaved: Boolean(payoutDetails),
+      review,
       organization: {
         ...org,
         name: localizeDemoOrgName(locale, org.name),
@@ -1392,6 +1652,7 @@ association.patch("/org", async (c) => {
   if (isDemoSession(session)) {
     return c.json({ error: uiError(locale, "demoCannotChangeAssociation") }, 403);
   }
+  const orgId = session.orgId;
 
   type Body = {
     orgNumber?: string;
@@ -1419,7 +1680,7 @@ association.patch("/org", async (c) => {
   } = { updatedAt: new Date() };
 
   if (body.orgNumber !== undefined) {
-    const orgNumber = body.orgNumber.trim().replace(/\s+/g, "");
+    const orgNumber = String(body.orgNumber ?? "").trim().replace(/\s+/g, "");
     if (orgNumber && !/^\d{6,12}-?\d{4}$/.test(orgNumber)) {
       return c.json(
         { error: uiError(locale, "orgNumberFormat") },
@@ -1429,40 +1690,114 @@ association.patch("/org", async (c) => {
     patch.orgNumber = orgNumber || null;
   }
   if (body.sportType !== undefined) {
-    patch.sportType = body.sportType.trim().slice(0, 100) || null;
+    patch.sportType = String(body.sportType ?? "").trim().slice(0, 100) || null;
   }
   if (body.nationalFederation !== undefined) {
     patch.nationalFederation =
-      body.nationalFederation.trim().slice(0, 255) || null;
+      String(body.nationalFederation ?? "").trim().slice(0, 255) || null;
   }
   if (body.postalCode !== undefined) {
-    const postal = body.postalCode.trim().replace(/\s+/g, "");
+    const postal = String(body.postalCode ?? "").trim().replace(/\s+/g, "");
     if (postal && !/^\d{5}$/.test(postal)) {
       return c.json({ error: uiError(locale, "postalCodeFiveDigits") }, 400);
     }
     patch.postalCode = postal || null;
   }
   if (body.municipality !== undefined) {
-    patch.municipality = body.municipality.trim().slice(0, 120) || null;
+    patch.municipality = String(body.municipality ?? "").trim().slice(0, 120) || null;
   }
 
   try {
-    const [updated] = await db
-      .update(organizations)
-      .set(patch)
-      .where(eq(organizations.id, session.orgId))
-      .returning({
-        id: organizations.id,
-        name: organizations.name,
-        orgNumber: organizations.orgNumber,
-        sportType: organizations.sportType,
-        nationalFederation: organizations.nationalFederation,
-        postalCode: organizations.postalCode,
-        municipality: organizations.municipality,
-        verified: organizations.verified,
-      });
+    const outcome = await db.transaction(async (tx) => {
+      // Raden låses så att ett godkännande som sker samtidigt antingen har
+      // hunnit före (numret är låst) eller kommer efter (numret är sparat).
+      const [current] = await tx
+        .select({
+          id: organizations.id,
+          name: organizations.name,
+          orgNumber: organizations.orgNumber,
+          sportType: organizations.sportType,
+          nationalFederation: organizations.nationalFederation,
+          postalCode: organizations.postalCode,
+          municipality: organizations.municipality,
+          verified: organizations.verified,
+          verifiedAt: organizations.verifiedAt,
+        })
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
+        .for("update")
+        .limit(1);
+      if (!current) return { kind: "not_found" as const };
+      const everApproved = await orgHasBeenApproved(current, tx);
 
-    if (!updated) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+      // Efter godkännandet är organisationsnumret låst för föreningen, även
+      // om godkännandet har återkallats. Samma nummer i ett annat skrivsätt
+      // räknas inte som en ändring.
+      if (patch.orgNumber !== undefined && current.orgNumber) {
+        if (sameNumber(patch.orgNumber, current.orgNumber)) {
+          delete patch.orgNumber;
+        } else if (everApproved) {
+          return { kind: "org_number_locked" as const };
+        }
+      }
+
+      const changed = (
+        ["orgNumber", "sportType", "nationalFederation", "postalCode", "municipality"] as const
+      ).filter((field) => patch[field] !== undefined && (patch[field] ?? null) !== (current[field] ?? null));
+
+      // En avvisad förening går tillbaka till granskningen när den rättat
+      // något. En tom sparning ska inte lägga den i kön igen.
+      const [rejection] = current.verified
+        ? []
+        : await tx
+            .select({ orgId: organizationReviewRejections.orgId })
+            .from(organizationReviewRejections)
+            .where(eq(organizationReviewRejections.orgId, orgId))
+            .for("update")
+            .limit(1);
+      if (rejection && changed.length === 0) return { kind: "unchanged" as const };
+
+      const [updated] = await tx
+        .update(organizations)
+        .set(patch)
+        .where(eq(organizations.id, orgId))
+        .returning({
+          id: organizations.id,
+          name: organizations.name,
+          orgNumber: organizations.orgNumber,
+          sportType: organizations.sportType,
+          nationalFederation: organizations.nationalFederation,
+          postalCode: organizations.postalCode,
+          municipality: organizations.municipality,
+          verified: organizations.verified,
+        });
+
+      const requeued = rejection
+        ? await tx
+            .delete(organizationReviewRejections)
+            .where(eq(organizationReviewRejections.orgId, orgId))
+            .returning({ orgId: organizationReviewRejections.orgId })
+        : [];
+
+      return {
+        kind: "ok" as const,
+        updated,
+        changed,
+        everApproved,
+        requeued: requeued.length > 0,
+      };
+    });
+
+    if (outcome.kind === "not_found") {
+      return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    }
+    if (outcome.kind === "org_number_locked") {
+      return c.json({ error: uiError(locale, "orgNumberLocked") }, 409);
+    }
+    if (outcome.kind === "unchanged") {
+      return c.json({ error: uiError(locale, "orgResubmitNeedsChange") }, 400);
+    }
+    const { updated, requeued, changed, everApproved } = outcome;
 
     void auditLog({
       userId: session.userId,
@@ -1471,14 +1806,538 @@ association.patch("/org", async (c) => {
       entityId: updated.id,
       meta: {
         ...requestContext((n) => c.req.header(n)),
-        fields: Object.keys(body),
+        fields: changed,
+        ...(requeued ? { backInReview: true } : {}),
       },
     });
+    if (requeued) notifyOrgResubmitted(updated);
 
-    return c.json({ ok: true, organization: updated });
+    return c.json({
+      ok: true,
+      organization: updated,
+      orgNumberLocked: everApproved && Boolean(updated.orgNumber),
+      backInReview: requeued,
+    });
   } catch (err) {
     log.error({ err }, "association org patch failed");
     return c.json({ error: uiError(locale, "couldNotSaveAssociation") }, 500);
+  }
+});
+
+// ── GET/PUT /payout-details — vart föreningens andel betalas ─────
+//
+// Bara föreningens egen admin når de här två. Intern admin läser och ändrar
+// via /v1/admin/organizations/:orgId/finance. Uppgifterna skrivs aldrig i
+// loggar; i audit-loggen står valt sätt och en maskad form av numret.
+//
+// När föreningen är godkänd och uppgifterna är sparade är de låsta för
+// föreningen. Det finns ingen egen kolumn för låset: en förening som inte är
+// godkänd kan rätta sina uppgifter fram till godkännandet, och en godkänd
+// förening kan lägga in dem en gång. Ett återkallat godkännande låser inte
+// upp dem (orgHasBeenApproved i lib/org-approval.ts).
+
+association.get("/payout-details", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "ASSOCIATION_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+
+  try {
+    const [org] = await db
+      .select({
+        id: organizations.id,
+        verified: organizations.verified,
+        verifiedAt: organizations.verifiedAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, session.orgId))
+      .limit(1);
+    if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    const [row, everApproved] = await Promise.all([
+      loadPayoutDetails(session.orgId),
+      orgHasBeenApproved(org),
+    ]);
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      payoutDetails: payoutDetailsView(row),
+      approved: org.verified,
+      locked: everApproved && Boolean(row),
+    });
+  } catch (err) {
+    log.error({ err: errorWithoutValues(err) }, "payout details get failed");
+    return c.json({ error: uiError(locale, "couldNotFetchPayoutDetails") }, 500);
+  }
+});
+
+association.put("/payout-details", async (c) => {
+  const session = await requireSession(c);
+  let locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "ASSOCIATION_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotChangeAssociation") }, 403);
+  }
+  const orgId = session.orgId;
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: uiError(locale, "invalidJson") }, 400);
+  }
+  locale = resolveUiLocale(c, (body as { locale?: unknown } | null)?.locale);
+
+  const parsed = parsePayoutDetails(body);
+  if (!parsed.ok) return c.json({ error: uiError(locale, parsed.error) }, 400);
+  const value = parsed.value;
+  // Webben kontrollerar numret innan den ber föreningen bekräfta att
+  // uppgifterna låses. Ingenting sparas.
+  if ((body as { validateOnly?: unknown } | null)?.validateOnly === true) {
+    return c.json({ ok: true, valid: true });
+  }
+
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      // Samma radlås som godkännandet tar, så att "godkänd" och "sparade"
+      // alltid läses i en bestämd ordning.
+      const [org] = await tx
+        .select({
+          id: organizations.id,
+          name: organizations.name,
+          verified: organizations.verified,
+          verifiedAt: organizations.verifiedAt,
+        })
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
+        .for("update")
+        .limit(1);
+      if (!org) return { kind: "not_found" as const };
+      const existing = await loadPayoutDetails(orgId, tx);
+      const everApproved = await orgHasBeenApproved(org, tx);
+      if (everApproved && existing) return { kind: "locked" as const };
+
+      // En avvisad förening som rättar bankuppgifterna går tillbaka till
+      // granskningen, precis som när den rättar föreningens uppgifter.
+      const [rejection] = org.verified
+        ? []
+        : await tx
+            .select({ orgId: organizationReviewRejections.orgId })
+            .from(organizationReviewRejections)
+            .where(eq(organizationReviewRejections.orgId, orgId))
+            .for("update")
+            .limit(1);
+      const unchanged =
+        existing !== null &&
+        existing.method === value.method &&
+        existing.accountNumber === value.accountNumber &&
+        (existing.clearingNumber ?? null) === (value.clearingNumber ?? null) &&
+        existing.accountHolder === value.accountHolder;
+      if (rejection && unchanged) return { kind: "unchanged" as const };
+
+      const now = new Date();
+      const [saved] = await tx
+        .insert(organizationPayoutDetails)
+        .values({
+          orgId,
+          method: value.method,
+          accountNumber: value.accountNumber,
+          clearingNumber: value.clearingNumber,
+          accountHolder: value.accountHolder,
+          createdByUserId: session.userId ?? null,
+          updatedByUserId: session.userId ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: organizationPayoutDetails.orgId,
+          set: {
+            method: value.method,
+            accountNumber: value.accountNumber,
+            clearingNumber: value.clearingNumber,
+            accountHolder: value.accountHolder,
+            updatedByUserId: session.userId ?? null,
+            updatedAt: now,
+          },
+        })
+        .returning();
+      const requeued = rejection
+        ? await tx
+            .delete(organizationReviewRejections)
+            .where(eq(organizationReviewRejections.orgId, orgId))
+            .returning({ orgId: organizationReviewRejections.orgId })
+        : [];
+      return {
+        kind: "ok" as const,
+        saved,
+        existing,
+        org,
+        locked: everApproved,
+        requeued: requeued.length > 0,
+      };
+    });
+
+    if (outcome.kind === "not_found") {
+      return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    }
+    if (outcome.kind === "locked") {
+      return c.json({ error: uiError(locale, "payoutDetailsLocked") }, 409);
+    }
+    if (outcome.kind === "unchanged") {
+      return c.json({ error: uiError(locale, "orgResubmitNeedsChange") }, 400);
+    }
+    if (outcome.requeued) notifyOrgResubmitted(outcome.org);
+
+    void auditLog({
+      userId: session.userId,
+      action: "association.payout_details.saved",
+      entityType: "organization",
+      entityId: orgId,
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        ...payoutDetailsAuditMeta(outcome.saved),
+        first: !outcome.existing,
+        previous: outcome.existing ? payoutDetailsAuditMeta(outcome.existing) : null,
+        ...(outcome.requeued ? { backInReview: true } : {}),
+      },
+    });
+
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      ok: true,
+      payoutDetails: payoutDetailsView(outcome.saved),
+      approved: outcome.org.verified,
+      locked: outcome.locked,
+      backInReview: outcome.requeued,
+    });
+  } catch (err) {
+    log.error({ err: errorWithoutValues(err) }, "payout details save failed");
+    return c.json({ error: uiError(locale, "couldNotSavePayoutDetails") }, 500);
+  }
+});
+
+// ── GET/PUT /delivery-address — dit samlade leveranser går ───────
+//
+// Samlad leverans är det leveranssätt piloten använder. Adressen hamnar i
+// plocklistan när lagledaren inte har någon egen (se
+// lib/warehouse/delivery-address.ts för var den sparas). Den är inte låst:
+// föreningen kan ändra den tills lådorna skickas.
+
+association.get("/delivery-address", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "ASSOCIATION_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+
+  try {
+    const [org] = await db
+      .select({ postalCode: organizations.postalCode, municipality: organizations.municipality })
+      .from(organizations)
+      .where(eq(organizations.id, session.orgId))
+      .limit(1);
+    if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+    const address = await loadOrgDeliveryAddress(session.orgId);
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      deliveryAddress: deliveryAddressView(address),
+      // Förslag till ett tomt formulär: det föreningen angett under sina uppgifter.
+      suggestion: { postalCode: org.postalCode, city: org.municipality },
+    });
+  } catch (err) {
+    log.error({ err }, "delivery address get failed");
+    return c.json({ error: uiError(locale, "couldNotFetchAssociationDetails") }, 500);
+  }
+});
+
+association.put("/delivery-address", async (c) => {
+  const session = await requireSession(c);
+  let locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "ASSOCIATION_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotChangeAssociation") }, 403);
+  }
+  const orgId = session.orgId;
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: uiError(locale, "invalidJson") }, 400);
+  }
+  locale = resolveUiLocale(c, (body as { locale?: unknown } | null)?.locale);
+  const parsed = parseDeliveryAddress(body);
+  if (!parsed.ok) return c.json({ error: uiError(locale, parsed.error) }, 400);
+
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      const saved = await saveOrgDeliveryAddress(orgId, parsed.value, tx);
+      if (!saved) return null;
+      const changed = deliveryAddressChangedFields(saved.previous, saved.saved);
+      // En avvisad förening som rättar adressen går tillbaka till granskningen,
+      // som när den rättar föreningens uppgifter eller bankuppgifterna.
+      const [org] = await tx
+        .select({ id: organizations.id, name: organizations.name, verified: organizations.verified })
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
+        .limit(1);
+      const requeued =
+        org && !org.verified && changed.length > 0
+          ? await tx
+              .delete(organizationReviewRejections)
+              .where(eq(organizationReviewRejections.orgId, orgId))
+              .returning({ orgId: organizationReviewRejections.orgId })
+          : [];
+      return { saved, changed, org, requeued: requeued.length > 0 };
+    });
+    if (!outcome) return c.json({ error: uiError(locale, "deliveryAddressNoAdmin") }, 409);
+    if (outcome.requeued && outcome.org) notifyOrgResubmitted(outcome.org);
+
+    void auditLog({
+      userId: session.userId,
+      action: "association.delivery_address.saved",
+      entityType: "organization",
+      entityId: orgId,
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        fields: outcome.changed,
+        ...(outcome.requeued ? { backInReview: true } : {}),
+      },
+    });
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      ok: true,
+      deliveryAddress: deliveryAddressView(outcome.saved.saved),
+      backInReview: outcome.requeued,
+    });
+  } catch (err) {
+    log.error({ err, orgId }, "delivery address save failed");
+    return c.json({ error: uiError(locale, "couldNotSaveDeliveryAddress") }, 500);
+  }
+});
+
+// ── GET/PATCH /campaigns/:id — ändra kampanjen ───────────────────
+//
+// Föreningen ändrar ändamålet (kampanjens namn, som står i säljarnas och
+// lagledarnas texter), slutdatum, mål och leveranssätt. Start och status
+// ändras inte här: kampanjen startar vid godkännandet och avslutas via
+// avräkningen. En avslutad eller avräknad kampanj ändras inte.
+
+const EDITABLE_CAMPAIGN_STATUSES: Array<"DRAFT" | "ACTIVE"> = ["DRAFT", "ACTIVE"];
+const MAX_CAMPAIGN_GOAL = 100_000_000;
+
+async function loadOwnCampaign(session: SessionData, campaignId: string) {
+  const [campaign] = await db
+    .select()
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId))
+    .limit(1);
+  if (!campaign) return { kind: "not_found" as const };
+  if (session.role !== "INTERNAL_ADMIN" && campaign.orgId !== session.orgId) {
+    return { kind: "forbidden" as const };
+  }
+  return { kind: "ok" as const, campaign };
+}
+
+function campaignEditView(campaign: typeof campaigns.$inferSelect, locale: UiLocale) {
+  return {
+    id: campaign.id,
+    name: localizeDemoCampaignName(locale, campaign.name, campaign.slug),
+    status: campaign.status,
+    startDate: campaign.startDate,
+    endDate: campaign.endDate,
+    goalType: campaign.goalType,
+    goalValue: campaign.goalValue,
+    deliveryType: campaign.deliveryType,
+    editable: (EDITABLE_CAMPAIGN_STATUSES as string[]).includes(campaign.status),
+  };
+}
+
+association.get("/campaigns/:id", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (session.role !== "ASSOCIATION_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  const campaignId = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(campaignId)) {
+    return c.json({ error: uiError(locale, "invalidCampaignIdLower") }, 400);
+  }
+
+  try {
+    const found = await loadOwnCampaign(session, campaignId);
+    if (found.kind === "not_found") {
+      return c.json({ error: uiError(locale, "campaignNotFoundThe") }, 404);
+    }
+    if (found.kind === "forbidden") {
+      return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      campaign: campaignEditView(found.campaign, locale),
+      today: stockholmDate(),
+      homeDeliveryAvailable: isHomeDeliveryAvailable(await getShippingSettings()),
+    });
+  } catch (err) {
+    log.error({ err, campaignId }, "campaign get failed");
+    return c.json({ error: uiError(locale, "couldNotFetchData") }, 500);
+  }
+});
+
+association.patch("/campaigns/:id", async (c) => {
+  const session = await requireSession(c);
+  let locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (session.role !== "ASSOCIATION_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotCreateCampaigns") }, 403);
+  }
+  const campaignId = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(campaignId)) {
+    return c.json({ error: uiError(locale, "invalidCampaignIdLower") }, 400);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await c.req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return c.json({ error: uiError(locale, "invalidJson") }, 400);
+  }
+  locale = resolveUiLocale(c, body.locale);
+
+  try {
+    const found = await loadOwnCampaign(session, campaignId);
+    if (found.kind === "not_found") {
+      return c.json({ error: uiError(locale, "campaignNotFoundThe") }, 404);
+    }
+    if (found.kind === "forbidden") {
+      return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    const current = found.campaign;
+    if (!(EDITABLE_CAMPAIGN_STATUSES as string[]).includes(current.status)) {
+      return c.json({ error: uiError(locale, "campaignNotEditable") }, 409);
+    }
+
+    const patch: Partial<
+      Pick<typeof campaigns.$inferInsert, "name" | "endDate" | "goalType" | "goalValue" | "deliveryType">
+    > = {};
+
+    if (body.name !== undefined) {
+      const name = oneLine(body.name);
+      if (name.length < 3 || name.length > 255) {
+        return c.json({ error: uiError(locale, "campaignNameLength") }, 400);
+      }
+      patch.name = name;
+    }
+    if (body.endDate !== undefined) {
+      const endDate = typeof body.endDate === "string" ? body.endDate : "";
+      const parsedEnd = new Date(`${endDate}T00:00:00Z`);
+      const isRealDate =
+        /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
+        !Number.isNaN(parsedEnd.getTime()) &&
+        parsedEnd.toISOString().slice(0, 10) === endDate;
+      if (!isRealDate || endDate < current.startDate || endDate > stockholmDate(366)) {
+        return c.json({ error: uiError(locale, "endDateAfterStart") }, 400);
+      }
+      // Ett slutdatum bakåt i tiden skulle stänga försäljningen i smyg.
+      // Att avsluta görs med avsiktligt steg under Avräkning.
+      if (endDate !== current.endDate && endDate < stockholmDate()) {
+        return c.json({ error: uiError(locale, "campaignEndDateNotPast") }, 400);
+      }
+      patch.endDate = endDate;
+    }
+    if (body.goalType !== undefined || body.goalValue !== undefined) {
+      const goalType = body.goalType ?? current.goalType;
+      const goalValue = body.goalValue ?? current.goalValue;
+      if (
+        (goalType !== "AMOUNT" && goalType !== "PACKAGES") ||
+        typeof goalValue !== "number" ||
+        !Number.isInteger(goalValue) ||
+        goalValue < 0 ||
+        goalValue > MAX_CAMPAIGN_GOAL
+      ) {
+        return c.json({ error: uiError(locale, "campaignGoalInvalid") }, 400);
+      }
+      patch.goalType = goalType;
+      patch.goalValue = goalValue;
+    }
+    if (body.deliveryType !== undefined) {
+      const deliveryType = body.deliveryType;
+      if (deliveryType !== "BULK" && deliveryType !== "DIRECT" && deliveryType !== "BOTH") {
+        return c.json({ error: uiError(locale, "invalidFormat") }, 400);
+      }
+      // Hemleverans bara när Roots satt en fraktavgift, annars avvisar
+      // kassan varje köp. Ett val som redan gäller får stå kvar.
+      if (
+        deliveryType !== "BULK" &&
+        deliveryType !== current.deliveryType &&
+        !isHomeDeliveryAvailable(await getShippingSettings())
+      ) {
+        return c.json({ error: uiError(locale, "campaignHomeDeliveryUnavailable") }, 400);
+      }
+      patch.deliveryType = deliveryType;
+    }
+
+    const changed = (Object.keys(patch) as Array<keyof typeof patch>).filter(
+      (field) => patch[field] !== current[field]
+    );
+    if (changed.length === 0) {
+      return c.json({ ok: true, campaign: campaignEditView(current, locale), changed: [] });
+    }
+
+    // Statusen kontrolleras i samma uppdatering, så att en kampanj som
+    // avslutas samtidigt inte ändras efteråt.
+    const [updated] = await db
+      .update(campaigns)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(
+        and(
+          eq(campaigns.id, campaignId),
+          inArray(campaigns.status, EDITABLE_CAMPAIGN_STATUSES)
+        )
+      )
+      .returning();
+    if (!updated) {
+      return c.json({ error: uiError(locale, "campaignNotEditable") }, 409);
+    }
+
+    void auditLog({
+      userId: session.userId,
+      action: "association.campaign.updated",
+      entityType: "campaign",
+      entityId: campaignId,
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        orgId: updated.orgId,
+        fields: changed,
+        ...(patch.endDate !== undefined && patch.endDate !== current.endDate
+          ? { endDate: { from: current.endDate, to: updated.endDate } }
+          : {}),
+      },
+    });
+
+    return c.json({ ok: true, campaign: campaignEditView(updated, locale), changed });
+  } catch (err) {
+    log.error({ err, campaignId }, "campaign update failed");
+    return c.json({ error: uiError(locale, "couldNotUpdateCampaign") }, 500);
   }
 });
 
@@ -1486,7 +2345,7 @@ association.patch("/org", async (c) => {
 
 association.post("/campaigns/:id/end", async (c) => {
   const session = await requireSession(c);
-  let locale = resolveUiLocale(c);
+  const locale = resolveUiLocale(c);
   if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
   if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
   if (
@@ -1505,62 +2364,191 @@ association.post("/campaigns/:id/end", async (c) => {
   }
 
   try {
-    const [campaign] = await db
-      .select()
-      .from(campaigns)
-      .where(eq(campaigns.id, campaignId))
-      .limit(1);
-
-    if (!campaign) return c.json({ error: uiError(locale, "campaignNotFoundThe") }, 404);
-    if (
-      session.role !== "INTERNAL_ADMIN" &&
-      campaign.orgId !== session.orgId
-    ) {
-      return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    // Samma funktion som intern admin använder från portalen
+    // (POST /v1/settlement/admin/campaigns/:id/end).
+    const result = await endCampaignForSettlement(
+      campaignId,
+      session,
+      requestContext((n) => c.req.header(n))
+    );
+    switch (result.kind) {
+      case "not_found":
+        return c.json({ error: uiError(locale, "campaignNotFoundThe") }, 404);
+      case "forbidden":
+        return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+      case "already":
+        return c.json({
+          ok: true,
+          alreadyEnded: true,
+          id: result.campaign.id,
+          status: result.campaign.status,
+        });
+      case "wrong_status":
+        return c.json(
+          { error: uiError(locale, "campaignCannotEndStatusPrefix") + result.status + "." },
+          409
+        );
+      case "not_past_end_date":
+        return c.json({ error: uiError(locale, "campaignNotPastEndDate") }, 409);
+      case "ended":
+        return c.json({
+          ok: true,
+          id: result.campaign.id,
+          name: result.campaign.name,
+          status: result.campaign.status,
+        });
     }
-    if (campaign.status === "ENDED" || campaign.status === "SETTLED") {
-      return c.json({
-        ok: true,
-        alreadyEnded: true,
-        id: campaign.id,
-        status: campaign.status,
-      });
-    }
-    if (campaign.status !== "ACTIVE") {
-      return c.json(
-        { error: uiError(locale, "campaignCannotEndStatusPrefix") + campaign.status + "." },
-        409
-      );
-    }
-
-    const [updated] = await db
-      .update(campaigns)
-      .set({ status: "ENDED", updatedAt: new Date() })
-      .where(eq(campaigns.id, campaignId))
-      .returning();
-
-    void noteConductorEvent("campaign.ended", campaignId);
-    void auditLog({
-      userId: session.userId,
-      action: "campaign.status.changed",
-      entityType: "campaign",
-      entityId: campaignId,
-      meta: {
-        ...requestContext((n) => c.req.header(n)),
-        from: "ACTIVE",
-        to: "ENDED",
-        orgId: campaign.orgId,
-      },
-    });
-
-    return c.json({
-      ok: true,
-      id: updated.id,
-      name: updated.name,
-      status: updated.status,
-    });
   } catch (err) {
     log.error({ err, campaignId }, "campaign end failed");
     return c.json({ error: uiError(locale, "couldNotEndCampaign") }, 500);
+  }
+});
+
+// ── GET /overview — samma siffror på alla föreningens sidor ──────
+/**
+ * Kampanjens läge, målet och försäljningen för föreningens sidor. Översikt,
+ * mål, kalender, avräkning och statistik läser härifrån i stället för att
+ * var och en välja kampanj och räkna på sitt sätt (se
+ * lib/association-overview.ts).
+ *
+ * Summorna är de avräkningen skulle ge just nu (lib/settlement/compute.ts),
+ * så föreningens andel på översikten är samma belopp som sedan står på
+ * utbetalningen.
+ */
+association.get("/overview", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (!session.orgId) return c.json({ error: uiError(locale, "noOrganisation") }, 403);
+  if (session.role !== "ASSOCIATION_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  const orgId = session.orgId;
+
+  try {
+    const [org] = await db
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        displayName: organizations.displayName,
+        orgNumber: organizations.orgNumber,
+        verified: organizations.verified,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+      .limit(1);
+    if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+
+    const campaignList = await db.select().from(campaigns).where(eq(campaigns.orgId, orgId));
+    const teamList = await db
+      .select({ id: teams.id, name: teams.name, campaignId: teams.campaignId })
+      .from(teams)
+      .where(eq(teams.orgId, orgId));
+    const goalRows = await db
+      .select({
+        teamId: teamGoals.teamId,
+        campaignId: teamGoals.campaignId,
+        goalType: teamGoals.goalType,
+        goalValue: teamGoals.goalValue,
+      })
+      .from(teamGoals)
+      .innerJoin(teams, eq(teamGoals.teamId, teams.id))
+      .where(eq(teams.orgId, orgId));
+    const sellerCounts = await db
+      .select({ teamId: sellers.teamId, c: sql<number>`COUNT(*)::int` })
+      .from(sellers)
+      .innerJoin(teams, eq(sellers.teamId, teams.id))
+      .where(eq(teams.orgId, orgId))
+      .groupBy(sellers.teamId);
+    // Lag som väntar på sin lagledare: inbjudan är öppen men inte använd.
+    // Laget finns först när lagledaren skapat sitt konto.
+    const pendingInvites = await db
+      .select({ campaignId: teamInvites.campaignId, c: sql<number>`COUNT(*)::int` })
+      .from(teamInvites)
+      .where(
+        and(
+          eq(teamInvites.orgId, orgId),
+          isNull(teamInvites.usedAt),
+          gt(teamInvites.expiresAt, new Date())
+        )
+      )
+      .groupBy(teamInvites.campaignId);
+    const sums = await computeSettlementByTeam(
+      db,
+      campaignList.map((camp) => camp.id)
+    );
+    const [payoutDetails, review, deliveryAddress] = await Promise.all([
+      loadPayoutDetails(orgId),
+      loadReviewState(orgId, org.verified),
+      loadOrgDeliveryAddress(orgId),
+    ]);
+
+    const today = stockholmDateIso();
+    const current = pickCurrentCampaign(campaignList);
+    const sumFor = (campaignId: string, teamId: string) =>
+      sums.find((s) => s.campaignId === campaignId && s.teamId === teamId);
+
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      today,
+      marginPercent: LOCKED_MARGIN_PERCENT,
+      organization: {
+        id: org.id,
+        name: localizeDemoOrgName(locale, org.displayName ?? org.name),
+        approved: org.verified,
+        review,
+        orgNumberMissing: !org.orgNumber,
+        payoutDetailsMissing: !payoutDetails,
+        deliveryAddressMissing: !isCompleteDeliveryAddress(deliveryAddress),
+      },
+      currentCampaignId: current?.id ?? null,
+      campaigns: campaignList
+        .map((camp) => {
+          const campSums = sums.filter((s) => s.campaignId === camp.id);
+          return {
+            id: camp.id,
+            name: localizeDemoCampaignName(locale, camp.name, camp.slug),
+            status: camp.status,
+            phase: campaignPhase(camp, today, org.verified),
+            startDate: camp.startDate,
+            endDate: camp.endDate,
+            daysLeft: daysBetween(today, camp.endDate),
+            deliveryDate: camp.deliveryDate,
+            deliveryType: camp.deliveryType,
+            goal: resolveCampaignGoal(
+              camp,
+              goalRows.filter((g) => g.campaignId === camp.id)
+            ),
+            totals: {
+              salesOre: campSums.reduce((sum, s) => sum + s.totalSalesOre, 0),
+              clubShareOre: campSums.reduce((sum, s) => sum + s.teamShareOre, 0),
+              rootsShareOre: campSums.reduce((sum, s) => sum + s.rootsShareOre, 0),
+              orderCount: campSums.reduce((sum, s) => sum + s.orderCount, 0),
+            },
+            teamCount: teamList.filter((t) => t.campaignId === camp.id).length,
+            pendingTeamCount:
+              pendingInvites.find((p) => p.campaignId === camp.id)?.c ?? 0,
+          };
+        })
+        .sort((a, b) => b.startDate.localeCompare(a.startDate)),
+      teams: teamList.map((t) => {
+        const sum = sumFor(t.campaignId, t.id);
+        const goal = goalRows.find((g) => g.teamId === t.id && g.campaignId === t.campaignId);
+        return {
+          id: t.id,
+          name: localizeDemoTeamName(locale, t.name),
+          campaignId: t.campaignId,
+          memberCount: sellerCounts.find((s) => s.teamId === t.id)?.c ?? 0,
+          salesOre: sum?.totalSalesOre ?? 0,
+          clubShareOre: sum?.teamShareOre ?? 0,
+          orderCount: sum?.orderCount ?? 0,
+          goalType: goal?.goalType ?? null,
+          goalValue: goal?.goalValue ?? 0,
+        };
+      }),
+    });
+  } catch (err) {
+    log.error({ err, orgId }, "association overview failed");
+    return c.json({ error: uiError(locale, "couldNotFetchOverview") }, 500);
   }
 });

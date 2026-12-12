@@ -61,6 +61,15 @@ export const MONITORED_JOBS: JobExpectation[] = [
     intervalHours: 0.25,
     graceHours: 0.75,
   },
+  {
+    name: "payment-reconcile",
+    description:
+      "Stämmer av obetalda kortordrar mot Stripe. Tystnar den blir en betald order liggande som obetald om köparen stänger fliken före kvittot.",
+    // Kör var femte minut (payments/reconcile-unpaid.ts). En timmes tystnad
+    // är långt utöver en omstart eller en långsam omgång.
+    intervalHours: 0.1,
+    graceHours: 0.9,
+  },
 ];
 
 const KEY_PREFIX = "heartbeat:job:";

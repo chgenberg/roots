@@ -16,7 +16,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Building2, Search } from "lucide-react";
-import { formatKr } from "@/lib/format";
+import { formatDate as formatDay, formatKr } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 
@@ -49,7 +49,7 @@ function formatDate(
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(dateLocale);
+  return formatDay(d, dateLocale.startsWith("en") ? "en" : "sv");
 }
 
 function crmStatusKey(

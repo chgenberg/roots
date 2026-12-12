@@ -10,12 +10,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LoadError } from "@/components/load-error";
+import { LocaleLink } from "@/components/locale-link";
 import { apiFetch } from "@/lib/api";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import {
+  ArrowRight,
   CheckCircle2,
   Loader2,
   Network,
@@ -80,6 +82,13 @@ type BoardResponse = {
 };
 
 const POLL_MS = 20_000;
+/**
+ * Pulsen går var 15:e minut. Är den senaste äldre än så här säger dess
+ * besked inget om läget nu, och visas inte som grönt.
+ */
+const PULSE_STALE_MS = 45 * 60 * 1000;
+/** API:ts sammanfattning när pulsen inte hittade något. */
+const PULSE_NOTHING_FOUND = "HEARTBEAT_OK";
 
 function gateTone(gate: Gate): string {
   if (gate === "irreversible" || gate === "money")
@@ -245,35 +254,30 @@ function CardColumn({
                   )}
                   {card.status !== "done" && card.gate !== "none" && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={
-                          card.gate === "money" || card.gate === "irreversible"
-                            ? "destructive"
-                            : "default"
-                        }
-                        disabled={actingId === card.id}
-                        onClick={() => {
-                          if (
-                            (card.gate === "money" ||
-                              card.gate === "irreversible") &&
-                            !window.confirm(t.approveMoneyConfirm)
-                          ) {
-                            return;
-                          }
-                          onApprove(card.id);
-                        }}
-                      >
-                        {actingId === card.id ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        {card.gate === "money" || card.gate === "irreversible"
-                          ? t.approveIrreversible
-                          : t.approve}
-                      </Button>
+                      {card.gate === "money" || card.gate === "irreversible" ? (
+                        // Pengar hanteras aldrig härifrån. Knappen leder till
+                        // sidan där en människa gör utbetalningen.
+                        <Button size="sm" asChild>
+                          <LocaleLink href="/portal/utbetalningar">
+                            {t.openPayouts}
+                            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          </LocaleLink>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={actingId === card.id}
+                          onClick={() => onApprove(card.id)}
+                        >
+                          {actingId === card.id ? (
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                          )}
+                          {t.approve}
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         size="sm"
@@ -305,6 +309,7 @@ export default function AgentenPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
 
   const load = useCallback(async () => {
     setError(null);
@@ -319,6 +324,7 @@ export default function AgentenPage() {
       return;
     }
     setBoard(res.data);
+    setLoadedAt(Date.now());
   }, [t.loadError, t.permissionDenied]);
 
   useEffect(() => {
@@ -380,6 +386,19 @@ export default function AgentenPage() {
   const openDomains = new Set(
     cards.filter((c) => c.status !== "done").map((c) => c.domainId)
   );
+  const lastRun = board?.lastRun ?? null;
+  const pulseStale =
+    !!lastRun &&
+    loadedAt - new Date(lastRun.startedAt).getTime() > PULSE_STALE_MS;
+  const pulseText = !lastRun
+    ? ""
+    : pulseStale
+      ? t.pulseStale
+      : lastRun.summary && lastRun.summary !== PULSE_NOTHING_FOUND
+        ? lastRun.summary
+        : lastRun.status === "ok"
+          ? t.pulseOk
+          : t.pulseFailed;
 
   return (
     <div className="space-y-8">
@@ -433,23 +452,25 @@ export default function AgentenPage() {
               <Card>
                 <CardContent className="space-y-2 p-4">
                   <h2 className="text-sm font-medium">{t.lastPulse}</h2>
-                  {board.lastRun ? (
+                  {lastRun ? (
                     <>
                       <Badge
                         className={
-                          board.lastRun.status === "ok"
-                            ? "bg-success/15 text-success border-success/40"
-                            : "bg-destructive/10 text-destructive border-destructive/30"
+                          pulseStale
+                            ? "bg-warning-surface text-warning-strong border-warning-edge"
+                            : lastRun.status === "ok"
+                              ? "bg-success/15 text-success border-success/40"
+                              : "bg-destructive/10 text-destructive border-destructive/30"
                         }
                       >
-                        {board.lastRun.summary || t.pulseOk}
+                        {pulseText}
                       </Badge>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(board.lastRun.startedAt).toLocaleString(
+                        {new Date(lastRun.startedAt).toLocaleString(
                           locale === "en" ? "en-GB" : "sv-SE"
                         )}
-                        {board.lastRun.findings > 0
-                          ? ` · ${tFill(t.findings, { count: String(board.lastRun.findings) })}`
+                        {!pulseStale && lastRun.findings > 0
+                          ? ` · ${tFill(t.findings, { count: String(lastRun.findings) })}`
                           : ""}
                       </p>
                     </>

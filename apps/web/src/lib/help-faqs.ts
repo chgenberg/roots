@@ -18,7 +18,7 @@ const PUBLIC_FAQS: Record<Locale, HelpFaq[]> = {
     {
       question: "Vad är Roots?",
       answer:
-        "En plattform för insamlings­kampanjer där föreningar säljer produkter via personliga shopar. Betalning via Stripe eller direkt till lagansvarig.",
+        "En plattform för insamlings­kampanjer där föreningar säljer produkter via personliga shopar. Köparen betalar med kort i shoppen.",
     },
     {
       question: "Hur startar vi en kampanj?",
@@ -38,7 +38,7 @@ const PUBLIC_FAQS: Record<Locale, HelpFaq[]> = {
     {
       question: "Vad är en personlig shop?",
       answer:
-        "Varje säljare får en egen shopsida med länk och QR-kod. Vänner och familj beställer därifrån — köpet räknas till rätt lag och säljare i portalen. Du behöver varken hantera kontanter eller bära runt på lådor.",
+        "Varje säljare får en egen shopsida med länk och QR-kod. Vänner och familj beställer därifrån — köpet räknas till rätt lag och säljare i portalen. Köparen betalar med kort i shoppen, så du behöver inte ta emot några pengar.",
     },
     {
       question: "Hur mycket får föreningen?",
@@ -48,19 +48,19 @@ const PUBLIC_FAQS: Record<Locale, HelpFaq[]> = {
     {
       question: "Hur fungerar leveransen?",
       answer:
-        "Kunden betalar online och produkten skickas hem (eller via samleverans till lagansvarig när det är valt). Säljaren delar bara länken eller QR-koden — ingen packning eller utkörning från laget.",
+        "Kunden betalar online. Produkterna levereras samlat till föreningen eller laget när försäljningen är slut, och säljaren lämnar dem till sina kunder. Hemleverans kan erbjudas som tillval. Då väljer kunden den i kassan och betalar frakten.",
     },
     {
       question: "Vad skiljer Roots från godisförsäljning?",
       answer:
-        "Godis kräver ofta lager, bärande och manuell betalning. Med Roots är flödet digitalt: ingen föreningslager hos säljaren, betalning online och leverans till kunden. Premium hårvård kan dessutom bli en återkommande vana — inte bara en engångskampanj.",
+        "Godis kräver ofta lager i förväg och manuell betalning. Med Roots är beställning och betalning digitala: kunden betalar online, och produkterna levereras samlat till föreningen när försäljningen är slut. Premium hårvård kan dessutom bli en återkommande vana — inte bara en engångskampanj.",
     },
   ],
   en: [
     {
       question: "What is Roots?",
       answer:
-        "A fundraising platform where clubs sell products through personal shops. Payment via Stripe or directly to the team leader.",
+        "A fundraising platform where clubs sell products through personal shops. The buyer pays by card in the shop.",
     },
     {
       question: "How do we start a campaign?",
@@ -80,7 +80,7 @@ const PUBLIC_FAQS: Record<Locale, HelpFaq[]> = {
     {
       question: "What is a personal shop?",
       answer:
-        "Every seller gets their own shop page with a link and QR code. Friends and family order from there — the purchase is attributed to the right team and seller in the portal. No cash handling or carrying boxes.",
+        "Every seller gets their own shop page with a link and QR code. Friends and family order from there — the purchase is attributed to the right team and seller in the portal. The buyer pays by card in the shop, so you never need to take any money.",
     },
     {
       question: "How much does the club keep?",
@@ -90,12 +90,12 @@ const PUBLIC_FAQS: Record<Locale, HelpFaq[]> = {
     {
       question: "How does delivery work?",
       answer:
-        "The customer pays online and the product is shipped home (or via collective delivery to the team leader when selected). The seller only shares the link or QR code — no packing or delivery from the team.",
+        "The customer pays online. The products are delivered together to the club or team when the sale has ended, and the seller hands them to their customers. Home delivery may be offered as an option. The customer then chooses it at checkout and pays the shipping.",
     },
     {
       question: "How is Roots different from selling sweets?",
       answer:
-        "Sweets often require stock, carrying and manual payment. With Roots the flow is digital: no club stock with the seller, online payment and delivery to the customer. Premium hair care can also become a recurring habit — not just a one-off campaign.",
+        "Sweets often require stock up front and manual payment. With Roots, ordering and payment are digital: the customer pays online, and the products are delivered together to the club when the sale has ended. Premium hair care can also become a recurring habit — not just a one-off campaign.",
     },
   ],
 };

@@ -109,23 +109,32 @@ const CUSTOMER_HEADERS: Record<Locale, string[]> = {
   ],
 };
 
+const CUSTOMER_EMAIL_COLUMN = 3;
+
 export function downloadCustomerOrdersCsv(
   filenamePrefix: string,
   rows: CustomerOrderCsvRow[],
   locale: Locale = "sv"
 ) {
-  const body = rows.map((o) => [
-    o.id,
-    new Date(o.createdAt).toLocaleDateString(dateLocale(locale)),
-    o.customerName,
-    o.customerEmail ?? "",
-    o.sellerName ?? "",
-    orderStatusCsvLabel(o.status, locale),
-    o.paymentMethod ? paymentLabel(o.paymentMethod, locale) : "",
-    deliveryTypeCsvLabel(o.deliveryType, locale),
-    String(Math.round(o.totalOre / 100)),
-  ]);
-  const csv = buildCsv(CUSTOMER_HEADERS[locale], body);
+  // Lagledaren får inte köparnas e-postadresser från API:t. Då utgår hela
+  // kolumnen i stället för att stå tom.
+  const withEmail = rows.some((o) => !!o.customerEmail);
+  const keep = <T>(cells: T[]): T[] =>
+    withEmail ? cells : cells.filter((_, i) => i !== CUSTOMER_EMAIL_COLUMN);
+  const body = rows.map((o) =>
+    keep([
+      o.id,
+      new Date(o.createdAt).toLocaleDateString(dateLocale(locale)),
+      o.customerName,
+      o.customerEmail ?? "",
+      o.sellerName ?? "",
+      orderStatusCsvLabel(o.status, locale),
+      o.paymentMethod ? paymentLabel(o.paymentMethod, locale) : "",
+      deliveryTypeCsvLabel(o.deliveryType, locale),
+      String(Math.round(o.totalOre / 100)),
+    ])
+  );
+  const csv = buildCsv(keep(CUSTOMER_HEADERS[locale]), body);
   triggerDownload(
     `${filenamePrefix}-${formatDateForFilename(new Date())}.csv`,
     csv

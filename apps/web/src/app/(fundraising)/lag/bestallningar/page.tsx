@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { LocaleLink } from "@/components/locale-link";
 
 import { useCallback, useEffect, useState } from "react";
@@ -28,7 +27,7 @@ import type { TeamDashboard, CustomerOrder, Seller } from "@/types/fundraising";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { formatKr, formatKrValue } from "@/lib/format";
+import { formatDate, formatKr, formatKrValue } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 
 const API_URL = getBrowserApiBase();
@@ -56,7 +55,6 @@ export default function TeamOrdersPage() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.teamOrders[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
 
   const [data, setData] = useState<TeamDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -396,7 +394,7 @@ export default function TeamOrdersPage() {
                       {formatKr(order.totalOre, locale)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleDateString(dateLocale)}
+                      {formatDate(order.createdAt, locale)}
                     </p>
                   </div>
                 </button>

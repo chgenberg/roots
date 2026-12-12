@@ -290,12 +290,9 @@ export const portalPages = {
       recentActivity: "Senaste aktivitet",
       noActivity: "Ingen aktivitet ännu.",
       quickActions: "Snabbåtgärder",
-      orderAgain: "Beställ igen",
+      viewOrders: "Se tidigare beställningar",
       inviteMember: "Bjud in medlem",
       seeRevenueReport: "Se intäktsrapport",
-      aiTipTitle: "Tips från agenten",
-      aiTipBody:
-        "Baserat på ert ordermönster kan ni spara tid genom att samla beställningar till en kvartalsleverans.",
       salesHello: "Hej, {name}",
       salesSubtitle: "Din försäljningsöversikt.",
       activeClubs: "Aktiva klubbar",
@@ -307,12 +304,9 @@ export const portalPages = {
       topClubsEmpty:
         "Listan fylls på när dina klubbar börjar lägga ordrar.",
       ordersCount: "{count} ordrar",
+      ordersCountOne: "{count} order",
       viewPipeline: "Visa pipeline",
       createQuote: "Skapa offert",
-      aiInsightTitle: "Insikt från agenten",
-      aiInsightBody:
-        "{name} — öppna pipeline-sidan för att se uppföljningar som väntar på dig.",
-      goToPipeline: "Gå till pipeline",
     },
     en: {
       clubWelcome: "Welcome, {name}",
@@ -326,12 +320,9 @@ export const portalPages = {
       recentActivity: "Recent activity",
       noActivity: "No activity yet.",
       quickActions: "Quick actions",
-      orderAgain: "Order again",
+      viewOrders: "View earlier orders",
       inviteMember: "Invite member",
       seeRevenueReport: "View revenue report",
-      aiTipTitle: "Tip from the agent",
-      aiTipBody:
-        "Based on your order pattern, you can save time by batching orders into a quarterly delivery.",
       salesHello: "Hi, {name}",
       salesSubtitle: "Your sales overview.",
       activeClubs: "Active clubs",
@@ -343,12 +334,9 @@ export const portalPages = {
       topClubsEmpty:
         "This list fills in when your clubs start placing orders.",
       ordersCount: "{count} orders",
+      ordersCountOne: "{count} order",
       viewPipeline: "View pipeline",
       createQuote: "Create quote",
-      aiInsightTitle: "Insight from the agent",
-      aiInsightBody:
-        "{name} — open the pipeline page to see follow-ups waiting for you.",
-      goToPipeline: "Go to pipeline",
     },
   },
 
@@ -399,7 +387,7 @@ export const portalPages = {
         },
         payoutsFlagged: {
           title: "Flaggade utbetalningar",
-          hint: "En order återbetalades efter att utbetalningen fakturerats eller betalats. Reglera med föreningen och kvittera.",
+          hint: "En order återbetalades eller betalades efter att utbetalningen fakturerats eller betalats. Reglera mellanskillnaden med föreningen och kvittera.",
         },
         warehouseStale: {
           title: "Hos lagret i mer än tre dagar",
@@ -418,8 +406,8 @@ export const portalPages = {
           hint: "Avräknade men inte markerade som betalda. Betalningen görs alltid av en människa.",
         },
         campaignsOverdue: {
-          title: "Kampanjer som borde ha avslutats",
-          hint: "Fortfarande aktiva fast slutdatumet passerat. Avslutas innan avräkningen kan göras.",
+          title: "Kampanjer som väntar på avslut eller avräkning",
+          hint: "Slutdatumet har passerat, eller kampanjen är avslutad utan avräkning. Utan avräkning blir det ingen utbetalning. Gör stegen under Utbetalningar.",
         },
         contactMessages: {
           title: "Obesvarade kontaktmeddelanden",
@@ -485,7 +473,7 @@ export const portalPages = {
         },
         payoutsFlagged: {
           title: "Flagged payouts",
-          hint: "An order was refunded after the payout was invoiced or paid. Settle it with the club and mark it as handled.",
+          hint: "An order was refunded or paid after the payout was invoiced or paid. Settle the difference with the club and mark it as handled.",
         },
         warehouseStale: {
           title: "At the warehouse for more than three days",
@@ -504,8 +492,8 @@ export const portalPages = {
           hint: "Settled but not marked as paid. Payment is always made by a person.",
         },
         campaignsOverdue: {
-          title: "Campaigns that should have ended",
-          hint: "Still active although the end date has passed. They must end before settlement.",
+          title: "Campaigns waiting to be ended or settled",
+          hint: "The end date has passed, or the campaign has ended without a payout statement. Without one there is no payout. Do the steps under Payouts.",
         },
         contactMessages: {
           title: "Unanswered contact messages",
@@ -530,31 +518,22 @@ export const portalPages = {
   bestallningar: {
     sv: {
       title: "Beställningar",
-      subtitle: "Hantera och följ era beställningar.",
-      newOrder: "Ny beställning",
-      orderSent: "Beställning skickad!",
-      orderRegistered:
-        "Din beställning har registrerats och behandlas nu.",
-      decreaseAria: "Minska {name}",
-      increaseAria: "Öka {name}",
-      productOne: "produkt",
-      productMany: "produkter",
-      sending: "Skickar...",
-      sendOrder: "Skicka beställning",
-      createFailed: "Beställningen kunde inte skapas. Försök igen.",
+      subtitle: "Här ser ni era tidigare beställningar.",
+      closedTitle: "Beställningar läggs inte längre här",
+      closedBody:
+        "All försäljning går nu via föreningsförsäljningen. Era säljare får egna butiker, köparna betalar med kort och föreningen behåller 35 %. Hör av er till hej@roots.nu så hjälper vi er igång.",
+      closedLink: "Så fungerar föreningsförsäljningen",
       totalOrders: "Totala beställningar",
       delivered: "Levererade",
       inProgress: "Pågående",
       searchPlaceholder: "Sök order-ID eller produkt…",
       dateFromAria: "Från-datum",
       dateToAria: "Till-datum",
-      loadError:
-        "Kunde inte hämta er orderhistorik. Nya beställningar går fortfarande att lägga.",
+      loadError: "Kunde inte hämta er orderhistorik. Försök igen om en stund.",
       listAria: "Beställningar (lista)",
       viewDetailsAria: "Visa detaljer för order {id}",
       noMatch: "Inga beställningar matchade dina filter.",
-      empty:
-        "Inga beställningar ännu. Klicka på ”Ny beställning” för att lägga er första.",
+      empty: "Här finns inga beställningar.",
       loading: "Hämtar beställningar…",
       colOrderId: "Order-ID",
       colDate: "Datum",
@@ -564,31 +543,22 @@ export const portalPages = {
     },
     en: {
       title: "Orders",
-      subtitle: "Manage and track your orders.",
-      newOrder: "New order",
-      orderSent: "Order submitted!",
-      orderRegistered:
-        "Your order has been registered and is now being processed.",
-      decreaseAria: "Decrease {name}",
-      increaseAria: "Increase {name}",
-      productOne: "product",
-      productMany: "products",
-      sending: "Sending...",
-      sendOrder: "Submit order",
-      createFailed: "The order could not be created. Please try again.",
+      subtitle: "Here you can see your earlier orders.",
+      closedTitle: "Orders are no longer placed here",
+      closedBody:
+        "All sales now go through club fundraising. Your sellers get their own shops, buyers pay by card and the club keeps 35%. Contact hej@roots.nu and we will help you get started.",
+      closedLink: "How club fundraising works",
       totalOrders: "Total orders",
       delivered: "Delivered",
       inProgress: "In progress",
       searchPlaceholder: "Search order ID or product…",
       dateFromAria: "From date",
       dateToAria: "To date",
-      loadError:
-        "Could not load your order history. You can still place new orders.",
+      loadError: "Could not load your order history. Please try again in a moment.",
       listAria: "Orders (list)",
       viewDetailsAria: "View details for order {id}",
       noMatch: "No orders matched your filters.",
-      empty:
-        "No orders yet. Click “New order” to place your first one.",
+      empty: "There are no orders here.",
       loading: "Loading orders…",
       colOrderId: "Order ID",
       colDate: "Date",
@@ -612,8 +582,7 @@ export const portalPages = {
       toDate: "Till datum",
       loadError: "Kunde inte hämta fakturorna.",
       exportEmpty: "Inga rader att exportera.",
-      empty:
-        "Inga fakturor ännu. När klubben gör en beställning hamnar den här.",
+      empty: "Här finns inga fakturor.",
       noMatch: "Inga fakturor matchar valda filter.",
       orderLabel: "Order #{id}",
       viewDetailsAria: "Visa detaljer för order {id}",
@@ -634,8 +603,7 @@ export const portalPages = {
       toDate: "To date",
       loadError: "Could not load invoices.",
       exportEmpty: "No rows to export.",
-      empty:
-        "No invoices yet. When the club places an order, it will appear here.",
+      empty: "There are no invoices here.",
       noMatch: "No invoices match the selected filters.",
       orderLabel: "Order #{id}",
       viewDetailsAria: "View details for order {id}",
@@ -716,6 +684,13 @@ export const portalPages = {
     sv: {
       title: "Intäkter",
       subtitle: "Följ era intäkter från Roots-försäljningen.",
+      subtitlePlatform:
+        "Kortförsäljningen i föreningarnas butiker. Varuvärde utan frakt och utan återbetalt, före föreningarnas 35 %.",
+      totalSold: "Total försäljning",
+      paidOrdersCount: "{count} betalda ordrar",
+      paidOrdersCountOne: "{count} betald order",
+      emptyPlatform:
+        "Ingen försäljning ännu. Tabellen fylls i när den första betalda ordern kommer in.",
       loadError:
         "Kunde inte hämta era intäkter. Siffrorna nedan visas inte eftersom de skulle bli felaktiga.",
       totalEarned: "Totalt intjänat",
@@ -726,12 +701,20 @@ export const portalPages = {
       empty:
         "Ingen intäktshistorik ännu. Tabellen fylls i automatiskt när er första betalda order registreras.",
       ordersCount: "{count} beställningar",
+      ordersCountOne: "{count} beställning",
       paidOut: "Utbetald",
       pending: "Väntande",
     },
     en: {
       title: "Revenue",
       subtitle: "Track your revenue from Roots sales.",
+      subtitlePlatform:
+        "Card sales in the clubs' shops. Goods value excluding shipping and refunds, before the clubs' 35%.",
+      totalSold: "Total sales",
+      paidOrdersCount: "{count} paid orders",
+      paidOrdersCountOne: "{count} paid order",
+      emptyPlatform:
+        "No sales yet. The table fills in when the first paid order comes in.",
       loadError:
         "Could not load your revenue. Figures are hidden because they would be incorrect.",
       totalEarned: "Total earned",
@@ -742,6 +725,7 @@ export const portalPages = {
       empty:
         "No revenue history yet. The table fills in automatically when your first paid order is registered.",
       ordersCount: "{count} orders",
+      ordersCountOne: "{count} order",
       paidOut: "Paid out",
       pending: "Pending",
     },
@@ -750,13 +734,9 @@ export const portalPages = {
   produkter: {
     sv: {
       title: "Produkter",
-      subtitle: "Bläddra bland produkter och lägg till i beställning.",
+      subtitle: "Roots sortiment och priser.",
       viewOrders: "Visa beställningar",
       saveBadge: "Spara {amount} kr",
-      cartOne: "{count} produkt i varukorgen",
-      cartMany: "{count} produkter i varukorgen",
-      cartTotal: "Totalt: {amount} kr",
-      goToOrder: "Gå till beställning",
       typeShampoo: "Schampoo",
       typeConditioner: "Balsam",
       typeBodyWash: "Body Wash",
@@ -773,13 +753,9 @@ export const portalPages = {
     },
     en: {
       title: "Products",
-      subtitle: "Browse products and add them to an order.",
+      subtitle: "The Roots range and prices.",
       viewOrders: "View orders",
       saveBadge: "Save SEK {amount}",
-      cartOne: "{count} product in the basket",
-      cartMany: "{count} products in the basket",
-      cartTotal: "Total: SEK {amount}",
-      goToOrder: "Go to order",
       typeShampoo: "Shampoo",
       typeConditioner: "Conditioner",
       typeBodyWash: "Body wash",
@@ -939,10 +915,10 @@ export const portalPages = {
       notifications: "Aviseringar",
       emailNotices: "E-postaviseringar",
       emailNoticesBody:
-        "Vi skickar automatiskt e-post om nya beställningar och uppdateringar till din kontoadress. Inställningen går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra.",
+        "Vi mejlar din kontoadress när något gäller ditt konto, till exempel inbjudningar, byte av lösenord och utbetalningar. Det går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra något.",
       deliveryNotices: "Leveransnotiser",
       deliveryNoticesBody:
-        "Spårnings-mejl skickas alltid när en leverans skickas och när den ankommer. Egna inställningar för det kommer i en senare version.",
+        "Köparen får ett kvitto med en länk till sin ordersida när betalningen har gått igenom. När en order skickas eller levereras går det inget mejl; läget syns på ordersidan.",
       mfaTitle: "Tvåfaktorsautentisering",
       account: "Konto",
       changePassword: "Byt lösenord",
@@ -1001,10 +977,10 @@ export const portalPages = {
       notifications: "Notifications",
       emailNotices: "Email notifications",
       emailNoticesBody:
-        "We automatically email your account address about new orders and updates. This cannot be turned off yet — email hej@roots.nu if you want to change it.",
+        "We email your account address when something concerns your account, such as invitations, password changes and payouts. This cannot be turned off yet — email hej@roots.nu if you want to change anything.",
       deliveryNotices: "Delivery notices",
       deliveryNoticesBody:
-        "Tracking emails are always sent when a delivery ships and when it arrives. Configurable preferences will come in a later release.",
+        "The buyer gets a receipt with a link to their order page once the payment has gone through. No email is sent when an order ships or is delivered; the status shows on the order page.",
       mfaTitle: "Two-factor authentication",
       account: "Account",
       changePassword: "Change password",
@@ -1115,6 +1091,107 @@ export const portalPages = {
     },
   },
 
+  adminkonton: {
+    sv: {
+      title: "Adminkonton",
+      intro:
+        "Varje person som sköter Roots har ett eget konto med tvåfaktor. Ett adminkonto ser alla föreningar, ordrar och utbetalningar.",
+      loading: "Hämtar adminkonton",
+      loadFail: "Kunde inte hämta adminkontona.",
+      you: "Du",
+      statusInvited: "Inbjuden",
+      statusActive: "Aktiv",
+      statusDisabled: "Avstängd",
+      statusDemo: "Demokonto",
+      mfaOn: "Tvåfaktor på",
+      mfaOff: "Tvåfaktor av",
+      inviteValidUntil: "Länken gäller till {date}.",
+      inviteExpired: "Länken har gått ut. Skicka en ny inbjudan.",
+      waitingForMfa:
+        "Har valt lösenord men inte slagit på tvåfaktor. Kontot når ingenting i portalen än.",
+      disable: "Stäng av",
+      resend: "Skicka ny inbjudan",
+      reenable: "Bjud in igen",
+      confirmDisable:
+        "Stäng av kontot för {name}?\n\nPersonen loggas ut direkt och kan inte logga in igen.",
+      confirmResend:
+        "Skicka en ny inbjudan till {name}?\n\nLänken i det förra mejlet slutar gälla.",
+      confirmReenable:
+        "Slå på kontot för {name} igen?\n\nPersonen får ett mejl med en ny länk, väljer nytt lösenord och slår på tvåfaktor på nytt.",
+      disabled: "Kontot är avstängt.",
+      actionFail: "Det gick inte. Försök igen.",
+      inviteTitle: "Bjud in en kollega",
+      inviteIntro:
+        "Kollegan får ett mejl med en länk som gäller i {hours} timmar, väljer lösenord och slår på tvåfaktor vid första inloggningen.",
+      nameLabel: "Namn",
+      emailLabel: "E-post",
+      invite: "Bjud in",
+      inviting: "Skickar…",
+      confirmInvite:
+        "Bjud in {name} ({email}) som intern admin?\n\nKontot får se allt i portalen.",
+      inviteSent: "Inbjudan skickad till {email}.",
+      inviteFail: "Kunde inte bjuda in. Försök igen.",
+      resendNotSent:
+        "Mejlet gick inte iväg. Kontot står som inbjudet, men personen har inte fått någon länk. Försök igen om en stund.",
+      fieldsRequired: "Fyll i namn och e-post.",
+      manualTitle: "Mejlet gick inte iväg",
+      manualBody:
+        "Kopiera länken och ge den till {email} på ett säkert sätt. Den gäller i {hours} timmar och bara en gång. Länken visas inte igen.",
+      copyLink: "Kopiera länken",
+      copied: "Kopierat",
+      manualDone: "Klar",
+    },
+    en: {
+      title: "Admin accounts",
+      intro:
+        "Everyone who runs Roots has their own account with two-factor authentication. An admin account sees all clubs, orders and payouts.",
+      loading: "Loading admin accounts",
+      loadFail: "Could not load the admin accounts.",
+      you: "You",
+      statusInvited: "Invited",
+      statusActive: "Active",
+      statusDisabled: "Turned off",
+      statusDemo: "Demo account",
+      mfaOn: "Two-factor on",
+      mfaOff: "Two-factor off",
+      inviteValidUntil: "The link works until {date}.",
+      inviteExpired: "The link has expired. Send a new invitation.",
+      waitingForMfa:
+        "Has chosen a password but not turned on two-factor. The account cannot reach anything in the portal yet.",
+      disable: "Turn off",
+      resend: "Send new invitation",
+      reenable: "Invite again",
+      confirmDisable:
+        "Turn off the account for {name}?\n\nThe person is signed out right away and cannot sign in again.",
+      confirmResend:
+        "Send a new invitation to {name}?\n\nThe link in the previous email stops working.",
+      confirmReenable:
+        "Turn the account for {name} back on?\n\nThe person gets an email with a new link, chooses a new password and turns on two-factor again.",
+      disabled: "The account is turned off.",
+      actionFail: "That did not work. Please try again.",
+      inviteTitle: "Invite a colleague",
+      inviteIntro:
+        "Your colleague gets an email with a link that works for {hours} hours, chooses a password and turns on two-factor at the first sign-in.",
+      nameLabel: "Name",
+      emailLabel: "Email",
+      invite: "Invite",
+      inviting: "Sending…",
+      confirmInvite:
+        "Invite {name} ({email}) as an internal admin?\n\nThe account can see everything in the portal.",
+      inviteSent: "Invitation sent to {email}.",
+      inviteFail: "Could not send the invitation. Please try again.",
+      resendNotSent:
+        "The email was not sent. The account is listed as invited, but the person has not received a link. Try again in a moment.",
+      fieldsRequired: "Enter name and email.",
+      manualTitle: "The email was not sent",
+      manualBody:
+        "Copy the link and give it to {email} in a safe way. It works for {hours} hours and only once. The link is not shown again.",
+      copyLink: "Copy the link",
+      copied: "Copied",
+      manualDone: "Done",
+    },
+  },
+
   kundordrar: {
     sv: {
       title: "Kundordrar och lager",
@@ -1171,7 +1248,7 @@ export const portalPages = {
         "Vi fick inget svar från servern och vet inte om sändningen skapades. Titta under Hos lagret innan du försöker igen.",
       approveMax: "Högst {max} ordrar per sändning. Dela upp urvalet.",
       batchMissingAddress:
-        "{count} ordrar saknar adress i plocklistan. Kontakta föreningen innan du skickar listan.",
+        "{count} ordrar saknar adress i plocklistan. Lägg in föreningens leveransadress via ”Lägg in adressen” på ordern under Hos lagret, eller be föreningen göra det under Inställningar. Ladda sedan ner listan igen: den byggs med adressen som gäller då.",
       actionFailed: "Vi fick inget svar från servern. Ladda om och kontrollera läget.",
       batchCreated: "Sändning {number} är skapad med {count} ordrar.",
       batchDownload: "Ladda ner plocklistan och skicka den till lagret:",
@@ -1256,7 +1333,7 @@ export const portalPages = {
         "We got no answer from the server and do not know whether the shipment was created. Look under At the warehouse before trying again.",
       approveMax: "At most {max} orders per shipment. Split the selection.",
       batchMissingAddress:
-        "{count} orders have no address in the pick list. Contact the club before sending the list.",
+        "{count} orders have no address in the pick list. Add the club's delivery address with “Add the address” on the order under At the warehouse, or ask the club to do it under Settings. Then download the list again: it is built with the address that applies then.",
       actionFailed: "We got no answer from the server. Reload and check the state.",
       batchCreated: "Shipment {number} was created with {count} orders.",
       batchDownload: "Download the pick list and send it to the warehouse:",
@@ -1407,46 +1484,46 @@ export const portalPages = {
   klubbar: {
     sv: {
       title: "Klubbar",
-      subtitle: "Alla föreningar i ditt säljterritorium.",
+      subtitle:
+        "Föreningarna på plattformen. Försäljningen är betald kortförsäljning: varuvärdet utan frakt och utan det som återbetalats.",
       loadError:
         "Kunde inte hämta klubbarna. Kontrollera din anslutning.",
       totalClubs: "Totala klubbar",
       activeCustomers: "Aktiva kunder",
       newLeads: "Nya leads",
-      totalRevenue: "Total intäkt",
+      totalRevenue: "Total försäljning",
       searchPlaceholder: "Sök klubb...",
       listAria: "Klubbar (lista)",
       lastOrder: "Senaste order",
-      empty:
-        "Inga klubbar registrerade ännu. Listan fylls på när er första förening kopplas till ert säljterritorium.",
+      empty: "Inga föreningar registrerade ännu.",
       noMatch: "Inga klubbar matchade sökningen.",
       loading: "Hämtar klubbar…",
       colClub: "Klubb",
       colMembers: "Medlemmar",
       colStatus: "Status",
       colLastOrder: "Senaste order",
-      colRevenue: "Intäkter",
+      colRevenue: "Försäljning",
     },
     en: {
       title: "Clubs",
-      subtitle: "All clubs in your sales territory.",
+      subtitle:
+        "The clubs on the platform. Sales are paid card sales: the goods value without shipping and without refunds.",
       loadError: "Could not load clubs. Check your connection.",
       totalClubs: "Total clubs",
       activeCustomers: "Active customers",
       newLeads: "New leads",
-      totalRevenue: "Total revenue",
+      totalRevenue: "Total sales",
       searchPlaceholder: "Search clubs...",
       listAria: "Clubs (list)",
       lastOrder: "Last order",
-      empty:
-        "No clubs registered yet. The list fills in when the first club is linked to your sales territory.",
+      empty: "No clubs registered yet.",
       noMatch: "No clubs matched your search.",
       loading: "Loading clubs…",
       colClub: "Club",
       colMembers: "Members",
       colStatus: "Status",
       colLastOrder: "Last order",
-      colRevenue: "Revenue",
+      colRevenue: "Sales",
     },
   },
 
@@ -1562,6 +1639,8 @@ export const portalPages = {
     sv: {
       title: "Statistik",
       subtitle: "Följ försäljning och intäkter i realtid.",
+      subtitlePlatform:
+        "Kortförsäljningen i föreningarnas butiker: betalda ordrar, varuvärde utan frakt och utan återbetalt.",
       loadFailTitle: "Statistiken kunde inte hämtas",
       loadFailBody:
         "Din roll har inte tillgång till omsättningsstatistik, eller så svarade servern inte. Säljare följer sina egna siffror under Pipeline.",
@@ -1569,6 +1648,8 @@ export const portalPages = {
       kpiAov: "Genomsnittligt ordervärde",
       kpiNewMembers: "Nya medlemmar (30d)",
       kpiActiveMembers: "Aktiva medlemmar (30d)",
+      kpiNewAccounts: "Nya konton (30d)",
+      kpiActiveSellers: "Säljare med försäljning (30d)",
       vsPrev: "vs förra 30d",
       revenuePerMonth: "Omsättning per månad",
       last12: "Senaste 12 mån",
@@ -1579,11 +1660,14 @@ export const portalPages = {
         "Listan fylls på när ni har fått ordrar de senaste 90 dagarna.",
       soldUnits: "{count} sålda enheter",
       ordersPerMonth: "Beställningar per månad",
+      paidOrdersPerMonth: "Betalda ordrar per månad",
       ordersEmpty: "Inga ordrar registrerade ännu.",
     },
     en: {
       title: "Statistics",
       subtitle: "Track sales and revenue in real time.",
+      subtitlePlatform:
+        "Card sales in the clubs' shops: paid orders, goods value excluding shipping and refunds.",
       loadFailTitle: "Statistics could not be loaded",
       loadFailBody:
         "Your role does not have access to revenue statistics, or the server did not respond. Sellers track their own figures under Pipeline.",
@@ -1591,6 +1675,8 @@ export const portalPages = {
       kpiAov: "Average order value",
       kpiNewMembers: "New members (30d)",
       kpiActiveMembers: "Active members (30d)",
+      kpiNewAccounts: "New accounts (30d)",
+      kpiActiveSellers: "Sellers with sales (30d)",
       vsPrev: "vs previous 30d",
       revenuePerMonth: "Revenue per month",
       last12: "Last 12 months",
@@ -1601,6 +1687,7 @@ export const portalPages = {
         "This list fills in when you have orders in the last 90 days.",
       soldUnits: "{count} units sold",
       ordersPerMonth: "Orders per month",
+      paidOrdersPerMonth: "Paid orders per month",
       ordersEmpty: "No orders registered yet.",
     },
   },
@@ -1689,6 +1776,20 @@ export const portalPages = {
       reviewBadge: "Behöver hanteras",
       amountChanged:
         "Beloppet har ändrats sedan sidan laddades. Listan är uppdaterad, kontrollera beloppet och försök igen.",
+      reviewLateTitle: "Betalning efter utbetalning",
+      reviewLateBody:
+        "En order betalades efter att utbetalningen fakturerades eller betalades. Utbetalningen har inte ändrats.",
+      reviewLateNumbers:
+        "Utbetalt belopp {paid}. Rätt belopp i dag {correct}. Föreningen har {under} kvar att få.",
+      reviewLateOutstanding:
+        "Varav {settled} redan är hanterat. Kvar att betala ut: {outstanding}.",
+      markPaidNoBank:
+        "Föreningen har inga bankuppgifter. Lägg in dem här ovanför, eller be föreningen göra det under Inställningar, innan utbetalningen markeras som betald.",
+      markPaidBankUnknown:
+        "Bankuppgifterna gick inte att hämta. Ladda om sidan innan du markerar utbetalningen som betald.",
+      bankLoadFailed: "Bankuppgifterna gick inte att hämta. Ladda om sidan.",
+      campaignsRedacted:
+        "{count} kampanjer väntar på avslut eller avräkning. Demokontot ser inte föreningar eller belopp.",
     },
     en: {
       title: "Payouts",
@@ -1730,6 +1831,20 @@ export const portalPages = {
       reviewBadge: "Needs handling",
       amountChanged:
         "The amount has changed since the page loaded. The list is updated; check the amount and try again.",
+      reviewLateTitle: "Payment after payout",
+      reviewLateBody:
+        "An order was paid after the payout was invoiced or paid. The payout has not been changed.",
+      reviewLateNumbers:
+        "Amount paid out {paid}. Correct amount today {correct}. The club has {under} left to receive.",
+      reviewLateOutstanding:
+        "Of which {settled} is already handled. Left to pay out: {outstanding}.",
+      markPaidNoBank:
+        "The club has no bank details. Add them above, or ask the club to do it under Settings, before the payout is marked as paid.",
+      markPaidBankUnknown:
+        "The bank details could not be loaded. Reload the page before marking the payout as paid.",
+      bankLoadFailed: "The bank details could not be loaded. Reload the page.",
+      campaignsRedacted:
+        "{count} campaigns are waiting to be ended or settled. The demo account does not see clubs or amounts.",
     },
   },
 
@@ -1787,6 +1902,11 @@ export const portalPages = {
       unavailable: "Ingen systemstatus tillgänglig.",
       uptime: "Uptime",
       latency: "Latens",
+      chatService: "Chatten (OpenAI)",
+      configured: "Konfigurerad",
+      notConfigured: "Inte konfigurerad",
+      statusLegend:
+        "Grön prick: tjänsten svarade nyss. Grå prick: tjänsten är konfigurerad men inte kontrollerad.",
       aiUsage: "AI-användning",
       tokensToday: "Tokens idag",
       tokensMonth: "Tokens denna månad",
@@ -1809,6 +1929,11 @@ export const portalPages = {
       unavailable: "No system status available.",
       uptime: "Uptime",
       latency: "Latency",
+      chatService: "Chat (OpenAI)",
+      configured: "Configured",
+      notConfigured: "Not configured",
+      statusLegend:
+        "Green dot: the service just answered. Grey dot: the service is configured but not checked.",
       aiUsage: "AI usage",
       tokensToday: "Tokens today",
       tokensMonth: "Tokens this month",
@@ -1844,16 +1969,16 @@ export const portalPages = {
       emptyProgress: "Inget pågår just nu.",
       emptyDone: "Inget avslutat att visa.",
       approve: "Godkänn",
-      approveIrreversible: "Bekräfta irreversibelt",
-      approveMoneyConfirm:
-        "Det här är irreversibelt (pengar). Godkänn bara om du just har gjort det för hand. Fortsätt?",
+      openPayouts: "Öppna utbetalningar",
       reject: "Avvisa",
       approveHint:
-        "Agenten försöker laga det. Utbetalning och deploy körs aldrig från knappen.",
+        "Godkänn låter agenten försöka laga det. Utbetalningar görs alltid för hand på sidan Utbetalningar, aldrig härifrån. Deploy körs aldrig från knappen.",
       gate: "Grind",
       source: "Källa",
       domain: "Domän",
-      pulseOk: "HEARTBEAT_OK",
+      pulseOk: "Inget att åtgärda",
+      pulseFailed: "Pulsen misslyckades",
+      pulseStale: "Ingen färsk puls",
       findings: "{count} öppna",
       files: "Filer",
     },
@@ -1875,16 +2000,16 @@ export const portalPages = {
       emptyProgress: "Nothing in progress.",
       emptyDone: "Nothing recently finished.",
       approve: "Approve",
-      approveIrreversible: "Confirm irreversible",
-      approveMoneyConfirm:
-        "This is irreversible (money). Approve only if you just did it by hand. Continue?",
+      openPayouts: "Open payouts",
       reject: "Reject",
       approveHint:
-        "The agent will try to fix it. Payouts and deploy never run from this button.",
+        "Approve lets the agent try to fix it. Payouts are always made by hand on the Payouts page, never from here. Deploy never runs from this button.",
       gate: "Gate",
       source: "Source",
       domain: "Domain",
-      pulseOk: "HEARTBEAT_OK",
+      pulseOk: "Nothing to fix",
+      pulseFailed: "The pulse failed",
+      pulseStale: "No recent pulse",
       findings: "{count} open",
       files: "Files",
     },

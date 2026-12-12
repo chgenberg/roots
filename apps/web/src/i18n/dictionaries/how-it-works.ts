@@ -130,16 +130,16 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         flow: "delivery",
         title: "Leverans som passar er och era kunder",
-        lead: "Samlat till er eller direkt hem till kunden.",
-        body: ["Vi erbjuder två leveransalternativ:"],
+        lead: "Samlat till föreningen, laget eller klassen.",
+        body: ["Samlad leverans är huvudvägen. Hemleverans kan erbjudas som tillval."],
         options: [
           {
             title: "Samlad leverans till föreningen, laget eller klassen",
             body: "Vi packar produkterna sorterade per lag och säljare och skickar dem till er gemensamma leveransadress. Tydliga leveransunderlag gör det enkelt för säljarna att dela ut rätt produkter till sina kunder.",
           },
           {
-            title: "Direkt hem till kunden",
-            body: "Kunden kan också välja att få sin beställning hemskickad. Då sköter Roots packning och leverans hela vägen – och ni får färre paket att dela ut.",
+            title: "Hemleverans, när den erbjuds",
+            body: "När hemleverans är öppen kan kunden välja den i kassan och betalar då frakten. Roots sköter packning och leverans hela vägen, och ni får färre paket att dela ut.",
           },
         ],
         note: "Oavsett leveransalternativ beställer och betalar kunden direkt i webbshoppen.",
@@ -176,7 +176,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       collected: "Samlad leverans",
       collectedSub: "Sorterat per lag och säljare",
       home: "Hem till kunden",
-      homeSub: "Roots packar och skickar",
+      homeSub: "När hemleverans erbjuds",
       report: "Rapport per lag",
       teamA: "P12",
       teamB: "F11",
@@ -198,7 +198,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         icon: "payments",
         title: "Slipp hantera kundernas betalningar",
-        body: "Kunden betalar direkt i webbshoppen. Ni slipper samla in pengar, stämma av Swish och hålla reda på vem som har betalat.",
+        body: "Kunden betalar med kort direkt i webbshoppen. Ni slipper samla in pengar och hålla reda på vem som har betalat.",
       },
       {
         icon: "reminders",
@@ -212,8 +212,8 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       },
       {
         icon: "home",
-        title: "Slipp dela ut de köp som ska skickas hem",
-        body: "När kunden väljer hemleverans sköter Roots packning och leverans direkt till kunden.",
+        title: "Slipp dela ut de köp som skickas hem",
+        body: "När hemleverans erbjuds och kunden väljer den sköter Roots packning och leverans direkt till kunden.",
       },
       {
         icon: "results",
@@ -292,7 +292,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         question: "Hur får kunden sina produkter?",
         answer:
-          "Vi erbjuder samlad leverans till föreningen, laget eller klassen för utdelning av säljarna. Kunden kan också välja att få sin beställning hemskickad.",
+          "Produkterna levereras samlat till föreningen, laget eller klassen, och säljarna delar ut dem. Hemleverans kan också erbjudas. Då väljer kunden den i kassan och betalar frakten.",
       },
       {
         question: "Hur får vi överblick över resultatet?",
@@ -354,16 +354,16 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         flow: "delivery",
         title: "Delivery that suits you and your customers",
-        lead: "Collected to you or straight to the customer's door.",
-        body: ["We offer two delivery options:"],
+        lead: "Collected to the club, team or class.",
+        body: ["Collected delivery is the main route. Home delivery may be offered as an option."],
         options: [
           {
             title: "Collected delivery to the club, team or class",
             body: "We pack the products sorted by team and seller and send them to your shared delivery address. Clear delivery notes make it easy for sellers to hand out the right products to their customers.",
           },
           {
-            title: "Straight to the customer",
-            body: "The customer can also choose home delivery. Then Roots handles packing and delivery all the way – and you have fewer parcels to hand out.",
+            title: "Home delivery, when offered",
+            body: "When home delivery is open, the customer can choose it at checkout and then pays the shipping. Roots handles packing and delivery all the way, and you have fewer parcels to hand out.",
           },
         ],
         note: "Whichever option, the customer orders and pays directly in the web shop.",
@@ -400,7 +400,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       collected: "Collected delivery",
       collectedSub: "Sorted by team and seller",
       home: "To the customer",
-      homeSub: "Roots packs and ships",
+      homeSub: "When home delivery is offered",
       report: "Report per team",
       teamA: "U12",
       teamB: "G11",
@@ -422,7 +422,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         icon: "payments",
         title: "No customer payments to handle",
-        body: "The customer pays directly in the web shop. No cash to collect, no Swish to reconcile and no keeping track of who has paid.",
+        body: "The customer pays by card directly in the web shop. No money to collect and no keeping track of who has paid.",
       },
       {
         icon: "reminders",
@@ -437,7 +437,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         icon: "home",
         title: "No home deliveries to hand out",
-        body: "When the customer chooses home delivery, Roots handles packing and delivery straight to the customer.",
+        body: "When home delivery is offered and the customer chooses it, Roots handles packing and delivery straight to the customer.",
       },
       {
         icon: "results",
@@ -516,7 +516,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         question: "How does the customer get their products?",
         answer:
-          "We offer collected delivery to the club, team or class for the sellers to hand out. The customer can also choose home delivery.",
+          "The products are delivered collected to the club, team or class, and the sellers hand them out. Home delivery may also be offered. The customer then chooses it at checkout and pays the shipping.",
       },
       {
         question: "How do we get an overview of the result?",

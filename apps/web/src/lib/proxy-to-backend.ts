@@ -1,5 +1,13 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import {
+  PROXY_CLIENT_IP_HEADER,
+  PROXY_SECRET_HEADER,
+  createChainShapeSampler,
+  describeChainShape,
+  traceClientIp,
+  type ClientIpTrace,
+} from "@roots/contracts";
 
 /**
  * Hur länge vi väntar på backend innan vi ger upp. Måste vara längre än de
@@ -59,21 +67,88 @@ export function rewriteSetCookieForBrowser(cookie: string): string {
 }
 
 /**
- * Klientens IP så som den betrodda proxyn såg den.
- *
- * Plattformens edge-proxy lägger till den verkliga avsändaren sist i
- * `x-forwarded-for`, medan allt före kan vara satt av klienten själv. Sista
- * posten är därför den enda vi kan lita på. Antalet betrodda hopp kan justeras
- * med `TRUSTED_PROXY_HOPS` om deploy-topologin får fler lager.
+ * Headers som bara den här proxyn får sätta mot API:t. Det webbläsaren
+ * skickar i dem släpps aldrig igenom.
  */
-function trustedClientIp(req: NextRequest): string | null {
-  const parts = (req.headers.get("x-forwarded-for") || "")
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (parts.length === 0) return null;
-  const hops = Math.max(1, Number(process.env.TRUSTED_PROXY_HOPS) || 1);
-  return parts[Math.max(0, parts.length - hops)] ?? null;
+const CLIENT_ADDRESS_HEADERS = new Set([
+  "x-forwarded-for",
+  "x-real-ip",
+  PROXY_CLIENT_IP_HEADER,
+  PROXY_SECRET_HEADER,
+]);
+
+type EnvLike = Record<string, string | undefined>;
+
+/**
+ * Det API:t får veta om klientens adress.
+ *
+ * Adressen räknas ur kedjan i `x-forwarded-for` från höger, förbi betrodda
+ * proxyer (se `traceClientIp` i `@roots/contracts`), så att det klienten
+ * själv skrivit i headern aldrig väljs. Den skickas som enda post i
+ * `x-forwarded-for`. Är `INTERNAL_PROXY_SECRET` satt skickas den dessutom i en
+ * egen header tillsammans med hemligheten: då vet API:t att adressen kommer
+ * från webben och inte från någon som anropar API:t direkt.
+ *
+ * `TRUSTED_PROXY_HOPS` överstyr uträkningen om den är satt, och
+ * `TRUSTED_PROXY_CIDRS` lägger till betrodda proxynät.
+ */
+export function clientAddressHeaders(
+  incoming: Headers,
+  env: EnvLike = process.env
+): { headers: Record<string, string>; trace: ClientIpTrace } {
+  const trace = traceClientIp({
+    forwardedFor: incoming.get("x-forwarded-for"),
+    cfConnectingIp: incoming.get("cf-connecting-ip"),
+    trustedProxyCidrs: env.TRUSTED_PROXY_CIDRS,
+    trustedProxyHops: env.TRUSTED_PROXY_HOPS,
+  });
+
+  const headers: Record<string, string> = {};
+  if (trace.ip) headers["x-forwarded-for"] = trace.ip;
+  const secret = env.INTERNAL_PROXY_SECRET?.trim();
+  if (secret) {
+    headers[PROXY_SECRET_HEADER] = secret;
+    if (trace.ip) headers[PROXY_CLIENT_IP_HEADER] = trace.ip;
+  }
+  return { headers, trace };
+}
+
+// Modulen kan laddas en gång per rutt (/api/v1 och /api/trpc). Tillståndet
+// ligger på globalThis så att loggraden ändå kommer högst en gång per process.
+const diagnostics = ((
+  globalThis as typeof globalThis & {
+    __rootsProxyDiagnostics?: {
+      sampler: ReturnType<typeof createChainShapeSampler>;
+      warnedMissingSecret: boolean;
+    };
+  }
+).__rootsProxyDiagnostics ??= {
+  sampler: createChainShapeSampler(),
+  warnedMissingSecret: false,
+});
+
+/**
+ * Högst en rad var tionde minut om hur kedjan ser ut: antal poster, typ per
+ * post och var `cf-connecting-ip` hör hemma. Inga adresser. Raden är till för
+ * att bekräfta i driftloggen att antagandena om proxykedjan håller.
+ */
+function logChainShape(trace: ClientIpTrace, env: EnvLike = process.env): void {
+  const hasSecret = Boolean(env.INTERNAL_PROXY_SECRET?.trim());
+  if (!hasSecret && env.NODE_ENV === "production" && !diagnostics.warnedMissingSecret) {
+    diagnostics.warnedMissingSecret = true;
+    console.warn(
+      "[proxy] INTERNAL_PROXY_SECRET saknas. API:t litar då inte på adressen härifrån utan räknar själv, och spärrarna per adress kan delas av alla besökare. Sätt samma värde på webben och API:t."
+    );
+  }
+  const report = diagnostics.sampler.record(describeChainShape(trace));
+  if (report) {
+    console.info(
+      `[proxy] klientadress, kedjans form: ${JSON.stringify({
+        ...report,
+        hemlighet: hasSecret ? "satt" : "saknas",
+      })}`
+    );
+  }
 }
 
 export async function proxyRequestToBackend(
@@ -92,24 +167,24 @@ export async function proxyRequestToBackend(
       l === "content-length" ||
       l === "transfer-encoding" ||
       l === "cookie" ||
-      // Sätts om nedan från den betrodda posten — se trustedClientIp().
-      l === "x-forwarded-for" ||
-      l === "x-real-ip"
+      // Sätts om nedan, se clientAddressHeaders().
+      CLIENT_ADDRESS_HEADERS.has(l)
     ) {
       return;
     }
     headers.set(key, value);
   });
 
-  // API:et nycklar all per-IP-begränsning på den FÖRSTA posten i
-  // `x-forwarded-for` (inloggningsförsök, registrering, checkout, AI-budgetar,
-  // förhandsvisningens lösenord). Headern är inte förbjuden i fetch-specen, så
-  // en webbläsare kan sätta den själv, och plattformens proxy *lägger till*
-  // den riktiga IP:n sist i stället för att ersätta värdet. Vidarebefordrade vi
-  // headern rakt igenom räckte det alltså att räkna upp ett tal per request för
-  // att kringgå samtliga gränser. Vi skickar därför bara den betrodda posten.
-  const clientIp = trustedClientIp(req);
-  if (clientIp) headers.set("x-forwarded-for", clientIp);
+  // API:et räknar alla spärrar per adress på det som skickas här
+  // (inloggningsförsök, registrering, kassa, AI-budgetar). `x-forwarded-for`
+  // är inte förbjuden i fetch-specen, så en webbläsare kan sätta den själv.
+  // Vidarebefordrade vi headern rakt igenom räckte det att räkna upp ett tal
+  // per anrop för att kringgå samtliga gränser.
+  const client = clientAddressHeaders(req.headers);
+  for (const [name, value] of Object.entries(client.headers)) {
+    headers.set(name, value);
+  }
+  logChainShape(client.trace);
 
   const cookieHeader =
     req.headers.get("cookie") ||

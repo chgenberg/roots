@@ -51,7 +51,7 @@ exports[`GET /v1/shop/by-slug/:slug > returns full shop payload for an active se
     },
   ],
   "seller": {
-    "displayName": "Anna",
+    "displayName": "Anna A.",
     "id": "00000000-0000-0000-0000-000000000111",
     "individualGoal": 5000,
     "shopSlug": "anna-roots-2026",

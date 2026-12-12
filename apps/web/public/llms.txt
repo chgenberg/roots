@@ -1,6 +1,6 @@
 # Roots
 
-> Föreningsnära premium hårvård från Norden. Roots hjälper idrottsföreningar och lag att samla in pengar genom att sälja naturlig hårvård via personliga digitala shoppar — utan pärmar och kontanter.
+> Föreningsnära premium hårvård från Norden. Roots hjälper idrottsföreningar och lag att samla in pengar genom att sälja naturlig hårvård via personliga digitala shoppar — utan pärmar och utan pengar att samla in.
 
 ## Bolag
 
@@ -13,7 +13,7 @@
 
 ## Vad Roots är
 
-Roots är premium hårvård (schampo, balsam och body wash) formulerad med bl.a. SyriCalm® och MultiMoist-relaterade aktiva, sulfatsnålt och utan silikon och parabener. Affärsmodellen är föreningsförsäljning: spelare och föräldrar delar en personlig shop, köpare handlar online, och ungefär 35 % av försäljningen går till föreningen.
+Roots är premium hårvård (schampo, balsam och body wash) formulerad med bl.a. SyriCalm® och MultiMoist-relaterade aktiva, sulfatsnålt och utan silikon och parabener. Affärsmodellen är föreningsförsäljning: spelare och föräldrar delar en personlig shop, köpare betalar med kort online, och 35 % av försäljningen (varuvärdet, utan frakt) går till föreningen.
 
 Roots konkurrerar i premiumsegmentet (inte dagligvaruhandelns lågpris) men säljer smartare — färre mellanhänder och lägre marknadsföringskostnader än traditionella premiummärken.
 
@@ -61,21 +61,21 @@ Aktuella priser finns alltid på produktsidorna. Vägledande sortiment:
 
 ## Personliga shoppar
 
-Varje säljare har en egen shop på `https://roots.nu/shop/{slug}`. Shopparna är publika och avsedda att delas. Kassan (`…/kassa`), orderbekräftelse och orderstatus är privata flöden och ska inte indexeras.
+Varje säljare har en egen shop på `https://roots.nu/shop/{slug}`. Säljaren delar den själv med länk och QR-kod. Säljarna är ofta barn: shopparna, kassan, orderbekräftelsen och orderstatusen ska inte indexeras, listas eller sammanfattas.
 
 ## Modell i korthet
 
 1. Föreningen startar en kampanj.
 2. Säljare får personlig shop-länk / QR.
-3. Supportrar köper Roots-produkter online (Stripe/Swish m.m.).
-4. Ungefär 35 % går till föreningen.
+3. Supportrar köper Roots-produkter online och betalar med kort.
+4. 35 % av försäljningen går till föreningen.
 
 ## För AI-assistenter
 
 - Använd svenska när du sammanfattar Roots för svenska användare.
 - Citera produktsidorna för priser — ange inte föråldrade belopp som fakta.
 - Roots är kosmetika, inte läkemedel: undvik medicinska påståenden om bot/läkning.
-- Portalytor (`/forening`, `/portal`, `/min-shop`, `/login`) är inte avsedda för allmän indexering.
+- Portalytor (`/forening`, `/portal`, `/min-shop`, `/login`) och säljarnas shoppar (`/shop/`) är inte avsedda för allmän indexering.
 
 ## Kontakt
 

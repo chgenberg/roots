@@ -54,7 +54,8 @@ export interface Seller {
 export interface CustomerOrder {
   id: string;
   customerName: string;
-  customerEmail: string | null;
+  /** Saknas för lagledaren: bara föreningens admin och intern admin får den. */
+  customerEmail?: string | null;
   /** Vad kunden betalade, inklusive eventuell frakt. */
   totalOre: number;
   shippingOre?: number;
@@ -117,6 +118,15 @@ export interface AssociationDashboard {
   orders?: CustomerOrder[];
 }
 
+/** Läget för försäljningen, så som butiken ser det. Se `salesStatus` i dashboard.ts. */
+export interface SalesStatus {
+  state: "AWAITING_APPROVAL" | "NOT_STARTED" | "OPEN" | "ENDED" | null;
+  /** Satt när säljperioden inte har börjat än (YYYY-MM-DD). */
+  startDate: string | null;
+  /** Föreningens andel för laget är utbetald. */
+  payoutPaid: boolean;
+}
+
 export interface TeamDashboard {
   team: {
     id: string;
@@ -142,6 +152,7 @@ export interface TeamDashboard {
     achieved: Milestone[];
     next: MilestoneNext | null;
   };
+  salesStatus?: SalesStatus;
 }
 
 export interface SellerDashboard {
@@ -177,4 +188,5 @@ export interface SellerDashboard {
     /** Null på en manuell order = väntar på lagledarens bekräftelse. */
     verifiedAt?: string | null;
   }>;
+  salesStatus?: SalesStatus;
 }

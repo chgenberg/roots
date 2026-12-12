@@ -24,6 +24,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { captureException } from "../lib/sentry";
 import { checkRateLimit } from "../lib/rate-limit";
+import { getClientIp, ipRateKey } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 
 const log = childLogger("client-errors");
@@ -78,10 +79,7 @@ function shouldIgnore(message: string, stack?: string): boolean {
 }
 
 clientErrors.post("/client-errors", async (c) => {
-  const ip =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-    c.req.header("x-real-ip") ||
-    "unknown";
+  const ip = ipRateKey(getClientIp(c));
 
   const rate = await clientErrorRateLimit(ip);
   if (!rate.allowed) {

@@ -7,7 +7,7 @@
  * kombinationen av sessionens innehåll och frågan, inte i någon enskild rad.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
@@ -100,5 +100,42 @@ describe.skipIf(!HAS_DB)("portalens medlemslista (integration)", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { members: Array<{ email: string }> };
     expect(body.members).toHaveLength(3);
+  });
+
+  it("skickar inbjudan med en länk som säger att kontot är nytt", async () => {
+    const email = await import("../lib/email");
+    const sent: Array<{ to: string; html: string }> = [];
+    vi.spyOn(email, "getEmailSender").mockReturnValue({
+      sendEmail: async (msg: { to: string; html: string }) => {
+        sent.push({ to: msg.to, html: msg.html });
+        return { success: true, id: "test" };
+      },
+    } as unknown as ReturnType<typeof email.getEmailSender>);
+    try {
+      const sessionId = await createSession({
+        userId: ids.clubAdmin,
+        role: "CLUB_ADMIN" as never,
+        orgId: ids.org,
+        createdAt: Date.now(),
+      });
+      const csrf = (await (await app.request("/v1/csrf-token")).json()) as { token: string };
+      const invited = `e2e-inbjuden-${run}@roots-test.local`;
+      const res = await app.request("/v1/portal/members/invite", {
+        method: "POST",
+        headers: {
+          cookie: `rootsSessionId=${sessionId}`,
+          "content-type": "application/json",
+          "x-csrf-token": csrf.token,
+          "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`,
+        },
+        body: JSON.stringify({ email: invited, contactName: "Ny Medlem" }),
+      });
+      expect(res.status).toBeLessThan(300);
+      await vi.waitFor(() => expect(sent.some((m) => m.to === invited)).toBe(true));
+      const html = sent.find((m) => m.to === invited)!.html;
+      expect(html).toMatch(/\/aterstall-losenord\?token=[^"&\s]+&(amp;)?inbjudan=1/);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

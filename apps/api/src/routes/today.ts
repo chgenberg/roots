@@ -130,11 +130,14 @@ async function orgReview(): Promise<TodayRow[]> {
     .where(pendingOrgReviewWhere)
     .orderBy(asc(organizations.createdAt))
     .limit(TODAY_ITEM_LIMIT);
+  // Raden leder till föreningens kort i granskningen. Där syns varningarna
+  // (dubbletter, kontrollsiffra, bankuppgifter) som ett godkännande kräver.
   return rows.map((r) => ({
     id: r.id,
     title: r.name,
     detail: join(r.orgNumber, r.sportType),
     at: r.createdAt,
+    href: `/portal/granskning#org-${r.id}`,
     total: r.total,
   }));
 }
@@ -290,6 +293,12 @@ async function payoutsFlagged(): Promise<TodayRow[]> {
   return rows.map((p) => payoutToRow(p, p.reviewRequiredAt ?? p.createdAt));
 }
 
+/**
+ * Kampanjer där föreningen inte gjort klart: aktiva fast slutdatumet
+ * passerat, eller avslutade utan att avräkningen startats. Utan avräkning
+ * blir det ingen utbetalning. Intern admin kan göra båda stegen på
+ * /portal/utbetalningar.
+ */
 async function campaignsOverdue(now: Date): Promise<TodayRow[]> {
   const rows = await db
     .select({
@@ -302,7 +311,12 @@ async function campaignsOverdue(now: Date): Promise<TodayRow[]> {
     })
     .from(campaigns)
     .leftJoin(organizations, eq(campaigns.orgId, organizations.id))
-    .where(and(eq(campaigns.status, "ACTIVE"), lt(campaigns.endDate, stockholmDateIso(now))))
+    .where(
+      or(
+        eq(campaigns.status, "ENDED"),
+        and(eq(campaigns.status, "ACTIVE"), lt(campaigns.endDate, stockholmDateIso(now)))
+      )
+    )
     .orderBy(asc(campaigns.endDate))
     .limit(TODAY_ITEM_LIMIT);
   return rows.map((r) => ({
@@ -445,7 +459,7 @@ todayAdmin.get("/today", async (c) => {
     ["warehouseQueue", "/portal/kundordrar", warehouseQueue],
     ["orgReview", "/portal/granskning", orgReview],
     ["payoutsPending", "/portal/utbetalningar", payoutsPending],
-    ["campaignsOverdue", "/portal/klubbar", () => campaignsOverdue(now)],
+    ["campaignsOverdue", "/portal/utbetalningar", () => campaignsOverdue(now)],
     ["contactMessages", "/portal/feedback", openContactMessages],
     ["feedback", "/portal/feedback", newFeedback],
     ["interestLeads", "/portal/pipeline", interestLeads],

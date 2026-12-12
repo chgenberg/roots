@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+const SHOP_PATH_PATTERNS = ["/shop/:path*", "/en/shop/:path*"];
+const SHOP_ROBOTS_TAG = "noindex, nofollow";
+
 const nextConfig: NextConfig = {
   output: "standalone",
   // Dölj Next.js dev-indikatorn (nere till vänster) — den ska inte synas
@@ -158,6 +161,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Säljarnas butiker ska inte synas i sökmotorer (säljarna är ofta
+      // barn). robots.txt släpper in robotarna så att delningskortet byggs
+      // och `noindex` blir läst; headern gäller även när metataggen inte
+      // hinner renderas, och för allt under butiken.
+      ...SHOP_PATH_PATTERNS.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: SHOP_ROBOTS_TAG }],
+      })),
     ];
   },
   async redirects() {

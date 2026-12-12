@@ -25,6 +25,7 @@ const FULL_PROD_ENV: NodeJS.ProcessEnv = {
   // Distinkt värde: korskontrollen fäller två hemligheter som delar värde,
   // så fixturen får inte återanvända CSRF_SECRET här.
   INTERNAL_CRON_TOKEN: "cr0n0123456789abcdef0123456789abcdef0123456789ab",
+  INTERNAL_PROXY_SECRET: "pr0xy0123456789abcdef0123456789abcdef0123456789a",
   OPENAI_API_KEY: "sk-real-key",
   RESEND_API_KEY: "re_real_key",
   // MASTERPLAN_01 KC8.1: dessa adderades till RECOMMENDED_IN_PROD och
@@ -188,6 +189,18 @@ describe("checkEnv (production)", () => {
     const r = checkEnv(env, true);
     expect(r.ok).toBe(true);
     expect(r.recommendedMissing.join("\n")).toMatch(/INTERNAL_CRON_TOKEN/);
+  });
+
+  it("varnar men startar utan INTERNAL_PROXY_SECRET, och avvisar en för kort", () => {
+    const without = { ...FULL_PROD_ENV };
+    delete without.INTERNAL_PROXY_SECRET;
+    const missing = checkEnv(without, true);
+    expect(missing.ok).toBe(true);
+    expect(missing.recommendedMissing.join("\n")).toMatch(/INTERNAL_PROXY_SECRET/);
+
+    const short = checkEnv({ ...FULL_PROD_ENV, INTERNAL_PROXY_SECRET: "kort" }, true);
+    expect(short.ok).toBe(false);
+    expect(short.conflicts.join("\n")).toMatch(/INTERNAL_PROXY_SECRET är bara 4 tecken/);
   });
 
   // Korskontroller: varje variabel kan vara satt och kombinationen ändå

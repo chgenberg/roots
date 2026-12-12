@@ -342,8 +342,12 @@ function InterestForm({
           error={touched.email && email.trim() && !emailOk ? t.emailInvalid : null}
         />
 
+        {/* Spamfälla: dold för människor och hjälpmedel. Etiketten finns för
+            den som ändå når fältet, till exempel utan stilmall. */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0">
+          <label htmlFor="interest-website">{t.honeypotLabel}</label>
           <input
+            id="interest-website"
             type="text"
             name="website"
             tabIndex={-1}

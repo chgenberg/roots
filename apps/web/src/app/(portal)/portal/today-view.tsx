@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Idag — startsidan för intern admin. Backas av:
- *   GET  /v1/admin/today
- *   POST /v1/admin/organizations/:orgId/approve   (godkänn direkt i listan)
+ * Idag — startsidan för intern admin. Backas av GET /v1/admin/today.
+ *
+ * Bara läsning: varje rad leder dit saken löses. En förening godkänns i
+ * granskningen, där varningarna (dubbletter, kontrollsiffra, bankuppgifter)
+ * syns, aldrig direkt härifrån.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -28,19 +30,11 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { useToast } from "@/components/ui/toast";
 import { LoadError } from "@/components/load-error";
 import { LocaleLink } from "@/components/locale-link";
 import { apiFetch } from "@/lib/api";
 import { formatKr } from "@/lib/format";
+import { formatKrExact } from "@/lib/association-overview";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -162,13 +156,7 @@ function RowTarget({
   );
 }
 
-function GroupCard({
-  group,
-  onApprove,
-}: {
-  group: TodayGroup;
-  onApprove: (item: TodayItem) => void;
-}) {
+function GroupCard({ group }: { group: TodayGroup }) {
   const { locale } = useLocale();
   const t = portalPages.today[locale];
   const warehouse = portalPages.kundordrar[locale];
@@ -215,7 +203,11 @@ function GroupCard({
               const meta = [
                 item.detail,
                 codeLabel(group.key, item.code, t, warehouse, shared.dateLocale),
-                item.amountOre !== null ? formatKr(item.amountOre, locale) : null,
+                item.amountOre === null
+                  ? null
+                  : group.key === "payoutsPending" || group.key === "payoutsFlagged"
+                    ? formatKrExact(item.amountOre, locale)
+                    : formatKr(item.amountOre, locale),
               ].filter((part): part is string => !!part);
               return (
                 <li key={item.id} className="flex items-center gap-3 py-2.5">
@@ -237,17 +229,6 @@ function GroupCard({
                       {item.href?.startsWith("tel:") ? t.call : formatAge(item.ageHours, t)}
                     </span>
                   </RowTarget>
-                  {group.key === "orgReview" && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => onApprove(item)}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      {t.approve}
-                    </Button>
-                  )}
                 </li>
               );
             })}
@@ -273,14 +254,10 @@ function GroupCard({
 export function TodayView({ name }: { name: string }) {
   const { locale } = useLocale();
   const t = portalPages.today[locale];
-  const review = portalPages.granskning[locale];
   const shared = portalShared[locale];
-  const { toast } = useToast();
   const [data, setData] = useState<TodayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<TodayItem | null>(null);
-  const [approving, setApproving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -304,47 +281,6 @@ export function TodayView({ name }: { name: string }) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function approve() {
-    if (!confirming) return;
-    const orgId = confirming.id;
-    setApproving(true);
-    try {
-      const res = await apiFetch<{ error?: string }>(
-        `/v1/admin/organizations/${orgId}/approve`,
-        { method: "POST", body: { approved: true } }
-      );
-      if (!res.ok) {
-        toast(res.data?.error || review.updateFail, "error");
-        return;
-      }
-      toast(review.approvedToast, "success");
-      setConfirming(null);
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              total: Math.max(0, prev.total - 1),
-              groups: prev.groups.map((g) =>
-                g.key === "orgReview"
-                  ? {
-                      ...g,
-                      count: Math.max(0, g.count - 1),
-                      items: g.items.filter((i) => i.id !== orgId),
-                    }
-                  : g
-              ),
-            }
-          : prev
-      );
-      // Nästa förening i kön och rätt äldsta ålder.
-      void load();
-    } catch {
-      toast(shared.networkError, "error");
-    } finally {
-      setApproving(false);
-    }
-  }
 
   // En grupp som en nyare API-version lagt till visas först när webben har text för den.
   const groups = (data?.groups ?? []).filter((g) => g.key in GROUP_ICONS);
@@ -404,7 +340,7 @@ export function TodayView({ name }: { name: string }) {
       {open.length > 0 && (
         <div className="space-y-4">
           {open.map((group) => (
-            <GroupCard key={group.key} group={group} onApprove={setConfirming} />
+            <GroupCard key={group.key} group={group} />
           ))}
         </div>
       )}
@@ -431,40 +367,6 @@ export function TodayView({ name }: { name: string }) {
           </ul>
         </details>
       )}
-
-      <Dialog
-        open={!!confirming}
-        onOpenChange={(next) => {
-          if (!next && !approving) setConfirming(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {tFill(t.approveTitle, { name: confirming?.title ?? "" })}
-            </DialogTitle>
-            <DialogDescription>{t.approveBody}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setConfirming(null)}
-              disabled={approving}
-            >
-              {shared.cancel}
-            </Button>
-            <Button type="button" onClick={() => void approve()} disabled={approving}>
-              {approving ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-              )}
-              {t.approveConfirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

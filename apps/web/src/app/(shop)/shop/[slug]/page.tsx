@@ -475,6 +475,7 @@ export default function SellerShopPage() {
                       src={imgSrc}
                       alt={displayName}
                       fill
+                      sizes="(min-width: 640px) 160px, 128px"
                       className="object-cover"
                     />
                   </div>

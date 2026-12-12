@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { LocaleLink } from "@/components/locale-link";
 
 import { useCallback, useEffect, useState } from "react";
@@ -22,10 +21,11 @@ import {
 import { countsAsRevenue, LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 import type { TeamDashboard, CustomerOrder } from "@/types/fundraising";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
+import { SalesStatusNotice } from "@/components/sales-status-notice";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { formatKr, formatKrValue } from "@/lib/format";
+import { formatDate, formatKr, formatKrValue } from "@/lib/format";
 
 const API_URL = getBrowserApiBase();
 
@@ -33,7 +33,6 @@ export default function TeamSettlementPage() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.teamSettlement[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
 
   const [data, setData] = useState<TeamDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -142,6 +141,8 @@ export default function TeamSettlementPage() {
         </p>
       </div>
 
+      <SalesStatusNotice status={data.salesStatus} audience="team" />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
@@ -210,7 +211,9 @@ export default function TeamSettlementPage() {
               {formatKr(klarnaPaidTotal, locale)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {tFill(t.klarnaHint, { n: klarnaOrders.length })}
+              {tFill(klarnaOrders.length === 1 ? t.klarnaHintOne : t.klarnaHint, {
+                n: klarnaOrders.length,
+              })}
             </p>
           </CardContent>
         </Card>
@@ -226,7 +229,9 @@ export default function TeamSettlementPage() {
                 {formatKr(directPaidTotal, locale)}
               </p>
               <p className="text-xs text-muted-foreground">
-                {tFill(t.directHint, { n: directOrders.length })}
+                {tFill(directOrders.length === 1 ? t.directHintOne : t.directHint, {
+                  n: directOrders.length,
+                })}
               </p>
             </CardContent>
           </Card>
@@ -305,7 +310,7 @@ export default function TeamSettlementPage() {
                       {formatKr(order.totalOre, locale)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleDateString(dateLocale)}
+                      {formatDate(order.createdAt, locale)}
                     </p>
                   </div>
                 </button>

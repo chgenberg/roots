@@ -162,7 +162,7 @@ export const home: Record<Locale, HomeCopy> = {
         {
           title: "Enkel försäljning",
           description:
-            "Inga listor, inga kontanter, inga obetalda köp. Medlemmen delar. Kunden handlar. Klart.",
+            "Inga listor, inga pengar att samla in, inga obetalda köp. Medlemmen delar. Kunden handlar. Klart.",
         },
         {
           title: "För föreningar",
@@ -172,7 +172,7 @@ export const home: Record<Locale, HomeCopy> = {
         {
           title: "Vi levererar",
           description:
-            "Leverans direkt till klubben eller enskilda medlemmar. Vi fixar logistiken.",
+            "Samlad leverans till föreningen eller laget. Hemleverans kan erbjudas som tillval. Vi fixar logistiken.",
         },
       ],
       cta: "Sälj med oss",
@@ -286,7 +286,7 @@ export const home: Record<Locale, HomeCopy> = {
         {
           title: "Easy selling",
           description:
-            "No lists, no cash, no unpaid orders. The member shares. The customer buys. Done.",
+            "No lists, no money to collect, no unpaid orders. The member shares. The customer buys. Done.",
         },
         {
           title: "For clubs",
@@ -296,7 +296,7 @@ export const home: Record<Locale, HomeCopy> = {
         {
           title: "We deliver",
           description:
-            "Delivery straight to the club or to individual members. We handle the logistics.",
+            "Collected delivery to the club or team. Home delivery may be offered as an option. We handle the logistics.",
         },
       ],
       cta: "Sell with us",

@@ -13,7 +13,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { Loader2, ShoppingBag } from "lucide-react";
+import { Loader2, ShieldAlert, ShoppingBag } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
 import { GUARDIAN_CONSENT_AGE } from "@roots/contracts";
@@ -52,6 +52,11 @@ export default function SellerRegistrationPage() {
     orgName: string | null;
     orgBrand: OrgBrand | null;
   } | null>(null);
+  // "unknown" när förhandsvisningen inte gick att hämta av annat skäl än att
+  // länken saknas. Då visas formuläret ändå, och registreringen prövar länken.
+  const [invite, setInvite] = useState<"loading" | "valid" | "invalid" | "unknown">(
+    "loading"
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -59,9 +64,17 @@ export default function SellerRegistrationPage() {
       `/v1/auth/seller-invite/${encodeURIComponent(inviteToken)}`
     )
       .then((res) => {
-        if (!cancelled && res.ok) setClub(res.data);
+        if (cancelled) return;
+        if (res.ok) {
+          setClub(res.data);
+          setInvite("valid");
+        } else {
+          setInvite(res.status === 404 ? "invalid" : "unknown");
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setInvite("unknown");
+      });
     return () => {
       cancelled = true;
     };
@@ -138,8 +151,36 @@ export default function SellerRegistrationPage() {
     );
   }
 
+  if (invite === "loading") {
+    return (
+      <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
+        <CardContent className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (invite === "invalid") {
+    return (
+      <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
+        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          <ShieldAlert className="h-10 w-10 text-destructive" />
+          <h1 className="text-xl font-semibold">{t.inviteInvalidTitle}</h1>
+          <p className="text-sm text-muted-foreground">{t.inviteInvalidBody}</p>
+          <Button variant="outline" asChild className="mt-2">
+            <LocaleLink href="/login">{t.inviteInvalidLogin}</LocaleLink>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const brand = club?.orgBrand ?? null;
   const branded = Boolean(club?.orgName && brand && (brand.color || brand.logoPath));
+  const clubLine = club
+    ? [club.teamName, club.orgName].filter(Boolean).join(" · ")
+    : "";
 
   return (
     <Card
@@ -151,13 +192,16 @@ export default function SellerRegistrationPage() {
         {branded && club?.orgName ? (
           <div className="mx-auto mb-3 flex flex-col items-center gap-2">
             <ClubMark brand={brand} name={club.orgName} className="h-16 w-16" />
-            <span className="club-ink text-sm font-semibold">
-              {[club.teamName, club.orgName].filter(Boolean).join(" · ")}
-            </span>
+            <span className="club-ink text-sm font-semibold">{clubLine}</span>
           </div>
         ) : (
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100">
-            <ShoppingBag className="h-6 w-6 text-brand-700" />
+          <div className="mx-auto mb-3 flex flex-col items-center gap-2">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100">
+              <ShoppingBag className="h-6 w-6 text-brand-700" />
+            </div>
+            {clubLine ? (
+              <span className="text-sm font-semibold text-foreground">{clubLine}</span>
+            ) : null}
           </div>
         )}
         <CardTitle role="heading" aria-level={1} className="text-2xl">{t.title}</CardTitle>

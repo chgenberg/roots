@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "@roots/db";
 import {
@@ -21,19 +21,25 @@ import {
   type StripeSessionSnapshot,
 } from "../lib/payments/stripe";
 import {
+  applyStripeSessionToPendingOrder,
+  markOrderFailedFromStripe,
+  markOrderPaidFromStripe,
+  sendOrderConfirmationIfNeeded,
+} from "../lib/payments/order-payment";
+import {
   localizedProductName,
   shippingLineName,
 } from "../lib/product-i18n";
-import { getEmailSender } from "../lib/email";
-import { orderConfirmationEmail } from "../lib/email/templates";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
 import {
   issueOrderViewToken,
-  verifyOrderViewToken,
+  orderViewOutlivesToken,
+  readOrderViewToken,
 } from "../lib/order-view-tokens";
 import { checkoutCreateRateLimit } from "../lib/rate-limit";
+import { getClientIp } from "../lib/client-ip";
 import { resolveCampaignCatalog } from "../lib/campaign-catalog";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { isWithinSalesPeriod } from "../lib/shop-availability";
@@ -44,17 +50,15 @@ import {
   LOCKED_MARGIN_PERCENT,
   resolveCanonicalSiteUrl,
   shippingOreForOrder,
-  countsAsRevenue,
+  publicSellerName,
 } from "@roots/contracts";
 import { getShippingSettings } from "../lib/platform-settings";
-import { isEmailPaused } from "../lib/orchestrator/probes";
 import { stockholmDateIso } from "../lib/date";
 import { wasWebhookEventSeen, clearWebhookEventSeen } from "../lib/webhook-dedup";
 import {
   resolveUiLocale,
   uiError,
   uiErrorFill,
-  type UiLocale,
 } from "../lib/ui-locale";
 
 const log = childLogger("checkout");
@@ -64,299 +68,36 @@ export const checkout = new Hono();
 const SITE_URL = resolveCanonicalSiteUrl();
 
 /**
- * MASTERPLAN_01 KC1.7 + P2.17 (audit 2026-05-26): order-confirmation
- * måste skickas oavsett om PAID-transitionen sker via Stripe-webhook
- * eller /confirm-polling, men aldrig dubbelt — inte ens med två
- * API-replicas som race:ar på samma PAID-händelse.
+ * Får den här länken visa ordern?
  *
- * Tidigare gjordes dedup av en process-local Set vilket inte
- * skyddade mot andra processer. Nu gör vi en konditional UPDATE
- * `SET confirmation_email_sent_at = now() WHERE id = $1 AND
- * confirmation_email_sent_at IS NULL` och skickar bara mailet om
- * raden ändrades. Det är atomiskt över processer.
+ * Länken bär sitt eget utgångsdatum, 30 dagar från att den skapades. En
+ * samleverans kommer ofta senare än så, och då är länken i bekräftelsen
+ * köparens enda väg till sin order. Är datumet passerat avgör därför
+ * orderns läge: en betald order kan ses tills varorna är levererade och 30
+ * dagar till (`orderViewOutlivesToken`).
  */
-async function sendOrderConfirmationIfNeeded(
+async function canViewOrder(
   orderId: string,
-  locale: UiLocale = "sv"
-): Promise<void> {
-  const [order] = await db
-    .select()
-    .from(customerOrders)
-    .where(eq(customerOrders.id, orderId))
-    .limit(1);
-  if (!order || !order.customerEmail) return;
-  if (order.status !== "PAID" && order.status !== "CONFIRMED") return;
-  if (order.confirmationEmailSentAt) return;
-  if (isEmailPaused()) {
-    log.info({ orderId }, "Order confirmation skipped — email paused");
-    return;
-  }
-
-  // P2.17: atomisk "ta first dibs på mailet". Det är OK att vi sätter
-  // sent_at innan mailet faktiskt går iväg — alternativet (sätt efter)
-  // race:ar dubbelmail om båda replicas hinner select:a.
-  //
-  // Scout fix 2026-05-26 (DB HIGH-002): claim:en sparas så att vi vid
-  // send-failure kan rollback:a EXAKT den här claim:en (WHERE
-  // confirmation_email_sent_at = claimedAt) istället för att blint
-  // sätta NULL och clobbra en eventuell parallell successfull claim.
-  const claimedAt = new Date();
-  const claimed = await db
-    .update(customerOrders)
-    .set({ confirmationEmailSentAt: claimedAt })
-    .where(
-      and(
-        eq(customerOrders.id, orderId),
-        isNull(customerOrders.confirmationEmailSentAt)
-      )
-    )
-    .returning({ id: customerOrders.id });
-  if (claimed.length === 0) return;
-
-  const orderLines = await db
-    .select({
-      name: products.name,
-      slug: products.slug,
-      sku: products.sku,
-      qty: customerOrderLines.qty,
-      unitPriceOre: customerOrderLines.unitPriceOre,
-    })
-    .from(customerOrderLines)
-    .innerJoin(products, eq(customerOrderLines.productId, products.id))
-    .where(eq(customerOrderLines.orderId, order.id));
-
-  const [seller] = await db
-    .select()
-    .from(sellers)
-    .where(eq(sellers.id, order.sellerId))
-    .limit(1);
+  token: string | undefined
+): Promise<boolean> {
+  const link = readOrderViewToken(orderId, token);
+  if (!link) return false;
+  if (!link.expired) return true;
   try {
-    const result = await getEmailSender().sendEmail({
-      to: order.customerEmail,
-      ...orderConfirmationEmail({
-        customerName: order.customerName,
-        orderId: order.id,
-        totalOre: order.totalOre,
-        shippingOre: order.shippingOre,
-        shopSlug: seller?.shopSlug || "",
-        items: orderLines.map((l) => ({
-          name: localizedProductName(locale, {
-            slug: l.slug,
-            sku: l.sku,
-            fallback: l.name,
-          }),
-          qty: l.qty,
-          unitPriceOre: l.unitPriceOre,
-        })),
-        // P1.5: signera order-status-länken så den inte är åtkomlig
-        // för någon annan än mailmottagaren.
-        viewToken: issueOrderViewToken(order.id),
-        locale,
-      }),
-    });
-    if (!result?.success) {
-      throw new Error(result?.error || "Email provider returned success=false");
-    }
-  } catch (err) {
-    // P2.17: vid send-failure, rollback:a vår claim så att en retry
-    // kan försöka igen. Scout fix 2026-05-26 (DB HIGH-002): jämför mot
-    // exakt claimedAt så vi inte skriver över en parallell successfull
-    // claim (annars skickas mailet två gånger).
-    await db
-      .update(customerOrders)
-      .set({ confirmationEmailSentAt: null })
-      .where(
-        and(
-          eq(customerOrders.id, order.id),
-          eq(customerOrders.confirmationEmailSentAt, claimedAt)
-        )
-      )
-      .catch(() => {});
-    log.error({ err, orderId }, "Order confirmation email failed");
-  }
-
-  // Scout fix 2026-05-26 (Integration CRIT-email): tidigare hanterades
-  // sendEmail() som "lyckad" så länge den inte kastade. MockEmailSender
-  // returnerar { success: true } även när inget skickas, och Resend
-  // returnerar { success: false } vid 4xx/5xx istället för att kasta.
-  // Vi måste explicit kontrollera result.success annars rullas claim:en
-  // inte tillbaka och kunden får aldrig sitt kvitto.
-}
-
-async function markOrderPaidFromStripe(opts: {
-  order: typeof customerOrders.$inferSelect;
-  snapshot: StripeSessionSnapshot;
-  source: "stripe_webhook" | "confirm_polling";
-  header: (n: string) => string | undefined;
-}): Promise<"paid" | "already" | "mismatch"> {
-  const { order, snapshot, source, header } = opts;
-
-  if (
-    snapshot.amountTotalOre !== null &&
-    snapshot.amountTotalOre !== order.totalOre
-  ) {
-    log.error(
-      {
-        orderId: order.id,
-        stripeAmount: snapshot.amountTotalOre,
-        expectedAmount: order.totalOre,
-        source,
-      },
-      "Stripe amount mismatch — refusing PAID transition"
-    );
-    if (order.status === "PENDING") {
-      await db
-        .update(customerOrders)
-        .set({ status: "FAILED", updatedAt: new Date() })
-        .where(
-          and(
-            eq(customerOrders.id, order.id),
-            eq(customerOrders.status, "PENDING")
-          )
-        );
-    }
-    void auditLog({
-      userId: null,
-      action: "order.failed",
-      entityType: "customer_order",
-      entityId: order.id,
-      meta: {
-        ...requestContext(header),
-        reason: "stripe_amount_mismatch",
-        source,
-        stripeSessionId: snapshot.sessionId,
-        stripeAmountOre: snapshot.amountTotalOre,
-        expectedAmountOre: order.totalOre,
-        orgId: order.orgId,
-      },
-    });
-    void noteConductorEvent("order.failed", order.id);
-    return "mismatch";
-  }
-
-  if (snapshot.currency && snapshot.currency !== "SEK") {
-    log.error(
-      { orderId: order.id, currency: snapshot.currency, source },
-      "Stripe currency mismatch — refusing PAID transition"
-    );
-    return "mismatch";
-  }
-
-  const updated = await db
-    .update(customerOrders)
-    .set({
-      status: "PAID",
-      selectedPaymentMethod: snapshot.selectedPaymentMethod,
-      paidAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(eq(customerOrders.id, order.id), eq(customerOrders.status, "PENDING"))
-    )
-    .returning({ id: customerOrders.id });
-
-  if (updated.length === 0) {
-    // Vanligast är att ordern redan är betald (webhook och polling möts).
-    // Men är den stängd har kortet dragits för en order som inte finns
-    // kvar, och det får aldrig passera tyst: någon måste betala tillbaka.
-    const [current] = await db
+    const [order] = await db
       .select({
         status: customerOrders.status,
-        totalOre: customerOrders.totalOre,
-        refundedOre: customerOrders.refundedOre,
+        createdAt: customerOrders.createdAt,
+        deliveredAt: customerOrders.deliveredAt,
       })
       .from(customerOrders)
-      .where(eq(customerOrders.id, order.id))
+      .where(eq(customerOrders.id, orderId))
       .limit(1);
-    // En order som betalats och sedan återbetalats i sin helhet är stängd på
-    // rätt sätt. Larmet gäller ordrar som stängts utan att pengarna gått
-    // tillbaka.
-    const refundedInFull =
-      current?.status === "REFUNDED" && current.refundedOre >= current.totalOre;
-    if (
-      current &&
-      !countsAsRevenue(current.status) &&
-      current.status !== "PENDING" &&
-      !refundedInFull
-    ) {
-      log.error(
-        { orderId: order.id, status: current.status, source, stripeSessionId: snapshot.sessionId },
-        "Stripe reports a payment for an order that is closed — the customer has paid and must be refunded"
-      );
-      void auditLog({
-        userId: null,
-        action: "order.paid_after_closed",
-        entityType: "customer_order",
-        entityId: order.id,
-        meta: {
-          ...requestContext(header),
-          source,
-          status: current.status,
-          stripeSessionId: snapshot.sessionId,
-          stripeAmountOre: snapshot.amountTotalOre,
-          orgId: order.orgId,
-        },
-      });
-      void noteConductorEvent("order.failed", order.id);
-    }
-    return "already";
+    return !!order && orderViewOutlivesToken(order);
+  } catch (err) {
+    log.error({ err, orderId }, "could not check whether an expired order link still applies");
+    return false;
   }
-
-  void auditLog({
-    userId: null,
-    action: "order.paid",
-    entityType: "customer_order",
-    entityId: order.id,
-    meta: {
-      ...requestContext(header),
-      source,
-      stripeSessionId: snapshot.sessionId,
-      orgId: order.orgId,
-      totalOre: order.totalOre,
-      stripeAmountOre: snapshot.amountTotalOre,
-    },
-  });
-
-  sendOrderConfirmationIfNeeded(order.id, snapshot.locale).catch(() => {});
-  void noteConductorEvent("order.paid", order.id);
-  return "paid";
-}
-
-async function markOrderFailedFromStripe(opts: {
-  order: typeof customerOrders.$inferSelect;
-  snapshot: StripeSessionSnapshot;
-  source: "stripe_webhook" | "confirm_polling";
-  reason: "stripe_expired" | "stripe_payment_failed";
-  header: (n: string) => string | undefined;
-}): Promise<"failed" | "already"> {
-  const { order, snapshot, source, reason, header } = opts;
-  if (order.status !== "PENDING") return "already";
-
-  const updated = await db
-    .update(customerOrders)
-    .set({ status: "FAILED", updatedAt: new Date() })
-    .where(
-      and(eq(customerOrders.id, order.id), eq(customerOrders.status, "PENDING"))
-    )
-    .returning({ id: customerOrders.id });
-
-  if (updated.length === 0) return "already";
-
-  void noteConductorEvent("order.failed", order.id);
-  void auditLog({
-    userId: null,
-    action: "order.failed",
-    entityType: "customer_order",
-    entityId: order.id,
-    meta: {
-      ...requestContext(header),
-      reason,
-      source,
-      stripeSessionId: snapshot.sessionId,
-      orgId: order.orgId,
-    },
-  });
-  return "failed";
 }
 
 async function findOrderForStripeSession(
@@ -387,8 +128,8 @@ async function findOrderForStripeSession(
 
 checkout.post("/create", async (c) => {
   // P2.42 (audit 2026-05-26): rate-limit publika checkout-create.
-  // 60/h/IP är generöst för familjedelad WiFi men stoppar abuse.
-  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // Taket och skälet står vid checkoutCreateRateLimit.
+  const ip = getClientIp(c);
   const rl = await checkoutCreateRateLimit(ip);
   if (!rl.allowed) {
     c.header("Retry-After", String(rl.resetInSeconds));
@@ -1077,7 +818,7 @@ checkout.post("/webhook/stripe", async (c) => {
       header: (n) => c.req.header(n),
     });
 
-    if (result === "mismatch") {
+    if (result.outcome === "mismatch") {
       return c.json({ error: "Amount mismatch" }, 409);
     }
 
@@ -1098,7 +839,7 @@ checkout.get("/confirm/:orderId", async (c) => {
 
   // Samma grind som /order-status. Utan token kunde UUID:n ensam
   // flytta PENDING → PAID och ge ut en viewToken.
-  if (!verifyOrderViewToken(orderId, token)) {
+  if (!(await canViewOrder(orderId, token))) {
     log.warn(
       { orderId, hasToken: Boolean(token) },
       "confirm rejected: invalid token"
@@ -1120,24 +861,25 @@ checkout.get("/confirm/:orderId", async (c) => {
     if (order.stripeCheckoutSessionId && order.status === "PENDING") {
       try {
         const snapshot = await getCheckoutSession(order.stripeCheckoutSessionId);
-        if (snapshot.paid) {
-          const result = await markOrderPaidFromStripe({
-            order,
-            snapshot,
-            source: "confirm_polling",
-            header: (n) => c.req.header(n),
-          });
-          if (result === "paid") order.status = "PAID";
-          if (result === "mismatch") order.status = "FAILED";
-        } else if (snapshot.expired) {
-          const result = await markOrderFailedFromStripe({
-            order,
-            snapshot,
-            source: "confirm_polling",
-            reason: "stripe_expired",
-            header: (n) => c.req.header(n),
-          });
-          if (result === "failed") order.status = "FAILED";
+        const result = await applyStripeSessionToPendingOrder({
+          order,
+          snapshot,
+          source: "confirm_polling",
+          header: (n) => c.req.header(n),
+        });
+        if (result.outcome === "paid") order.status = "PAID";
+        if (result.outcome === "mismatch" || result.outcome === "expired") {
+          order.status = "FAILED";
+        }
+        if (result.outcome === "already") {
+          // Webhooken eller avstämningen hann före. Kvittot ska visa läget
+          // som det är nu, inte som det var när ordern lästes ovan.
+          const [fresh] = await db
+            .select({ status: customerOrders.status })
+            .from(customerOrders)
+            .where(eq(customerOrders.id, order.id))
+            .limit(1);
+          if (fresh) order.status = fresh.status;
         }
       } catch (stripeErr) {
         log.error({ err: stripeErr }, "Stripe confirmation check failed");
@@ -1181,7 +923,7 @@ checkout.get("/order-status/:orderId", async (c) => {
   // create + i bekräftelse-mailet. Token är HMAC(orderId|exp) så
   // den binder till en specifik order och kan inte återanvändas.
   const token = c.req.query("t");
-  if (!verifyOrderViewToken(orderId, token)) {
+  if (!(await canViewOrder(orderId, token))) {
     log.warn({ orderId, hasToken: Boolean(token) }, "order-status rejected: invalid token");
     return c.json({ error: uiError(locale, "invalidOrExpiredLink") }, 401);
   }
@@ -1222,10 +964,14 @@ checkout.get("/order-status/:orderId", async (c) => {
       status: order.status,
       totalOre: order.totalOre,
       shippingOre: order.shippingOre,
+      // Vad som gått tillbaka till kortet, hel eller delvis återbetalning.
+      refundedOre: order.refundedOre,
+      refundedAt: order.refundedAt,
+      paidAt: order.paidAt,
       customerName: order.customerName?.split(" ")[0] || null,
       deliveryType: order.deliveryType,
       createdAt: order.createdAt,
-      sellerName: seller?.displayName || null,
+      sellerName: publicSellerName(seller?.displayName) || null,
       shopSlug: seller?.shopSlug || null,
       items: lines.map((l) => ({
         name: localizedProductName(locale, {

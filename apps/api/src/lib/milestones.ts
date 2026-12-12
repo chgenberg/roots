@@ -214,27 +214,32 @@ interface MilestoneGoalContext {
 
 function isHalfwayAchieved(
   totalSalesOre: number,
-  orderCount: number,
+  packageCount: number,
   ctx: MilestoneGoalContext
 ): boolean {
-  if (ctx.goalPackages) return orderCount >= ctx.goalPackages / 2;
+  if (ctx.goalPackages) return packageCount >= ctx.goalPackages / 2;
   if (ctx.goalOre) return totalSalesOre >= ctx.goalOre / 2;
   return false;
 }
 
 function isGoalReached(
   totalSalesOre: number,
-  orderCount: number,
+  packageCount: number,
   ctx: MilestoneGoalContext
 ): boolean {
-  if (ctx.goalPackages) return orderCount >= ctx.goalPackages;
+  if (ctx.goalPackages) return packageCount >= ctx.goalPackages;
   if (ctx.goalOre) return totalSalesOre >= ctx.goalOre;
   return false;
 }
 
+/**
+ * `packageCount` är antal sålda paket, inte antal ordrar: en order kan
+ * innehålla flera paket, eller bara lösa flaskor. Delmålen heter "5 paket
+ * sålda" och ska räkna just det.
+ */
 export function getAchievedMilestones(
   totalSalesOre: number,
-  orderCount: number,
+  packageCount: number,
   goalOre?: number,
   goalPackages?: number,
   locale: UiLocale = "sv"
@@ -245,16 +250,16 @@ export function getAchievedMilestones(
 
   for (const def of MILESTONE_DEFS) {
     const m = localizeMilestone(def, locale);
-    if (m.id === "first_sale" && orderCount >= 1) {
+    if (m.id === "first_sale" && totalSalesOre >= 1) {
       achieved.push(m);
     } else if (
       m.id === "halfway" &&
-      isHalfwayAchieved(totalSalesOre, orderCount, ctx)
+      isHalfwayAchieved(totalSalesOre, packageCount, ctx)
     ) {
       achieved.push(m);
     } else if (
       m.id === "goal_reached" &&
-      isGoalReached(totalSalesOre, orderCount, ctx)
+      isGoalReached(totalSalesOre, packageCount, ctx)
     ) {
       achieved.push(m);
     } else if (
@@ -266,7 +271,7 @@ export function getAchievedMilestones(
     } else if (
       !specialIds.has(m.id) &&
       m.thresholdPackages &&
-      orderCount >= m.thresholdPackages
+      packageCount >= m.thresholdPackages
     ) {
       achieved.push(m);
     }
@@ -277,14 +282,14 @@ export function getAchievedMilestones(
 
 export function getNextMilestone(
   totalSalesOre: number,
-  orderCount: number,
+  packageCount: number,
   goalOre?: number,
   goalPackages?: number,
   locale: UiLocale = "sv"
 ): { id: string; label: string; remaining: string } | null {
   const achieved = getAchievedMilestones(
     totalSalesOre,
-    orderCount,
+    packageCount,
     goalOre,
     goalPackages,
     locale
@@ -307,7 +312,7 @@ export function getNextMilestone(
     if (m.id === "halfway") {
       if (ctx.goalPackages) {
         const target = Math.ceil(ctx.goalPackages / 2);
-        const remaining = target - orderCount;
+        const remaining = target - packageCount;
         if (remaining > 0) {
           return {
             id: m.id,
@@ -330,7 +335,7 @@ export function getNextMilestone(
 
     if (m.id === "goal_reached") {
       if (ctx.goalPackages) {
-        const remaining = ctx.goalPackages - orderCount;
+        const remaining = ctx.goalPackages - packageCount;
         if (remaining > 0) {
           return {
             id: m.id,
@@ -362,7 +367,7 @@ export function getNextMilestone(
       }
     }
     if (m.thresholdPackages) {
-      const remaining = m.thresholdPackages - orderCount;
+      const remaining = m.thresholdPackages - packageCount;
       if (remaining > 0) {
         return {
           id: m.id,

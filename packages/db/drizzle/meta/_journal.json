@@ -232,6 +232,13 @@
       "when": 1792505000000,
       "tag": "0032_team_invite_email_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792508000000,
+      "tag": "0033_payout_details_and_review",
+      "breakpoints": true
     }
   ]
 }

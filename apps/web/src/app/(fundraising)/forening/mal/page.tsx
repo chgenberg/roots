@@ -6,22 +6,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Target, Loader2, Check, X, Pencil } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
-import type { AssociationDashboard, Campaign, Team } from "@/types/fundraising";
-import { getBrowserApiBase } from "@/lib/api-base";
-import { apiFetch, rootsFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { formatKr } from "@/lib/format";
+import {
+  currentCampaign,
+  fetchAssociationOverview,
+  goalProgress,
+  teamsInCampaign,
+  type AssociationOverview,
+  type OverviewTeam,
+} from "@/lib/association-overview";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 
-const API_URL = getBrowserApiBase();
+type Team = OverviewTeam;
 
 export default function GoalsPage() {
   const { locale } = useLocale();
   const t = fundraisingPages.goals[locale];
   const c = fundraisingPages.common[locale];
+  const o = associationFinance.overview[locale];
   const dateLocale = appCommon[locale].dateLocale;
-  const [data, setData] = useState<AssociationDashboard | null>(null);
+  // Samma kampanj, mål och försäljning som översikten och statistiken visar.
+  const [data, setData] = useState<AssociationOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
@@ -32,9 +41,10 @@ export default function GoalsPage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await rootsFetch(`${API_URL}/v1/dashboard/association`);
-      if (res.ok) {
-        setData(await res.json());
+      const next = await fetchAssociationOverview();
+      if (next) {
+        setData(next);
+        setError(null);
       } else {
         setError(t.loadFailed);
       }
@@ -50,8 +60,12 @@ export default function GoalsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const campaign = data?.campaigns?.find((camp: Campaign) => camp.status === "ACTIVE");
-  const teams = data?.teams || [];
+  const shown = currentCampaign(data);
+  // Mål går att ändra så länge kampanjen inte är avslutad.
+  const campaign = shown && (shown.status === "ACTIVE" || shown.status === "DRAFT") ? shown : null;
+  const teams = teamsInCampaign(data, shown?.id).sort((a, b) =>
+    a.name.localeCompare(b.name, "sv")
+  );
 
   function startEdit(team: Team) {
     setEditingTeamId(team.id);
@@ -83,7 +97,7 @@ export default function GoalsPage() {
             teamId,
             campaignId: campaign.id,
             goalValue: parsed,
-            goalType: campaign.goalType,
+            goalType: campaign.goal.type,
           },
         }
       );
@@ -121,13 +135,13 @@ export default function GoalsPage() {
     );
   }
 
-  const isPackageGoal = campaign?.goalType === "PACKAGES";
+  const goal = shown?.goal ?? null;
+  const isPackageGoal = goal?.type === "PACKAGES";
   const goalUnit = isPackageGoal ? c.packages : c.kr;
-  const totalDistributed = teams.reduce(
-    (sum: number, team: Team) => sum + (team.goalValue || 0),
-    0
-  );
-  const campaignGoal = campaign?.goalValue ?? 0;
+  const totalDistributed = goal?.teamGoalsTotal ?? 0;
+  // Föreningens mål är kampanjens mål, eller lagens mål ihop när kampanjen
+  // inte har något eget. Samma tal som på översikten och i statistiken.
+  const campaignGoal = goal?.value ?? 0;
   const remaining = Math.max(0, campaignGoal - totalDistributed);
   const overshoot = Math.max(0, totalDistributed - campaignGoal);
 
@@ -151,12 +165,12 @@ export default function GoalsPage() {
         </Card>
       )}
 
-      {campaign && (
+      {shown && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Target className="h-4 w-4" />
-              {campaign.name}
+              {shown.name}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -164,12 +178,13 @@ export default function GoalsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">{t.totalGoal}</p>
                 <p className="text-xl font-bold">
-                  {campaign.goalValue != null
-                    ? isPackageGoal
-                      ? `${campaign.goalValue} ${c.packages}`
-                      : `${campaign.goalValue.toLocaleString(dateLocale)} ${c.kr}`
+                  {campaignGoal > 0
+                    ? `${campaignGoal.toLocaleString(dateLocale)} ${goalUnit}`
                     : "–"}
                 </p>
+                {goal?.source === "TEAMS" && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">{o.goalFromTeams}</p>
+                )}
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">{t.distributed}</p>
@@ -202,16 +217,10 @@ export default function GoalsPage() {
       <div className="space-y-3">
         {teams.map((team: Team) => {
           const progress =
-            team.goalValue > 0
-              ? Math.min(
-                  100,
-                  Math.round(
-                    isPackageGoal
-                      ? (team.orderCount / team.goalValue) * 100
-                      : (team.totalSalesOre / (team.goalValue * 100)) * 100
-                  )
-                )
-              : 0;
+            goalProgress(
+              { type: isPackageGoal ? "PACKAGES" : "AMOUNT", value: team.goalValue },
+              team
+            ) ?? 0;
 
           const isEditing = editingTeamId === team.id;
           const isSaving = savingTeamId === team.id;
@@ -225,7 +234,7 @@ export default function GoalsPage() {
                     <p className="text-sm text-muted-foreground">
                       {isPackageGoal
                         ? `${team.orderCount || 0} ${c.packages}`
-                        : formatKr(team.totalSalesOre, locale)}
+                        : formatKr(team.salesOre, locale)}
                       {!isEditing &&
                         team.goalValue > 0 &&
                         (isPackageGoal

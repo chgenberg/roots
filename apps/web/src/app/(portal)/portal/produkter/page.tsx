@@ -15,9 +15,9 @@ import {
 } from "@/lib/product-catalog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ShoppingCart, Minus, Plus } from "lucide-react";
 import { LocaleLink } from "@/components/locale-link";
+import { ClubOrdersClosedNotice } from "@/components/club-orders-closed-notice";
+import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import type { Locale } from "@/i18n/config";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
@@ -73,10 +73,14 @@ function fallbackProducts(
 }
 
 export default function ProdukterPortalPage() {
-  const { locale, href } = useLocale();
+  // Sortimentet visas som katalog. Härifrån lades tidigare klubbens
+  // beställningar; nu går all försäljning via föreningsförsäljningen.
+  const portalUser = usePortalUser();
+  const isClubRole =
+    portalUser.role === "CLUB_ADMIN" || portalUser.role === "CLUB_MEMBER";
+  const { locale } = useLocale();
   const t = portalPages.produkter[locale];
   const shared = portalShared[locale];
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [products, setProducts] = useState<PortalProductCard[]>(() =>
     fallbackProducts(t)
   );
@@ -122,24 +126,8 @@ export default function ProdukterPortalPage() {
     return saving;
   }, [products]);
 
-  function updateQty(sku: string, delta: number) {
-    setQuantities((prev) => {
-      const current = prev[sku] || 0;
-      const next = Math.max(0, current + delta);
-      return { ...prev, [sku]: next };
-    });
-  }
-
-  const totalItems = Object.values(quantities).reduce((a, b) => a + b, 0);
-  const totalPrice = products.reduce(
-    (sum, p) => sum + p.price * (quantities[p.sku] || 0),
-    0
-  );
-
   return (
-    <div
-      className={`page-enter space-y-6 ${totalItems > 0 ? "pb-28 sm:pb-32" : ""}`}
-    >
+    <div className="page-enter space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
@@ -155,9 +143,10 @@ export default function ProdukterPortalPage() {
         </Button>
       </div>
 
+      {isClubRole && <ClubOrdersClosedNotice />}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => {
-          const qty = quantities[p.sku] || 0;
           return (
             <Card
               key={p.sku}
@@ -198,69 +187,11 @@ export default function ProdukterPortalPage() {
                   </p>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{p.desc}</p>
-
-                <div className="mt-4 flex items-center gap-3">
-                  <div className="flex items-center rounded-lg border border-border">
-                    <button
-                      type="button"
-                      onClick={() => updateQty(p.sku, -1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-l-lg text-muted-foreground transition-colors hover:bg-brand-50"
-                      disabled={qty === 0}
-                      aria-label={locale === "en" ? "Decrease quantity" : "Minska antal"}
-                    >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <Input
-                      value={qty}
-                      readOnly
-                      aria-label={locale === "en" ? "Quantity" : "Antal"}
-                      className="h-8 w-12 border-x border-y-0 rounded-none text-center text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateQty(p.sku, 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:bg-brand-50"
-                      aria-label={locale === "en" ? "Increase quantity" : "Öka antal"}
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
               </CardContent>
             </Card>
           );
         })}
       </div>
-
-      {totalItems > 0 && (
-        <Card className="sticky bottom-6 border-0 bg-inverse-surface text-inverse-on-surface shadow-xl">
-          <CardContent className="flex items-center justify-between p-5">
-            <div className="flex items-center gap-3">
-              <ShoppingCart className="h-5 w-5" />
-              <div>
-                <p className="font-semibold">
-                  {tFill(totalItems === 1 ? t.cartOne : t.cartMany, {
-                    count: totalItems,
-                  })}
-                </p>
-                <p className="text-sm text-inverse-on-surface/70">
-                  {tFill(t.cartTotal, {
-                    amount: totalPrice.toLocaleString(shared.dateLocale),
-                  })}
-                </p>
-              </div>
-            </div>
-            <Button
-              className="bg-white text-neutral-900 shadow-sm hover:bg-neutral-100"
-              onClick={() => {
-                window.location.href = href("/portal/bestallningar");
-              }}
-            >
-              {t.goToOrder}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

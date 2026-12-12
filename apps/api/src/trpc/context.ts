@@ -1,5 +1,6 @@
 import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
 import { getSession, SESSION_COOKIE_NAME } from "../lib/session";
+import { clientIpFromHeaders, UNKNOWN_CLIENT_IP } from "../lib/client-ip";
 import {
   resolveUiLocaleFromHeaders,
   type UiLocale,
@@ -33,8 +34,7 @@ export async function createContext(
   const cookies = parseCookies(cookieHeader);
   const sessionId = cookies[SESSION_COOKIE_NAME] || null;
   const ip =
-    opts.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
+    clientIpFromHeaders((name) => opts.req.headers.get(name)) ?? UNKNOWN_CLIENT_IP;
   const locale = resolveUiLocaleFromHeaders((n) => opts.req.headers.get(n));
 
   if (!sessionId) {

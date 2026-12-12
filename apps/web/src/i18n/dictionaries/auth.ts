@@ -81,7 +81,7 @@ export const auth = {
       sentDescription:
         "Finns det ett konto på {email} har vi skickat en länk dit. Den fungerar i en timme.",
       noMailHint:
-        "Hittar du inget mail: titta i skräpposten, eller kontakta oss på",
+        "Hittar du inget mejl: titta i skräpposten, eller kontakta oss på",
       errorGeneric: "Något gick fel. Försök igen.",
       errorServer: "Kunde inte nå servern. Försök igen.",
     },
@@ -123,6 +123,15 @@ export const auth = {
       doneTitle: "Lösenordet är bytt",
       doneDescription:
         "Du loggades ut från alla enheter. Vi skickar dig till inloggningen.",
+      inviteMetaTitle: "Välj lösenord",
+      inviteTitle: "Välj lösenord till ditt konto",
+      inviteDescription:
+        "Du har blivit inbjuden till Roots. Välj ett lösenord på minst {minLength} tecken.",
+      inviteMissingDescription:
+        "Öppna länken i inbjudan igen. Har den gått ut, be den som bjöd in dig om en ny.",
+      inviteDoneTitle: "Kontot är klart",
+      inviteDoneDescription:
+        "Lösenordet är sparat. Vi skickar dig till inloggningen.",
       loginNow: "Logga in nu",
       errorTooShort: "Lösenordet måste vara minst {minLength} tecken.",
       errorMismatch: "Lösenorden matchar inte.",
@@ -145,6 +154,15 @@ export const auth = {
       doneTitle: "Password updated",
       doneDescription:
         "You've been signed out on all devices. Redirecting you to sign in…",
+      inviteMetaTitle: "Choose a password",
+      inviteTitle: "Choose a password for your account",
+      inviteDescription:
+        "You have been invited to Roots. Choose a password of at least {minLength} characters.",
+      inviteMissingDescription:
+        "Open the link in the invitation again. If it has expired, ask the person who invited you for a new one.",
+      inviteDoneTitle: "Your account is ready",
+      inviteDoneDescription:
+        "Your password has been saved. Redirecting you to sign in…",
       loginNow: "Sign in now",
       errorTooShort: "Password must be at least {minLength} characters.",
       errorMismatch: "Passwords do not match.",
@@ -301,7 +319,8 @@ export const auth = {
       title: "Gå med som säljare",
       description: "Skapa ditt konto och få din personliga shop direkt",
       displayName: "Ditt namn",
-      displayNameDescription: "Visas som säljarnamn i din shop.",
+      displayNameDescription:
+        "Butiken visar ditt förnamn och första bokstaven i efternamnet, till exempel Maja L.",
       displayNamePlaceholder: "Förnamn Efternamn",
       email: "E-post",
       emailPlaceholder: "din@epost.se",
@@ -337,13 +356,18 @@ export const auth = {
       goToDashboard: "Gå till min dashboard",
       errorGeneric: "Något gick fel. Försök igen.",
       errorServer: "Kunde inte nå servern. Försök igen.",
+      inviteInvalidTitle: "Länken gäller inte",
+      inviteInvalidBody:
+        "Den här inbjudningslänken gäller inte längre. Be din lagledare om en ny länk.",
+      inviteInvalidLogin: "Har du redan konto? Logga in",
     },
     en: {
       title: "Join as a seller",
       description:
         "Create your account and get your personal shop straight away",
       displayName: "Your name",
-      displayNameDescription: "Shown as your seller name in your shop.",
+      displayNameDescription:
+        "Your shop shows your first name and the first letter of your surname, for example Maja L.",
       displayNamePlaceholder: "First name Last name",
       email: "Email",
       emailPlaceholder: "you@email.com",
@@ -379,6 +403,10 @@ export const auth = {
       goToDashboard: "Go to my dashboard",
       errorGeneric: "Something went wrong. Please try again.",
       errorServer: "Could not reach the server. Please try again.",
+      inviteInvalidTitle: "This link is no longer valid",
+      inviteInvalidBody:
+        "This invite link no longer works. Ask your team leader for a new link.",
+      inviteInvalidLogin: "Already have an account? Sign in",
     },
   },
 
@@ -396,8 +424,11 @@ export const auth = {
       password: "Välj lösenord",
       passwordPlaceholder: "Minst 12 tecken",
       submit: "Skapa lagansvarig-konto",
-      legalNote:
-        "Genom att fortsätta godkänner du Roots användarvillkor och personuppgiftspolicy.",
+      legalNoteBefore: "Genom att fortsätta godkänner du Roots ",
+      termsLink: "villkor",
+      legalNoteMiddle: " och ",
+      privacyLink: "integritetspolicy",
+      legalNoteAfter: ".",
       welcome: "Välkommen, {name}!",
       successBody:
         "Ditt lag {teamName} är skapat. Du skickas vidare till lagets dashboard…",
@@ -426,8 +457,11 @@ export const auth = {
       password: "Choose a password",
       passwordPlaceholder: "At least 12 characters",
       submit: "Create team leader account",
-      legalNote:
-        "By continuing you accept Roots' terms of use and privacy policy.",
+      legalNoteBefore: "By continuing you accept Roots' ",
+      termsLink: "terms",
+      legalNoteMiddle: " and ",
+      privacyLink: "privacy policy",
+      legalNoteAfter: ".",
       welcome: "Welcome, {name}!",
       successBody:
         "Your team {teamName} has been created. Taking you to the team dashboard…",

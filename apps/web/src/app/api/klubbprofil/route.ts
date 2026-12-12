@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveClientIp } from "@roots/contracts";
 import { BrandError, readClubBrand } from "@/lib/club-brand/scrape";
 
 export const runtime = "nodejs";
@@ -9,9 +10,8 @@ const MAX_PER_WINDOW = 30;
 const hits = new Map<string, number[]>();
 
 /**
- * Spärr per adress. Den bygger på en header som avsändaren själv kan sätta,
- * så den håller bara mot den som inte försöker. Taket som inte går att kringgå
- * ligger i readClubBrand och räknar riktiga uppslag, oavsett vem som frågar.
+ * Spärr per adress, i minnet per process. Taket som gäller hela sajten ligger
+ * i readClubBrand och räknar riktiga uppslag, oavsett vem som frågar.
  */
 function limited(ip: string): boolean {
   const now = Date.now();
@@ -25,7 +25,13 @@ function limited(ip: string): boolean {
 /** Namn, färg och logga från en förenings webbplats — förhandsvisningen på /prova och föreningens profil när en klubb skapas. */
 export async function GET(request: Request) {
   const site = new URL(request.url).searchParams.get("webb") ?? "";
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "okänd";
+  const ip =
+    resolveClientIp({
+      forwardedFor: request.headers.get("x-forwarded-for"),
+      cfConnectingIp: request.headers.get("cf-connecting-ip"),
+      trustedProxyCidrs: process.env.TRUSTED_PROXY_CIDRS,
+      trustedProxyHops: process.env.TRUSTED_PROXY_HOPS,
+    }) ?? "okänd";
   if (limited(ip)) {
     return NextResponse.json({ ok: false, error: "limited" }, { status: 429 });
   }

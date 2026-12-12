@@ -6,6 +6,7 @@ import { TrendingUp, Wallet, CalendarDays } from "lucide-react";
 import { portalFetch } from "@/lib/portal-api";
 import { incomeResponseSchema } from "@roots/contracts";
 import { LoadError } from "@/components/load-error";
+import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -32,6 +33,12 @@ export default function IntakterPage() {
   const t = portalPages.intakter[locale];
   const shared = portalShared[locale];
   const monthNames = shared.months;
+  // Intern admin och säljchef ser kortförsäljningen i hela plattformen:
+  // det köparna betalat, inte vad Roots har kvar efter föreningarnas andel.
+  // Klubbroller ser klubbens egna äldre beställningar.
+  const user = usePortalUser();
+  const isPlatform =
+    user.role === "INTERNAL_ADMIN" || user.role === "SALES_ADMIN";
 
   const [months, setMonths] = useState<MonthRow[]>([]);
   const [totalEarnedOre, setTotalEarnedOre] = useState<number | null>(null);
@@ -75,7 +82,9 @@ export default function IntakterPage() {
   const header = (
     <div>
       <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
+      <p className="mt-1 text-pretty text-sm text-muted-foreground">
+        {isPlatform ? t.subtitlePlatform : t.subtitle}
+      </p>
     </div>
   );
 
@@ -101,7 +110,9 @@ export default function IntakterPage() {
                 <p className="text-2xl font-bold">
                   {totalEarned.toLocaleString(shared.dateLocale)} {shared.kr}
                 </p>
-                <p className="text-xs text-muted-foreground">{t.totalEarned}</p>
+                <p className="text-xs text-muted-foreground">
+                  {isPlatform ? t.totalSold : t.totalEarned}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -132,7 +143,7 @@ export default function IntakterPage() {
             </p>
           ) : months.length === 0 ? (
             <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-              {t.empty}
+              {isPlatform ? t.emptyPlatform : t.empty}
             </p>
           ) : (
             <div className="mt-4 space-y-4">
@@ -146,7 +157,16 @@ export default function IntakterPage() {
                     <div>
                       <p className="font-medium">{m.month}</p>
                       <p className="text-xs text-muted-foreground">
-                        {tFill(t.ordersCount, { count: m.orders })}
+                        {tFill(
+                          isPlatform
+                            ? m.orders === 1
+                              ? t.paidOrdersCountOne
+                              : t.paidOrdersCount
+                            : m.orders === 1
+                              ? t.ordersCountOne
+                              : t.ordersCount,
+                          { count: m.orders }
+                        )}
                       </p>
                     </div>
                   </div>

@@ -579,6 +579,135 @@ const ERRORS = {
   demoCannotEndCampaigns: { sv: "Demo-konton kan inte avsluta kampanjer.", en: "Demo accounts cannot end campaigns." },
   campaignCannotEndStatusPrefix: { sv: "Kampanjen kan inte avslutas i status ", en: "The campaign cannot be ended in status " },
   couldNotEndCampaign: { sv: "Kunde inte avsluta kampanjen.", en: "Could not end the campaign." },
+  // Bankuppgifter, avräkningsnota, avslut från portalen och avvisning (spår D).
+  campaignNotPastEndDate: {
+    sv: "Kampanjens slutdatum har inte passerat. Föreningen kan avsluta den själv när den vill.",
+    en: "The campaign's end date has not passed. The club can end it themselves at any time.",
+  },
+  statementNotAvailable: {
+    sv: "Avräkningsnotan finns när kampanjen är avslutad.",
+    en: "The payout statement is available once the campaign has ended.",
+  },
+  statementFailed: {
+    sv: "Kunde inte skapa avräkningsnotan.",
+    en: "Could not create the payout statement.",
+  },
+  payoutMethodInvalid: {
+    sv: "Välj bankgiro, plusgiro eller bankkonto.",
+    en: "Choose bankgiro, plusgiro or bank account.",
+  },
+  payoutHolderRequired: {
+    sv: "Ange kontohavare, till exempel föreningens namn.",
+    en: "Enter the account holder, for example the club's name.",
+  },
+  payoutBankgiroInvalid: {
+    sv: "Bankgironumret stämmer inte. Det har 7 eller 8 siffror. Kontrollera att du skrivit rätt.",
+    en: "The bankgiro number is not valid. It has 7 or 8 digits. Check that you typed it correctly.",
+  },
+  payoutPlusgiroInvalid: {
+    sv: "Plusgironumret stämmer inte. Det har 2 till 8 siffror. Kontrollera att du skrivit rätt.",
+    en: "The plusgiro number is not valid. It has 2 to 8 digits. Check that you typed it correctly.",
+  },
+  payoutClearingInvalid: {
+    sv: "Clearingnumret ska ha 4 siffror, eller 5 om det börjar på 8.",
+    en: "The clearing number must have 4 digits, or 5 if it starts with 8.",
+  },
+  payoutAccountInvalid: {
+    sv: "Kontonumret ska ha 5 till 12 siffror, utan clearingnummer.",
+    en: "The account number must have 5 to 12 digits, without the clearing number.",
+  },
+  payoutDetailsLocked: {
+    sv: "Bankuppgifterna är låsta. Mejla hej@roots.nu så hjälper vi er att byta.",
+    en: "The bank details are locked. Email hej@roots.nu and we will help you change them.",
+  },
+  orgNumberLocked: {
+    sv: "Organisationsnumret är låst sedan föreningen godkändes. Mejla hej@roots.nu så hjälper vi er att byta.",
+    en: "The company registration number is locked since the club was approved. Email hej@roots.nu and we will help you change it.",
+  },
+  orgNumberChecksum: {
+    sv: "Organisationsnumret stämmer inte. Det har tio siffror och skrivs NNNNNN-NNNN. Kontrollera att du skrivit rätt.",
+    en: "The company registration number is not valid. It has ten digits, written NNNNNN-NNNN. Check that you typed it correctly.",
+  },
+  couldNotFetchPayoutDetails: {
+    sv: "Kunde inte hämta bankuppgifterna.",
+    en: "Could not load the bank details.",
+  },
+  couldNotSavePayoutDetails: {
+    sv: "Kunde inte spara bankuppgifterna.",
+    en: "Could not save the bank details.",
+  },
+  demoCannotChangePayoutDetails: {
+    sv: "Demokontot kan inte ändra en förenings uppgifter. Logga in med ditt eget adminkonto.",
+    en: "The demo account cannot change a club's details. Sign in with your own admin account.",
+  },
+  changeReasonRequired: {
+    sv: "Skriv varför uppgiften ändras (3–500 tecken).",
+    en: "Write why the detail is being changed (3–500 characters).",
+  },
+  rejectReasonRequired: {
+    sv: "Skriv en kort motivering till föreningen (5–500 tecken).",
+    en: "Write a short reason for the club (5–500 characters).",
+  },
+  orgNotInReview: {
+    sv: "Föreningen väntar inte på granskning.",
+    en: "The club is not waiting for review.",
+  },
+  demoCannotRejectOrganizations: {
+    sv: "Demokontot kan inte avvisa föreningar. Logga in med ditt eget adminkonto.",
+    en: "The demo account cannot reject clubs. Sign in with your own admin account.",
+  },
+  demoCannotApproveOrganizations: {
+    sv: "Demokontot kan inte godkänna föreningar eller återkalla ett godkännande. Logga in med ditt eget adminkonto.",
+    en: "The demo account cannot approve clubs or revoke an approval. Sign in with your own admin account.",
+  },
+  orgResubmitNeedsChange: {
+    sv: "Inget har ändrats. Rätta det som står i Roots motivering och spara igen, så tittar vi på det.",
+    en: "Nothing has changed. Correct what Roots' reason refers to and save again, and we will look at it.",
+  },
+  deliveryAddressIncomplete: {
+    sv: "Fyll i gatuadress, postnummer (fem siffror) och ort.",
+    en: "Fill in street address, postcode (five digits) and town.",
+  },
+  deliveryAddressNoAdmin: {
+    sv: "Föreningen har ingen administratör att spara adressen på.",
+    en: "The club has no administrator to save the address on.",
+  },
+  couldNotSaveDeliveryAddress: {
+    sv: "Kunde inte spara leveransadressen.",
+    en: "Could not save the delivery address.",
+  },
+  campaignNotEditable: {
+    sv: "Kampanjen är avslutad och kan inte ändras.",
+    en: "The campaign has ended and cannot be changed.",
+  },
+  campaignEndDateNotPast: {
+    sv: "Slutdatum kan inte ligga före i dag. Vill ni avsluta kampanjen gör ni det under Avräkning.",
+    en: "The end date cannot be before today. To end the campaign, use Payout statement.",
+  },
+  campaignGoalInvalid: {
+    sv: "Målet måste vara ett heltal, noll eller mer.",
+    en: "The goal must be a whole number, zero or more.",
+  },
+  campaignHomeDeliveryUnavailable: {
+    sv: "Hemleverans går inte att välja förrän Roots har satt fraktavgiften. Välj samlad leverans till föreningen.",
+    en: "Home delivery cannot be chosen until Roots has set the shipping fee. Choose delivery to the club.",
+  },
+  couldNotUpdateCampaign: {
+    sv: "Kunde inte spara kampanjen.",
+    en: "Could not save the campaign.",
+  },
+  inviteResendWaitMinute: {
+    sv: "Inbjudan skickades nyss. Vänta en minut innan du skickar igen.",
+    en: "The invitation was just sent. Wait a minute before sending it again.",
+  },
+  couldNotFetchInvites: {
+    sv: "Kunde inte hämta inbjudningarna.",
+    en: "Could not load the invitations.",
+  },
+  couldNotFetchOverview: {
+    sv: "Kunde inte hämta föreningens översikt.",
+    en: "Could not load the club overview.",
+  },
   demoCannotChangeTeamGoals: { sv: "Demo-konton kan inte ändra lagmål.", en: "Demo accounts cannot change team goals." },
   teamIdAndCampaignIdRequired: { sv: "teamId och campaignId krävs", en: "teamId and campaignId are required" },
   goalValuePositive: { sv: "goalValue måste vara ett positivt tal", en: "goalValue must be a positive number" },
@@ -600,11 +729,11 @@ const ERRORS = {
   noRowsToImport: { sv: "Inga rader att importera.", en: "No rows to import." },
   max2000ImportRows: { sv: "Max 2000 rader per import.", en: "Maximum 2000 rows per import." },
   couldNotImportSellers: { sv: "Kunde inte importera säljare.", en: "Could not import sellers." },
-  demoCannotRotateInviteTokens: { sv: "Demoläget kan inte rotera riktiga invite-tokens.", en: "Demo mode cannot rotate real invite tokens." },
+  demoCannotRotateInviteTokens: { sv: "I demoläget går det inte att byta inbjudningslänk.", en: "The invite link cannot be replaced in demo mode." },
   couldNotFetchInviteLink: { sv: "Kunde inte hämta inbjudningslänken just nu.", en: "Could not fetch the invitation link right now." },
   expiresInDaysRange: { sv: "expiresInDays måste vara 0–365 (0 = ingen utgång).", en: "expiresInDays must be 0–365 (0 = no expiry)." },
   maxUsesRange: { sv: "maxUses måste vara mellan 1 och 10000 (eller utelämnat).", en: "maxUses must be between 1 and 10000 (or omitted)." },
-  couldNotRotateInviteLink: { sv: "Kunde inte rotera inbjudningslänken just nu.", en: "Could not rotate the invitation link right now." },
+  couldNotRotateInviteLink: { sv: "Kunde inte byta inbjudningslänken just nu. Försök igen.", en: "Could not replace the invite link right now. Try again." },
   atLeastOneItemRequired: { sv: "Minst en vara krävs.", en: "At least one item is required." },
   sellerProfileInactive: { sv: "Din säljprofil är inte aktiv.", en: "Your seller profile is not active." },
   salesPeriodInactive: {
@@ -643,6 +772,55 @@ const ERRORS = {
   demoCannotRefund: {
     sv: "Demokonton kan inte återbetala ordrar.",
     en: "Demo accounts cannot refund orders.",
+  },
+  // Adminkonton
+  demoCannotManageAdmins: {
+    sv: "Demokonton kan inte hantera adminkonton. Logga in med ditt eget adminkonto.",
+    en: "Demo accounts cannot manage admin accounts. Sign in with your own admin account.",
+  },
+  adminAccountsNeedMfa: {
+    sv: "Slå på tvåfaktor på ditt eget konto först.",
+    en: "Turn on two-factor authentication on your own account first.",
+  },
+  adminInviteNameRequired: {
+    sv: "Ange personens namn.",
+    en: "Enter the person's name.",
+  },
+  adminInviteEmailNotAllowed: {
+    sv: "Den e-postadressen kan inte få ett adminkonto.",
+    en: "That email address cannot have an admin account.",
+  },
+  adminAccountExists: {
+    sv: "Det finns redan ett konto med den e-postadressen.",
+    en: "An account with that email address already exists.",
+  },
+  adminAccountNotFound: {
+    sv: "Adminkontot finns inte.",
+    en: "The admin account was not found.",
+  },
+  adminAccountAlreadyActive: {
+    sv: "Kontot är redan aktivt. Personen loggar in med sitt lösenord.",
+    en: "The account is already active. The person signs in with their password.",
+  },
+  adminCannotDisableSelf: {
+    sv: "Du kan inte stänga av ditt eget konto.",
+    en: "You cannot turn off your own account.",
+  },
+  adminCannotDisableDemo: {
+    sv: "Demokontot stängs inte av härifrån.",
+    en: "The demo account cannot be turned off from here.",
+  },
+  adminCannotDisableLast: {
+    sv: "Det måste finnas minst ett aktivt adminkonto med tvåfaktor.",
+    en: "At least one active admin account with two-factor authentication must remain.",
+  },
+  adminAccountsCouldNotLoad: {
+    sv: "Kunde inte hämta adminkontona.",
+    en: "Could not load the admin accounts.",
+  },
+  adminAccountDeletionPending: {
+    sv: "Personen har begärt att kontot raderas. Det kan inte slås på igen.",
+    en: "The person has asked for the account to be deleted. It cannot be turned back on.",
   },
   refundRequestIdRequired: {
     sv: "Återbetalningen saknar en giltig nyckel. Ladda om sidan och försök igen.",
@@ -717,8 +895,12 @@ const ERRORS = {
     en: "The payout amount has changed, probably because an order was refunded. Reload the page and check the amount before marking it as paid.",
   },
   payoutReviewChanged: {
-    sv: "En ny återbetalning har kommit sedan sidan laddades. Ladda om och kontrollera beloppet innan du kvitterar.",
-    en: "A new refund has arrived since the page loaded. Reload and check the amount before resolving.",
+    sv: "Underlaget har ändrats sedan sidan laddades (en ny återbetalning eller en sen betalning). Ladda om och kontrollera beloppet innan du kvitterar.",
+    en: "The figures have changed since the page loaded (a new refund or a late payment). Reload and check the amount before resolving.",
+  },
+  payoutMissingBankDetails: {
+    sv: "Föreningen har inga bankuppgifter. Lägg in dem (eller be föreningen göra det under Inställningar) innan utbetalningen markeras som betald.",
+    en: "The club has no bank details. Add them (or ask the club to do it under Settings) before the payout is marked as paid.",
   },
   payoutReviewNoteRequired: {
     sv: "Skriv kort hur mellanskillnaden har reglerats (3 till 500 tecken).",
@@ -813,6 +995,10 @@ const ERRORS = {
   manualOrdersClosed: {
     sv: "Det går inte längre att registrera en order för hand. All försäljning går via din butik och betalas med kort.",
     en: "Orders can no longer be registered by hand. All sales go through your shop and are paid by card.",
+  },
+  clubOrdersClosed: {
+    sv: "Det går inte längre att lägga beställningar här. All försäljning går via föreningsförsäljningen, där köparna betalar med kort i säljarnas butiker. Hör av er till hej@roots.nu så hjälper vi er igång.",
+    en: "Orders can no longer be placed here. All sales go through club fundraising, where buyers pay by card in the sellers' shops. Contact hej@roots.nu and we will help you get started.",
   },
   demoCannotChangeDelivery: { sv: "Demoläget kan inte ändra leveransstatus.", en: "Demo mode cannot change delivery status." },
   statusShippedDeliveredPaid: { sv: "status måste vara SHIPPED, DELIVERED eller PAID.", en: "status must be SHIPPED, DELIVERED or PAID." },

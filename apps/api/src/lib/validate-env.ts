@@ -113,6 +113,13 @@ const RECOMMENDED_IN_PROD: ReadonlyArray<EnvVar> = [
     name: "INTERNAL_CRON_TOKEN",
     purpose: "Bearer-token för /v1/internal/cron/* — utan denna failar cron-jobben med 503 men API:t bootar fortfarande",
   },
+  // Valfri: utan den räknar API:t klientens adress ur sin egen kedja och
+  // litar inte på adressen webben skickar. Allt fungerar, men spärrarna per
+  // adress kan då delas av alla besökare.
+  {
+    name: "INTERNAL_PROXY_SECRET",
+    purpose: "Delad hemlighet med tjänsten web (samma värde på båda) — utan den litar API:t inte på webbens uträknade klientadress för spärrarna per adress",
+  },
 ];
 
 /**
@@ -244,6 +251,7 @@ function crossCheck(env: NodeJS.ProcessEnv): string[] {
     "ORDER_VIEW_TOKEN_SECRET",
     "PASSWORD_RESET_TOKEN_SECRET",
     "INTERNAL_CRON_TOKEN",
+    "INTERNAL_PROXY_SECRET",
   ];
   const seen = new Map<string, string>();
   for (const name of secrets) {

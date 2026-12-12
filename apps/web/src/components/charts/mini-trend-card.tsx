@@ -17,6 +17,8 @@ interface MiniTrendCardProps {
   path: string;
   /** Länk till hela statistik-sidan. */
   href: string;
+  /** Visa bara kurvan, när sidan redan visar summan på annat ställe. */
+  hideTotal?: boolean;
 }
 
 const MIN_DAYS = 14;
@@ -30,7 +32,7 @@ function fromFirstSale(points: TrendPoint[]): TrendPoint[] {
   return points.slice(start);
 }
 
-export function MiniTrendCard({ path, href }: MiniTrendCardProps) {
+export function MiniTrendCard({ path, href, hideTotal = false }: MiniTrendCardProps) {
   const { locale } = useLocale();
   const t = fundraisingPages.miniTrend[locale];
   const dateLocale = appCommon[locale].dateLocale;
@@ -57,14 +59,18 @@ export function MiniTrendCard({ path, href }: MiniTrendCardProps) {
           <Skeleton className="mt-5 h-[140px] w-full" />
         ) : data && data.totals.salesOre > 0 ? (
           <div className="mt-4">
-            <p className="text-2xl font-bold tabular-nums">
-              {formatKr(data.totals.salesOre, locale)}
-            </p>
-            <p className="mb-2 text-xs text-muted-foreground">
-              {tFill(t.paidOrders, {
-                n: data.totals.orders.toLocaleString(dateLocale),
-              })}
-            </p>
+            {hideTotal ? null : (
+              <>
+                <p className="text-2xl font-bold tabular-nums">
+                  {formatKr(data.totals.salesOre, locale)}
+                </p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {tFill(data.totals.orders === 1 ? t.paidOrdersOne : t.paidOrders, {
+                    n: data.totals.orders.toLocaleString(dateLocale),
+                  })}
+                </p>
+              </>
+            )}
             <AreaTrend
               points={fromFirstSale(
                 buildDailyAxis(

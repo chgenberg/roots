@@ -372,6 +372,11 @@ export const shop = {
       products: "Produkter",
       shipping: "Frakt",
       total: "Totalt",
+      paid: "Betalt",
+      refunded: "Återbetalt",
+      afterRefund: "Kvar efter återbetalning",
+      refundNote:
+        "Återbetalningen går tillbaka till kortet du betalade med. Det kan ta några bankdagar innan den syns på kontot.",
       metaTitle: "Orderstatus",
       metaDescription: "Status för din Roots-beställning.",
     },
@@ -402,6 +407,11 @@ export const shop = {
       products: "Products",
       shipping: "Shipping",
       total: "Total",
+      paid: "Paid",
+      refunded: "Refunded",
+      afterRefund: "Remaining after refund",
+      refundNote:
+        "The refund goes back to the card you paid with. It can take a few banking days before it shows on your account.",
       metaTitle: "Order status",
       metaDescription: "Status of your Roots order.",
     },

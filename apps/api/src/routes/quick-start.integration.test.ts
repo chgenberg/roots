@@ -22,7 +22,7 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
   let email: typeof import("../lib/email");
 
   const run = randomUUID().slice(0, 8);
-  const clientIp = `10.77.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
+  const clientIp = `198.18.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
   const leaderA = `e2e-qs-lag-a-${run}@roots-test.local`;
   const leaderC = `e2e-qs-lag-c-${run}@roots-test.local`;
   const ids = { org: "", admin: "", internal: "" };

@@ -26,6 +26,7 @@ import {
 import { auditLog, requestContext } from "../lib/audit";
 import { childLogger } from "../lib/logger";
 import { checkRateLimit } from "../lib/rate-limit";
+import { getClientIp, ipRateKey } from "../lib/client-ip";
 import {
   PREVIEW_COOKIE_MAX_AGE_SECONDS,
   PREVIEW_COOKIE_NAME,
@@ -40,12 +41,6 @@ const log = childLogger("preview-gate");
 export const preview = new Hono();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function getClientIp(c: { req: { header: (k: string) => string | undefined } }): string {
-  const fwd = c.req.header("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]!.trim();
-  return c.req.header("x-real-ip") || "unknown";
-}
 
 preview.post("/unlock", async (c) => {
   // P1.7: när gaten är avstängd ska unlock inte kunna sätta cookie
@@ -76,7 +71,7 @@ preview.post("/unlock", async (c) => {
   // for a fat-fingered investor, tight enough that a script can't
   // exhaust a 6-character alphabet in any reasonable time.
   const ip = getClientIp(c);
-  const rl = await checkRateLimit(`preview-unlock:${ip}`, 20, 3600);
+  const rl = await checkRateLimit(`preview-unlock:${ipRateKey(ip)}`, 20, 3600);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedShort") }, 429);
   }
@@ -95,7 +90,7 @@ preview.post("/unlock", async (c) => {
   }
 
   if (password !== expectedPassword) {
-    log.info({ ip }, "preview-gate: failed unlock attempt");
+    log.info("preview-gate: failed unlock attempt");
     return c.json({ error: uiError(locale, "wrongPassword") }, 401);
   }
 
@@ -145,7 +140,7 @@ preview.post("/waitlist", async (c) => {
   // Dolt fält som bara botar fyller i. De får samma svar som en människa
   // men inget sparas, så de lär sig inget av att prova igen.
   if (typeof body.website === "string" && body.website.trim()) {
-    log.info({ ip: getClientIp(c) }, "preview-gate: honeypot tripped");
+    log.info("preview-gate: honeypot tripped");
     return c.json({ ok: true, alreadyRegistered: false, id: null });
   }
 
@@ -192,7 +187,7 @@ preview.post("/waitlist", async (c) => {
     : null;
 
   const ip = getClientIp(c);
-  const rl = await checkRateLimit(`preview-waitlist:${ip}`, 10, 3600);
+  const rl = await checkRateLimit(`preview-waitlist:${ipRateKey(ip)}`, 10, 3600);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedShort") }, 429);
   }
@@ -282,7 +277,7 @@ preview.post("/waitlist/complete", async (c) => {
   }
 
   const ip = getClientIp(c);
-  const rl = await checkRateLimit(`preview-waitlist-complete:${ip}`, 10, 3600);
+  const rl = await checkRateLimit(`preview-waitlist-complete:${ipRateKey(ip)}`, 10, 3600);
   if (!rl.allowed) {
     return c.json({ error: uiError(locale, "rateLimitedShort") }, 429);
   }

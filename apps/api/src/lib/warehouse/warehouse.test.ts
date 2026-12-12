@@ -148,6 +148,17 @@ describe("plocklistan", () => {
     expect(club.Kund).toBe("Anna Andersson");
   });
 
+  it("skriver inte föreningens namn två gånger när mottagaren redan har det", () => {
+    const own = new Map([
+      [
+        "team-1",
+        { ...bulk.get("team-1")!, recipient: "Kullaviks IF, kansliet" },
+      ],
+    ]);
+    const list = buildPicklist(7, [warehouseOrder({ deliveryType: "BULK", shippingOre: 0 })], own);
+    expect(list.rows[0]!.Mottagare).toBe("Kullaviks IF, kansliet, P13");
+  });
+
   it("summerar antal per artikel", () => {
     expect(buildPicklist(7, orders, bulk).totals).toEqual([
       { sku: "ROOTS-KIT-001", productName: "Roots Premiumpaket", qty: 3 },

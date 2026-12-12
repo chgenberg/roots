@@ -34,14 +34,14 @@ export function AdminDeskMap() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              Live
+              Förklaring
             </p>
             <h2 className="mt-2 text-2xl font-semibold leading-tight sm:text-3xl">
               Så jobbar de anställda
             </h2>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              Fem bord. Varje anställd vaktar en del av Roots. Markeringen är
-              steget just nu.
+              Fem bord. Varje anställd vaktar en del av Roots. Bilden visar
+              stegen i tur och ordning, inte vad som händer just nu.
             </p>
           </div>
           <button

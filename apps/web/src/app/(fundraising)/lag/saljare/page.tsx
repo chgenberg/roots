@@ -35,6 +35,7 @@ import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { TEAM_LEADER_CAN_ADD_SELLERS } from "@/lib/feature-flags";
 
 const API_URL = getBrowserApiBase();
 
@@ -310,28 +311,32 @@ export default function TeamSellersPage() {
             {tFill(t.sellersInTeam, { count: sellers.length, team: data.team?.name ?? "" })}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setImportOpen(true)}
-            className="gap-1.5"
-          >
-            <Upload className="h-4 w-4" />
-            {t.importSellers}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setShowCreate(!showCreate)}
-            className="gap-1.5"
-          >
-            <UserPlus className="h-4 w-4" />
-            {t.add}
-          </Button>
-        </div>
+        {/* Dolda tills beslutet om barns konton är taget: laget bjuds in
+            med länk och QR-kod. */}
+        {TEAM_LEADER_CAN_ADD_SELLERS && (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              className="gap-1.5"
+            >
+              <Upload className="h-4 w-4" />
+              {t.importSellers}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowCreate(!showCreate)}
+              className="gap-1.5"
+            >
+              <UserPlus className="h-4 w-4" />
+              {t.add}
+            </Button>
+          </div>
+        )}
       </div>
 
-      {data?.team?.id && (
+      {TEAM_LEADER_CAN_ADD_SELLERS && data?.team?.id && (
         <SellerImportDialog
           open={importOpen}
           onOpenChange={setImportOpen}
@@ -341,7 +346,7 @@ export default function TeamSellersPage() {
       )}
 
       {/* Inline create seller */}
-      {showCreate && (
+      {TEAM_LEADER_CAN_ADD_SELLERS && showCreate && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -417,12 +422,12 @@ export default function TeamSellersPage() {
         <Card>
           <CardContent className="p-5">
             <p className="mb-2 text-sm font-medium">
-              {t.orShareInvite}
+              {TEAM_LEADER_CAN_ADD_SELLERS ? t.orShareInvite : t.shareInvite}
             </p>
             <div className="flex gap-2">
               <Input
                 readOnly
-                aria-label={t.orShareInvite}
+                aria-label={t.shareInvite}
                 value={absoluteLocaleUrl(
                   getPublicSiteUrl(),
                   `/registrera/saljare/${data.team.inviteToken}`,

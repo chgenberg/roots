@@ -9,6 +9,7 @@
  * `settlement.ts`:
  *   - GET    /v1/payouts                       — listing (admin)
  *   - GET    /v1/payouts/mine                  — assoc-admin (egna)
+ *   - GET    /v1/payouts/bank-details          — vart pengarna ska (admin)
  *   - PATCH  /v1/payouts/:id/status            — PAID only (INVOICED går via /settlement/create-invoice efter scout fix 2026-05-26)
  *
  * När en payout markeras PAID:
@@ -37,10 +38,17 @@ import {
   payouts,
   campaigns,
   organizations,
+  teams,
   users,
 } from "@roots/db/schema";
 import { isDemoSession } from "../lib/session";
 import { requireSession } from "../lib/http-session";
+import {
+  errorWithoutValues,
+  payoutDetailsStatus,
+  payoutDetailsView,
+} from "../lib/payout-details";
+import { loadPayoutDetails, loadPayoutDetailsForOrgs } from "../lib/payout-details-store";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { getEmailSender } from "../lib/email";
@@ -85,6 +93,8 @@ payoutsRoute.get("/", async (c) => {
         orgId: payouts.orgId,
         orgName: organizations.name,
         teamId: payouts.teamId,
+        // En utbetalning per lag: namnet skiljer dem åt i listan.
+        teamName: teams.name,
         totalSalesOre: payouts.totalSalesOre,
         rootsShareOre: payouts.rootsShareOre,
         teamShareOre: payouts.teamShareOre,
@@ -102,6 +112,7 @@ payoutsRoute.get("/", async (c) => {
       .from(payouts)
       .leftJoin(campaigns, eq(payouts.campaignId, campaigns.id))
       .leftJoin(organizations, eq(payouts.orgId, organizations.id))
+      .leftJoin(teams, eq(payouts.teamId, teams.id))
       .orderBy(desc(payouts.createdAt))
       .limit(200);
 
@@ -131,6 +142,47 @@ payoutsRoute.get("/", async (c) => {
   } catch (err) {
     log.error({ err }, "list payouts failed");
     return c.json({ error: uiError(locale, "couldNotFetchPayouts") }, 500);
+  }
+});
+
+// ────────────────────────────────────────────────────────────────────
+// GET /v1/payouts/bank-details (INTERNAL_ADMIN)
+// ────────────────────────────────────────────────────────────────────
+//
+// Bankuppgifterna för föreningarna i utbetalningslistan, med läget för var
+// och en: saknas, nya eller ändrade de senaste 14 dagarna, eller orörda.
+// Egen endpoint så att uppgifterna inte följer med i listan ovan, som fler
+// vyer läser. Demokontot (utan tvåfaktor) får bara läget, inte numren.
+payoutsRoute.get("/bank-details", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+
+  try {
+    const rows = await db
+      .select({ orgId: payouts.orgId })
+      .from(payouts)
+      .orderBy(desc(payouts.createdAt))
+      .limit(200);
+    const orgIds = [...new Set(rows.map((r) => r.orgId))];
+    const details = await loadPayoutDetailsForOrgs(orgIds);
+    const demo = isDemoSession(session);
+
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      redacted: demo,
+      organizations: orgIds.map((orgId) => ({
+        orgId,
+        status: payoutDetailsStatus(details.get(orgId)),
+        details: demo ? null : payoutDetailsView(details.get(orgId)),
+      })),
+    });
+  } catch (err) {
+    log.error({ err: errorWithoutValues(err) }, "payout bank details failed");
+    return c.json({ error: uiError(locale, "couldNotFetchPayoutDetails") }, 500);
   }
 });
 
@@ -240,17 +292,9 @@ payoutsRoute.patch("/:id/status", async (c) => {
     return c.json({ error: uiError(locale, "referenceMax64") }, 400);
   }
 
-  // Seeded admin@roots.se is flagged as demo, but is also the prod ops
-  // login until staff accounts exist. Allow PAID with a bank reference;
-  // block other demo mutations (e.g. fake INVOICED).
+  // Utbetalningar ändras bara av ett personligt adminkonto med tvåfaktor.
   if (isDemoSession(session)) {
-    const allowOpsPaid = targetStatus === "PAID" && !!paymentReference;
-    if (!allowOpsPaid) {
-      return c.json(
-        { error: uiError(locale, "demoCannotChangePayouts") },
-        403
-      );
-    }
+    return c.json({ error: uiError(locale, "demoCannotChangePayouts") }, 403);
   }
 
   try {
@@ -304,6 +348,16 @@ payoutsRoute.patch("/:id/status", async (c) => {
           status: "PAID",
         },
         200
+      );
+    }
+
+    // Utan bankuppgifter finns det inget konto att ha betalat till. Det
+    // stoppas här och inte bara i portalen, så att ingen utbetalning står som
+    // betald utan att vi vet vart pengarna gick.
+    if (targetStatus === "PAID" && !(await loadPayoutDetails(payout.orgId))) {
+      return c.json(
+        { error: uiError(locale, "payoutMissingBankDetails"), code: "missing_bank_details" },
+        409
       );
     }
 
@@ -617,7 +671,9 @@ payoutsRoute.post("/:id/review/resolve", async (c) => {
         paidTeamShareOre: payout.teamShareOre,
         correctTeamShareOre: review.correctTeamShareOre,
         overpaidOre: review.overpaidOre,
+        underpaidOre: review.underpaidOre,
         resolvedNowOre: review.outstandingOre,
+        resolvedNowUnderpaidOre: review.outstandingUnderpaidOre,
         note,
       },
     });

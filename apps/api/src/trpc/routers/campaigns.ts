@@ -16,6 +16,7 @@ import {
   LOCKED_MARGIN_PERCENT,
   UpdateCampaignSchema,
   SetTeamGoalSchema,
+  publicSellerName,
 } from "@roots/contracts";
 import { isOrgApprovedForPublicSales } from "../../lib/org-approval";
 import { uiError } from "../../lib/ui-locale";
@@ -179,10 +180,19 @@ export const campaignsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { id, marginPercent: _ignoredMargin, ...updates } = input;
 
+      // Bara utkast. En kampanj som säljer ändras via
+      // PATCH /v1/association/campaigns/:id, som kontrollerar slutdatum och
+      // frakt; en avslutad eller avräknad kampanj ändras inte alls.
       const [updated] = await db
         .update(campaigns)
         .set({ ...updates, updatedAt: new Date() })
-        .where(and(eq(campaigns.id, id), eq(campaigns.orgId, ctx.orgId)))
+        .where(
+          and(
+            eq(campaigns.id, id),
+            eq(campaigns.orgId, ctx.orgId),
+            eq(campaigns.status, "DRAFT")
+          )
+        )
         .returning();
 
       if (!updated) {
@@ -211,7 +221,13 @@ export const campaignsRouter = router({
         .update(campaigns)
         .set({ status: "ACTIVE", updatedAt: new Date() })
         .where(
-          and(eq(campaigns.id, input.id), eq(campaigns.orgId, ctx.orgId))
+          and(
+            eq(campaigns.id, input.id),
+            eq(campaigns.orgId, ctx.orgId),
+            // Bara ett utkast startas. En avslutad eller avräknad kampanj
+            // öppnas aldrig igen: då hamnar nya ordrar efter utbetalningen.
+            eq(campaigns.status, "DRAFT")
+          )
         )
         .returning();
 
@@ -447,7 +463,8 @@ export const sellersRouter = router({
 
       return {
         id: seller.id,
-        displayName: seller.displayName,
+        // Publikt svar: bara förnamn och efternamnets initial.
+        displayName: publicSellerName(seller.displayName),
         shopSlug: seller.shopSlug,
         teamName: team?.name || "",
         campaignName: campaign?.name || "",

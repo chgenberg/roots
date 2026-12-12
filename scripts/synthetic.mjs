@@ -87,12 +87,14 @@ async function run() {
     async (r) => {
       if (r.status !== 200) return false;
       const text = await r.text();
-      // Verifiera att /shop/ inte är blockerat — KC7.2 success-kriterie.
-      // Matcha bara Disallow för själva /shop (ev. trailing slash), inte
-      // snävare paths som /shop/*/order/ som ska vara blockerade.
+      // Förhandsgrinden på: hela sajten är stängd. Annars ska butikerna gå
+      // att läsa (delningskortet byggs av robotar som följer robots.txt,
+      // och sökmotorerna måste se butikens noindex), medan kassan är stängd.
+      if (!/User-agent/i.test(text)) return false;
+      if (/Disallow:\s*\/\s*$/im.test(text)) return true;
       return (
-        /User-agent/i.test(text) &&
-        !/Disallow:\s*\/shop\/?\s*$/im.test(text)
+        !/Disallow:\s*\/(en\/)?shop\/?\s*$/im.test(text) &&
+        /Disallow:\s*\/\*\/kassa\s*$/im.test(text)
       );
     }
   );
@@ -109,7 +111,12 @@ async function run() {
     async (r) => {
       if (r.status !== 200) return false;
       const text = await r.text();
-      return text.includes("<urlset") && text.includes("</urlset>");
+      // Säljarnas butiker listas aldrig.
+      return (
+        text.includes("<urlset") &&
+        text.includes("</urlset>") &&
+        !text.includes("/shop/")
+      );
     }
   );
 
@@ -122,7 +129,11 @@ async function run() {
     await check(
       `web.shop.${shopSlug}`,
       `${WEB_BASE}/shop/${shopSlug}`,
-      (r) => r.status === 200 || r.status === 404, // 404 är OK om slug medvetet tas bort
+      // 404 är OK om slug medvetet tas bort. En butik som svarar ska ha
+      // noindex i headern: robots.txt stänger den inte längre.
+      (r) =>
+        r.status === 404 ||
+        (r.status === 200 && /noindex/i.test(r.headers.get("x-robots-tag") ?? "")),
     );
 
     // Katalogen bakom shop-sidan. Kontrollen låg tidigare på
