@@ -1,6 +1,54 @@
 {
-  "updatedAt": "2026-11-16T15:30:00.000Z",
+  "updatedAt": "2026-12-12T19:05:00.000Z",
   "cards": [
+    {
+      "id": "wb-anvandarvanlighet-nov29",
+      "title": "Enklare för alla roller: köparens kassa, säljaren till dela, lagledarens påminnelser, föreningen på 10 min, admins Idag",
+      "body": "Christopher 29 nov: 'Lös detta' om de fem största vinsterna i lanseringsplanen. Köpare 12 -> 4-5 tryck, förening igång på 10 minuter, barnet direkt till dela-knappen, lagledaren ser vem som inte kommit igång och påminner med ett tryck, admin en Idag-vy i stället för 23 sidor. Inga priser, ingen 35 %, inga nya mejlutskick utan ja. Deploy kräver granskning + ja. Deployad 45c3b13 + 1ec5952 efter \"Pusha\" 29 nov (två granskare utan CRITICAL/HIGH; 423 API-tester inkl. integration; webbygge grönt; lokal webbläsarkedja förening->lagledare->säljare). Prod: migration 0032 körd, readyz ok, testköp via snabbköp med testkort -> PAID + bekräftelsemejl till hej@roots.nu, 4 tryck på roots.nu till Stripe.",
+      "status": "done",
+      "domainId": "fundraising",
+      "files": [
+        "apps/web/src/app/(shop)",
+        "apps/web/src/app/(fundraising)",
+        "apps/web/src/app/(auth)/registrera",
+        "apps/web/src/app/(portal)/portal",
+        "apps/api/src/routes"
+      ],
+      "gate": "deploy",
+      "source": "cursor",
+      "createdAt": "2026-11-29T11:00:00.000Z",
+      "updatedAt": "2026-11-29T01:30:00.000Z"
+    },
+    {
+      "id": "wb-lansering-genomgang-nov29",
+      "title": "Lanseringsgenomgång: hela flödet i prod, plan i faser",
+      "body": "Christopher 28 nov: gå igenom hela flödet i prod, bli produktionsredo, förenkla för alla roller. Rollgenomgång roots.nu 238 sidor (7 roller, dator+mobil): inga fel, spärrarna håller. Intern admin och testköp inte körda (kräver ja). Prod-DB läst: bara test/demo, inget personligt adminkonto. Fem kodgranskningar. Plan med 13 punkter före första köp, 5 före första utbetalning, beslut och förenklingar per roll i docs/lansering/Lanseringsplan_2026-11-29.md (utanför git, repot är publikt). Väntar på ja till fas 0.",
+      "status": "doing",
+      "domainId": "money",
+      "files": [
+        "docs/lansering/Lanseringsplan_2026-11-29.md"
+      ],
+      "gate": "deploy",
+      "source": "cursor",
+      "createdAt": "2026-11-29T10:00:00.000Z",
+      "updatedAt": "2026-11-29T10:00:00.000Z"
+    },
+    {
+      "id": "wb-klubbar-skelleftea-nov25",
+      "title": "Skellefteå Ridklubb och Skellefteå Konståkning i klubbkarusellen",
+      "body": "Christopher 25 nov: två nya föreningar, loggor bifogade. Inlagda i content/clubs.ts med klubbsida (/klubbar/skelleftea-ridklubb, /klubbar/skelleftea-konstakning), text från skerid.se och skellefteakonstakning.se. Loggorna sparade i färg, gråskalan sätts av CSS som för övriga. Deployad 5a3e1e2 efter \"Pusha\" 25 nov (typecheck, lint, 310 API-tester gröna; de tre kända importfelen utan lokal databas). Web + API SUCCESS, readyz ok, båda klubbsidorna och karusellen verifierade på roots.nu.",
+      "status": "done",
+      "domainId": "public",
+      "files": [
+        "apps/web/src/content/clubs.ts",
+        "apps/web/public/images/klubbar/skelleftea-ridklubb.png",
+        "apps/web/public/images/klubbar/skelleftea-konstakning.png"
+      ],
+      "gate": "deploy",
+      "source": "cursor",
+      "createdAt": "2026-11-25T12:55:00.000Z",
+      "updatedAt": "2026-11-25T13:05:00.000Z"
+    },
     {
       "id": "wb-bara-kort-nov12",
       "title": "Bara kortbetalning: manuella ordrar (kontant/Swish vid dörren) stängs av",
@@ -769,8 +817,8 @@
     {
       "id": "wb-lead-batch2-oct23",
       "title": "Lead-mejl sats 2: Kents och Niclas lista + uppvärmning",
-      "body": "Sats 2 enligt Johans arbetsplan (23 okt). launchd nu.roots.outreach mån–fre 09:15. 5 nov: fixade Desktop-TCC (tsx via absolut node+cli.mjs, cwd ~/.roots). Skickat Niclas 21–30 (10). Kent kö slut. Kvar ~129 Niclas. Öppet: Niclas cap 10→15 när uppvärmning ok; introläge, webbhooks, avreg. 13 nov: ny export av Google-arket – 31 nya personliga importerade (Kent 7–35, Niclas 160–161), 3 väntar på Kontrollera. Tak 10/5→20 (arkets plan v.46). Studsskyddet (3 i senaste 100) stoppade extrabatchen: 3/96 = 3,1 %, beslut om skyddet hos Christopher. Register ~/Desktop/Roots_utskicksregister_2026-11-13.xlsx. 16 nov: studsskyddet stoppade 09:24 (5 av senaste 100). Christopher valde att räkna skyddet på alla lead-mejl senaste 30 dagarna (samma gräns 4 %) och skicka båda: Niclas 101–120 + Kent 27–35, 29 av 29 levererade, 0 studsar, totalt 5/155 = 3,23 %. Kö: Niclas 41, Kent 0.",
-      "status": "doing",
+      "body": "Sats 2 enligt Johans arbetsplan (23 okt). launchd nu.roots.outreach mån–fre 09:15. 5 nov: fixade Desktop-TCC (tsx via absolut node+cli.mjs, cwd ~/.roots). Skickat Niclas 21–30 (10). Kent kö slut. Kvar ~129 Niclas. Öppet: Niclas cap 10→15 när uppvärmning ok; introläge, webbhooks, avreg. 13 nov: ny export av Google-arket – 31 nya personliga importerade (Kent 7–35, Niclas 160–161), 3 väntar på Kontrollera. Tak 10/5→20 (arkets plan v.46). Studsskyddet (3 i senaste 100) stoppade extrabatchen: 3/96 = 3,1 %, beslut om skyddet hos Christopher. Register ~/Desktop/Roots_utskicksregister_2026-11-13.xlsx. 16 nov: studsskyddet stoppade 09:24 (5 av senaste 100). Christopher valde att räkna skyddet på alla lead-mejl senaste 30 dagarna (samma gräns 4 %) och skicka båda: Niclas 101–120 + Kent 27–35, 29 av 29 levererade, 0 studsar, totalt 5/155 = 3,23 %. Kö: Niclas 41, Kent 0. 18 nov: kön tom, alla Klar = Ja skickade (Niclas 161, Kent 35). Fortsätter i wb-lead-generellt-dec03.",
+      "status": "done",
       "domainId": "fundraising",
       "playbook": "",
       "files": [
@@ -781,7 +829,7 @@
       "gate": "email",
       "source": "cursor",
       "createdAt": "2026-10-23T10:45:00.000Z",
-      "updatedAt": "2026-11-16T12:45:00.000Z"
+      "updatedAt": "2026-12-03T10:50:00.000Z"
     },
     {
       "id": "wb-club-brand-oct27",
@@ -803,8 +851,8 @@
     {
       "id": "wb-sek-only-nov16",
       "title": "Bara kronor i kassan (Adaptive Pricing av)",
-      "body": "Beslut 3: kunder betalar alltid i SEK. Checkout-sessionen skapas med adaptive_pricing.enabled=false. Deploy kräver bug-hunt + ja. Kod och test klara 16 nov, provat mot Stripes testläge. Väntar på deploy-ja.",
-      "status": "doing",
+      "body": "Beslut 3: kunder betalar alltid i SEK. Checkout-sessionen skapas med adaptive_pricing.enabled=false. Deploy kräver bug-hunt + ja. Kod och test klara 16 nov, provat mot Stripes testläge. Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "shop",
       "playbook": "",
       "files": [
@@ -814,13 +862,13 @@
       "gate": "deploy",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
     },
     {
       "id": "wb-lagledare-via-forening-nov16",
       "title": "Lagledare startar alltid via föreningen",
-      "body": "Beslut 5: ingen självregistrering av lag/klass. Vänlig sida + intresseanmälan som blir lead i pipelinen. /v1/auth/register/team-leader stängs (410). Kod och test klara 16 nov. Väntar på deploy-ja.",
-      "status": "doing",
+      "body": "Beslut 5: ingen självregistrering av lag/klass. Vänlig sida + intresseanmälan som blir lead i pipelinen. /v1/auth/register/team-leader stängs (410). Kod och test klara 16 nov. Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "auth",
       "playbook": "",
       "files": [
@@ -831,13 +879,13 @@
       "gate": "deploy",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
     },
     {
       "id": "wb-frakt-hemleverans-nov16",
       "title": "Frakt vid hemleverans: kunden betalar, inställning",
-      "body": "Beslut 2: fraktavgift och fri-frakt-gräns som inställning (platform_settings), bara intern admin. Inget värde sätts i prod utan Christophers ja. 35 % bara på varor. Frakt syns i kassa, order och kvitto. Kod och test klara 16 nov (migration 0029). Inget värde satt: hemleverans stängd tills Christopher sätter avgiften på /portal/installningar. Väntar på deploy-ja och fraktbelopp.",
-      "status": "doing",
+      "body": "Beslut 2: fraktavgift och fri-frakt-gräns som inställning (platform_settings), bara intern admin. Inget värde sätts i prod utan Christophers ja. 35 % bara på varor. Frakt syns i kassa, order och kvitto. Kod och test klara 16 nov (migration 0029). Inget värde satt: hemleverans stängd tills Christopher sätter avgiften på /portal/installningar. Fraktbelopp och fri-frakt-gräns väntar på Christopher. Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "shop",
       "playbook": "",
       "files": [
@@ -850,13 +898,13 @@
       "gate": "money",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
     },
     {
       "id": "wb-aterbetalning-avrakning-nov16",
       "title": "Återbetalning minskar föreningens andel i avräkningen",
-      "body": "Beslut 1: återbetalt räknas bort ur de 35 %. Väntande utbetalning räknas om automatiskt. Fakturerad/betald utbetalning rörs aldrig, flaggas för manuell hantering. Kod och test klara 16 nov (lib/settlement/compute.ts, migration 0030). Väntar på deploy-ja.",
-      "status": "doing",
+      "body": "Beslut 1: återbetalt räknas bort ur de 35 %. Väntande utbetalning räknas om automatiskt. Fakturerad/betald utbetalning rörs aldrig, flaggas för manuell hantering. Kod och test klara 16 nov (lib/settlement/compute.ts, migration 0030). Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "money",
       "playbook": "",
       "files": [
@@ -868,13 +916,13 @@
       "gate": "money",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
     },
     {
       "id": "wb-aterbetalning-portal-nov16",
       "title": "Återbetalning från portalen via Stripe (intern admin)",
-      "body": "Beslut 4: ingen automatisk återbetalning. INTERNAL_ADMIN återbetalar hel eller del av en order från portalen, via Stripe, med bekräftelse och audit-logg. Bara Stripe testläge i test. Kod och test klara 16 nov (routes/refunds.ts, orderdialogen, sync från Stripe). Bara stubbat Stripe i test. Väntar på deploy-ja.",
-      "status": "doing",
+      "body": "Beslut 4: ingen automatisk återbetalning. INTERNAL_ADMIN återbetalar hel eller del av en order från portalen, via Stripe, med bekräftelse och audit-logg. Bara Stripe testläge i test. Kod och test klara 16 nov (routes/refunds.ts, orderdialogen, sync från Stripe). Bara stubbat Stripe i test. Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "money",
       "playbook": "",
       "files": [
@@ -886,26 +934,33 @@
       "gate": "money",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
     },
     {
       "id": "wb-barnkonton-samtycke-nov16",
       "title": "Barns säljarkonton: samtycke och byte av lösenord",
-      "body": "Beslut 6: VÄNTAR. Vi kollar först hur Newbody gör. Ingen kod ändras förrän beslut finns.",
-      "status": "todo",
+      "body": "Beslut 13/12 (Christopher: \"Du kan lägga in detta nu\"): vårdnadshavaren godkänner via länk i mejlet, butiken öppnar först då; lagledare skapar inte konton med lösenord (gå med via länk/QR, som Newbody); radering rensar vårdnadshavarens uppgifter.",
+      "status": "doing",
       "domainId": "auth",
       "playbook": "",
-      "files": [],
+      "files": [
+        "apps/api/src/routes/auth.ts",
+        "apps/api/src/routes/dashboard.ts",
+        "apps/api/src/lib/shop-availability.ts",
+        "apps/api/src/lib/org-onboarding.ts",
+        "apps/api/src/lib/deletion-purge.ts",
+        "apps/web/src/app/(auth)/registrera/saljare/[token]/page.tsx"
+      ],
       "gate": "none",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T12:00:00.000Z"
+      "updatedAt": "2026-12-13T09:51:28.746Z"
     },
     {
       "id": "wb-lager-avstamning-nov16",
       "title": "Från betald order till lagret: daglig avstämning",
-      "body": "Beslut 7: /portal/lager för intern admin. Betalda ordrar som inte skickats till lagret, avstämning mot Stripe, godkänn + plocklista (Excel/CSV), markera skickad. Förberett för lager-API (Ongoing). 3PL inte valt. Kod och test klara 16 nov (/portal/kundordrar, migration 0031). Väntar på deploy-ja och val av 3PL.",
-      "status": "doing",
+      "body": "Beslut 7: /portal/lager för intern admin. Betalda ordrar som inte skickats till lagret, avstämning mot Stripe, godkänn + plocklista (Excel/CSV), markera skickad. Förberett för lager-API (Ongoing). 3PL inte valt. Kod och test klara 16 nov (/portal/kundordrar, migration 0031). Val av 3PL väntar. Deployat 67ba091 16 nov efter buggjakt (fyra granskningar, 0 CRITICAL/HIGH kvar).",
+      "status": "done",
       "domainId": "admin",
       "playbook": "",
       "files": [
@@ -917,7 +972,57 @@
       "gate": "deploy",
       "source": "claude-code",
       "createdAt": "2026-11-16T12:00:00.000Z",
-      "updatedAt": "2026-11-16T15:30:00.000Z"
+      "updatedAt": "2026-11-16T13:10:00.000Z"
+    },
+    {
+      "id": "wb-lead-generellt-dec03",
+      "title": "Lead-mejl ur den generella listan: 15 per säljare och vardag",
+      "body": "Christophers ja 3 dec: samma personliga mejl (räkneexempel + shopförslag) till Segment Generellt mejl, 15 Kent + 15 Niclas per vardag, 'Hej [Förnamn]!' när namn finns (Kontaktperson eller personlig adress), annars 'Hej!'. Urval ur exporten 13/11: e-post, inte Kontrollera, Antal deltagare, Folkspel-överskott H20–V21; ordning, sedan överskott. Spärrar: skickad adress/domän, domän i Skicka inte/dialog, partnerklubbar, förkortat namn, >2 500 medlemmar, en per domän. Kö: Kent 663 (turordning 36–698), Niclas 251 (162–412). daily_cap 40→15. 3 dec 10:48: första 30 skickade (Kent 36–50, Niclas 162–176). Resten av generella listan (utan antal eller Folkspel) behöver introduktionsmejlet. 4 och 7/12: 30 + 30 skickade. 8–11/12 studsstopp (11 av 230, 4,78 %). 11/12 på ja: 64 gamla operatörsadresser (58 telia.com, spray/swipnet/home, 1 trasig) raderade ur kön; kö Kent 574, Niclas 186. Rapport till säljarna ~/Desktop/Roots_utskicksrapport_2026-12-11.xlsx.",
+      "status": "doing",
+      "domainId": "fundraising",
+      "playbook": "",
+      "files": [
+        "apps/api/src/lib/outreach/template.ts",
+        "~/.roots/outreach-daily.mts"
+      ],
+      "gate": "email",
+      "source": "claude-code",
+      "createdAt": "2026-12-03T10:50:00.000Z",
+      "updatedAt": "2026-12-11T15:40:00.000Z"
+    },
+    {
+      "id": "wb-pilotklar-dec12",
+      "title": "Pilotklar plattform: resten av fas 0, före utbetalning, adminkonton",
+      "body": "Christopher 12 dec: bli helt färdig inför provtestet, allt utom Stripe live/API-nycklar. Fem spår: A betalning och larm (bara kort i koden, reservjobb mot Stripe, gamla klubbvägen 410, adminsiffror), B klient-IP och spärrar, C texter och persondata (butiker ej sökbara, köparuppgifter, villkor, agenten-sidan, lagledarens barnkonto-knappar dolda), D före första utbetalning (bankuppgifter, avräkningsnota, admin avslutar kampanj, väntande inbjudningar, avvisa i granskning), E personliga adminkonton. Därefter granskning, hel flödesrepetition lokalt, deploy efter ja, kontroll i prod. Plan: docs/lansering/Lanseringsplan_2026-11-29.md. Klart och deployat 12 dec (69cff52): fem spår + rättningsomgång, 4 granskare utan CRITICAL/HIGH, två repetitioner i webbläsare, 693 API-tester. Kvar för Christopher: första adminkontot, INTERNAL_PROXY_SECRET + Railways edge-nät, frakt, Stripe live, backup, testdata, barnkonton.",
+      "status": "done",
+      "domainId": "admin",
+      "playbook": "",
+      "files": [
+        "apps/api/src",
+        "apps/web/src",
+        "packages/db/drizzle"
+      ],
+      "gate": "deploy",
+      "source": "claude-code",
+      "createdAt": "2026-12-12T16:30:00.000Z",
+      "updatedAt": "2026-12-12T19:05:00.000Z"
+    },
+    {
+      "id": "wb-admin-utan-tvafaktor-dec13",
+      "title": "Admin utan tvåfaktorkrav",
+      "body": "Christopher 13/12: tvåfaktor krävs inte för admin, e-post + lösenord räcker. Valfritt att slå på; MFA_REQUIRED_ROLES kan slå på kravet igen.",
+      "status": "doing",
+      "domainId": "auth",
+      "playbook": "",
+      "files": [
+        "apps/api/src/lib/mfa.ts",
+        "apps/api/src/lib/validate-env.ts",
+        "apps/api/src/lib/admin-accounts.ts"
+      ],
+      "gate": "deploy",
+      "source": "claude-code",
+      "createdAt": "2026-12-13T09:51:28.746Z",
+      "updatedAt": "2026-12-13T09:51:28.746Z"
     }
   ]
 }

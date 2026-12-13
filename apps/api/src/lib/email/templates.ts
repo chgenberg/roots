@@ -1,4 +1,9 @@
-import { vatOfGrossOre, resolveCanonicalSiteUrl } from "@roots/contracts";
+import {
+  LOCKED_MARGIN_PERCENT,
+  publicSellerName,
+  resolveCanonicalSiteUrl,
+  vatOfGrossOre,
+} from "@roots/contracts";
 
 const BRAND_COLOR = "#1C1410";
 
@@ -831,47 +836,61 @@ export function memberInviteEmail(params: {
 }
 
 /**
- * Skickas till vårdnadshavaren när en säljare under 18 registrerat sig med
- * deras samtycke. Poängen är dubbel: föräldern får veta vad som händer, och
- * vi får en spårbar kanal om samtycket inte var äkta.
+ * Till vårdnadshavaren när en säljare under 18 år har registrerat sig.
+ * Butiken öppnar först när vårdnadshavaren har godkänt via länken.
  */
-export function guardianConsentNoticeEmail(params: {
+export function guardianApprovalRequestEmail(params: {
   guardianName: string;
   sellerName: string;
   teamName: string;
   associationName: string;
+  approveUrl: string;
+  expiresAt: Date;
   locale?: EmailLocale;
 }): { subject: string; html: string } {
   const locale = params.locale ?? "sv";
+  const zone = { timeZone: "Europe/Stockholm" } as const;
+  const tag = locale === "en" ? "en-GB" : "sv-SE";
+  const day = params.expiresAt.toLocaleDateString(tag, { ...zone, day: "numeric", month: "long" });
+  const time = params.expiresAt.toLocaleTimeString(tag, { ...zone, hour: "2-digit", minute: "2-digit" });
+  const publicName = publicSellerName(params.sellerName) || params.sellerName;
+  // Namnen är fritext från registreringen och ämnesraden går till en
+  // adress barnet själv har skrivit in. Kort och på en rad.
+  const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
+  const subjectSeller = oneLine(params.sellerName, 40);
+  const subjectTeam = oneLine(params.teamName, 60);
 
   if (locale === "en") {
     return {
-      subject: `${params.sellerName} has registered as a seller with Roots`,
+      subject: `Approve that ${subjectSeller} sells for ${subjectTeam}`,
       html: wrap(
         `
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        Consent has been given in your name
+        Hello ${esc(params.guardianName)}!
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hello ${esc(params.guardianName)}, <strong>${esc(params.sellerName)}</strong> has
-        registered as a seller in ${esc(params.teamName)}
-        (${esc(params.associationName)}) and stated that you, as their guardian,
-        approve this.
+        <strong>${esc(params.sellerName)}</strong> has registered as a seller for
+        ${esc(params.teamName)} (${esc(params.associationName)}) with Roots. As
+        ${esc(params.sellerName)} is under 18, we need your approval before the
+        shop opens. Until then the shop is not visible and takes no orders.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Sales take place via a personal web shop with Roots skin and hair
-        care products. We handle payment and delivery; the team receives its
-        share of the sales.
+        The team sells Roots Schampoo through a personal web shop. The club
+        keeps ${LOCKED_MARGIN_PERCENT}% of the sales. We take care of payment
+        and delivery.
       </p>
-      <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        If this was not you — or if you change your mind — reply to this
-        email or write to
+      <p style="color:#444;line-height:1.6;margin:0 0 24px">
+        We store name, year of birth and email address. The shop only shows
+        the first name and the first letter of the surname
+        (${esc(publicName)}); the team leader and the club see the full name.
+      </p>
+      <a href="${params.approveUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Approve or decline
+      </a>
+      <p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">
+        The link is valid until ${day} at ${time} (Swedish time). If you decline, we
+        close the account and delete the data. Questions? Write to
         <a href="mailto:hej@roots.nu" style="color:${BRAND_COLOR}">hej@roots.nu</a>.
-        We will close the shop and delete the data.
-      </p>
-      <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">
-        You may at any time request an extract of the data we hold about
-        your child, or that it be corrected or deleted.
       </p>
     `,
         locale
@@ -880,31 +899,34 @@ export function guardianConsentNoticeEmail(params: {
   }
 
   return {
-    subject: `${params.sellerName} har registrerat sig som säljare hos Roots`,
+    subject: `Godkänn att ${subjectSeller} säljer för ${subjectTeam}`,
     html: wrap(`
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
-        Ett samtycke har lämnats i ditt namn
+        Hej ${esc(params.guardianName)}!
       </h2>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Hej ${esc(params.guardianName)}, <strong>${esc(params.sellerName)}</strong> har
-        registrerat sig som säljare i ${esc(params.teamName)}
-        (${esc(params.associationName)}) och angett att du som vårdnadshavare
-        godkänner det.
+        <strong>${esc(params.sellerName)}</strong> har registrerat sig som säljare
+        för ${esc(params.teamName)} (${esc(params.associationName)}) hos Roots.
+        Eftersom ${esc(params.sellerName)} är under 18 år behöver vi ditt
+        godkännande innan butiken öppnar. Fram till dess syns butiken inte och
+        tar inte emot beställningar.
       </p>
       <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Försäljningen sker via en personlig webbutik med Roots hudvårds- och
-        hårvårdsprodukter. Vi hanterar betalning och leverans; laget får sin
-        andel av försäljningen.
+        Laget säljer Roots Schampoo i en egen webbutik. Föreningen behåller
+        ${LOCKED_MARGIN_PERCENT} % av försäljningen. Betalning och leverans sköter vi.
       </p>
-      <p style="color:#444;line-height:1.6;margin:0 0 16px">
-        Var det inte du som godkände — eller ändrar du dig — svara på det här
-        mejlet eller skriv till
+      <p style="color:#444;line-height:1.6;margin:0 0 24px">
+        Vi sparar namn, födelseår och e-postadress. I butiken visas bara
+        förnamnet och första bokstaven i efternamnet (${esc(publicName)}).
+        Lagledaren och föreningen ser hela namnet.
+      </p>
+      <a href="${params.approveUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Godkänn eller neka
+      </a>
+      <p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">
+        Länken gäller till ${day} kl. ${time}. Nekar du stänger vi
+        kontot och raderar uppgifterna. Har du frågor? Skriv till
         <a href="mailto:hej@roots.nu" style="color:${BRAND_COLOR}">hej@roots.nu</a>.
-        Vi stänger butiken och raderar uppgifterna.
-      </p>
-      <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">
-        Du kan när som helst begära ett utdrag av vilka uppgifter vi har om
-        ditt barn, eller att de rättas eller raderas.
       </p>
     `),
   };
@@ -1115,7 +1137,7 @@ export function associationApprovedEmail(params: {
 
 /**
  * Inbjudan till ett personligt adminkonto. Länken är en engångslänk där
- * mottagaren väljer sitt lösenord; tvåfaktor slås på vid första inloggningen.
+ * mottagaren väljer sitt lösenord. Tvåfaktor är frivilligt (mfa.ts).
  */
 export function adminInviteEmail(params: {
   name: string;
@@ -1144,7 +1166,7 @@ export function adminInviteEmail(params: {
       <ol style="color:#444;line-height:1.6;margin:0 0 24px;padding-left:20px">
         <li>Choose your password with the button below.</li>
         <li>Sign in at ${siteHost()}.</li>
-        <li>Turn on two-factor authentication with an authenticator app on your phone. The portal opens once that is done.</li>
+        <li>If you like, turn on two-factor authentication under Settings.</li>
       </ol>
       <a href="${params.inviteUrl}" style="${button}">Choose password</a>
       <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">
@@ -1167,7 +1189,7 @@ export function adminInviteEmail(params: {
       <ol style="color:#444;line-height:1.6;margin:0 0 24px;padding-left:20px">
         <li>Välj ditt lösenord med knappen nedan.</li>
         <li>Logga in på ${siteHost()}.</li>
-        <li>Slå på tvåfaktor med en autentiseringsapp i mobilen. Portalen öppnas när det är gjort.</li>
+        <li>Vill du, slår du på tvåfaktor under Inställningar.</li>
       </ol>
       <a href="${params.inviteUrl}" style="${button}">Välj lösenord</a>
       <p style="color:#999;line-height:1.6;margin:24px 0 0;font-size:12px">

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { orderConfirmationEmail, payoutPaidEmail } from "./templates";
+import {
+  guardianApprovalRequestEmail,
+  orderConfirmationEmail,
+  payoutPaidEmail,
+} from "./templates";
 
 describe("payoutPaidEmail", () => {
   const base = {
@@ -107,5 +111,67 @@ describe("orderConfirmationEmail", () => {
     expect(html).toContain("Group delivery via the team");
     expect(html).toContain("15 January 2027");
     expect(html).toContain("Total paid");
+  });
+});
+
+describe("guardianApprovalRequestEmail", () => {
+  const base = {
+    guardianName: "Anna",
+    sellerName: "Maja Lindqvist",
+    teamName: "P13 Blå",
+    associationName: "IK Test",
+    approveUrl: "https://roots.nu/godkann/abc",
+    expiresAt: new Date("2026-12-27T10:00:00Z"),
+  };
+
+  it("säger vem, vilket lag, föreningens andel, vad som sparas och vad som syns", () => {
+    const mail = guardianApprovalRequestEmail(base);
+    expect(mail.subject).toBe("Godkänn att Maja Lindqvist säljer för P13 Blå");
+    expect(mail.html).toContain("Hej Anna!");
+    expect(mail.html).toContain("P13 Blå (IK Test)");
+    expect(mail.html).toContain("35 % av försäljningen");
+    expect(mail.html).toContain("namn, födelseår och e-postadress");
+    expect(mail.html).toContain("(Maja L.)");
+    expect(mail.html).toContain('href="https://roots.nu/godkann/abc"');
+    expect(mail.html).toContain("Godkänn eller neka");
+    // 10:00 UTC är 11:00 i Stockholm i december.
+    expect(mail.html).toContain("Länken gäller till 27 december kl. 11:00");
+    expect(mail.html).toContain("Lagledaren och föreningen ser hela namnet");
+    expect(mail.html).toContain("hej@roots.nu");
+    expect(mail.html).toContain("Roots Schampoo");
+    expect(mail.html).not.toMatch(/swish|kontant/i);
+  });
+
+  it("tvättar text som användare skrivit in", () => {
+    const mail = guardianApprovalRequestEmail({
+      ...base,
+      sellerName: '<a href="x">Maja</a>',
+      teamName: "<b>Lag</b>",
+    });
+    expect(mail.html).not.toContain('<a href="x">');
+    expect(mail.html).not.toContain("<b>Lag</b>");
+    expect(mail.html).toContain("&lt;b&gt;Lag&lt;/b&gt;");
+  });
+
+  it("finns på engelska", () => {
+    const mail = guardianApprovalRequestEmail({ ...base, locale: "en" });
+    expect(mail.html).toContain("Approve or decline");
+    expect(mail.html).toContain("35% of the sales");
+    expect(mail.html).toContain('lang="en"');
+  });
+});
+
+describe("guardianApprovalRequestEmail, ämnesraden", () => {
+  it("är en rad och kort även när namnet är långt", () => {
+    const mail = guardianApprovalRequestEmail({
+      guardianName: "Anna",
+      sellerName: "Maja\nKlicka här www.example.com " + "x".repeat(200),
+      teamName: "P13",
+      associationName: "IK Test",
+      approveUrl: "https://roots.nu/godkann/abc",
+      expiresAt: new Date("2026-12-27T10:00:00Z"),
+    });
+    expect(mail.subject).not.toContain("\n");
+    expect(mail.subject.length).toBeLessThan(80);
   });
 });

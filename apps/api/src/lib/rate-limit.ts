@@ -307,6 +307,24 @@ export async function teamInviteResendCooldown(
 }
 
 /**
+ * Vårdnadshavarens länk, läsning och svar, räknat per länk (hashen, aldrig
+ * själva länken). Länken är 32 slumpade byte och går inte att gissa, så en
+ * spärr per adress skyddar inget. Den hade dessutom delats av alla
+ * vårdnadshavare så länge API:t inte får besökarens adress från webben, och
+ * en enda besökare hade kunnat stänga sidan för alla.
+ */
+export async function guardianApprovalRateLimit(tokenHash: string): Promise<RateLimitResult> {
+  return checkRateLimit(`guardian-approval:${tokenHash}`, 30, 10 * 60);
+}
+
+/** Säljarens "skicka igen" till vårdnadshavaren: tre mejl per dygn. */
+export async function guardianApprovalResendRateLimit(
+  userId: string
+): Promise<RateLimitResult> {
+  return checkRateLimit(`guardian-approval-resend:${userId}`, 3, 24 * 60 * 60);
+}
+
+/**
  * P3.59 (audit 2026-05-26): /v1/auth/delete-account verifierade
  * lösenord men hade ingen throttle utöver session-auth. Stulen session
  * → online password guessing. 5 försök per 15 min per user.

@@ -30,7 +30,11 @@ import { products as productDict } from "@/i18n/dictionaries/products";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import type { ProductSlug } from "@/i18n/get-dictionary";
-import { closedReasonText, type ShopClosedReason } from "@/lib/shop-ordering";
+import {
+  closedReasonText,
+  isGuardianPendingShop,
+  type ShopClosedReason,
+} from "@/lib/shop-ordering";
 
 const API_URL = getBrowserApiBase();
 
@@ -227,8 +231,20 @@ function CheckoutPageInner() {
         setShopError(true);
         return;
       }
-      const data = (await res.json()) as CheckoutShop;
-      setShopData(data);
+      const data: unknown = await res.json();
+      if (isGuardianPendingShop(data)) {
+        // Svaret saknar produkter och kampanj. Kassan visar skälet och
+        // tar inte emot något.
+        setShopData({
+          products: [],
+          campaign: null,
+          acceptsOrders: false,
+          closedReason: data.reason,
+          shipping: null,
+        });
+        return;
+      }
+      setShopData(data as CheckoutShop);
     } catch {
       setShopError(true);
     }

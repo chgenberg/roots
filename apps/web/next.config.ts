@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const SHOP_PATH_PATTERNS = ["/shop/:path*", "/en/shop/:path*"];
 const SHOP_ROBOTS_TAG = "noindex, nofollow";
+// Vårdnadshavarens godkännande visar barnets namn och födelseår.
+const GUARDIAN_APPROVAL_PATH_PATTERNS = ["/godkann/:path*", "/en/godkann/:path*"];
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -166,6 +168,10 @@ const nextConfig: NextConfig = {
       // och `noindex` blir läst; headern gäller även när metataggen inte
       // hinner renderas, och för allt under butiken.
       ...SHOP_PATH_PATTERNS.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: SHOP_ROBOTS_TAG }],
+      })),
+      ...GUARDIAN_APPROVAL_PATH_PATTERNS.map((source) => ({
         source,
         headers: [{ key: "X-Robots-Tag", value: SHOP_ROBOTS_TAG }],
       })),

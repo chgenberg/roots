@@ -900,7 +900,7 @@ export const pages = {
     sv: {
       title: "Integritetspolicy",
       description: "Så hanterar Roots dina personuppgifter enligt GDPR.",
-      updated: "Senast uppdaterad: 20 oktober 2026",
+      updated: "Senast uppdaterad: 13 december 2026",
       companyName: "Ourroots AB",
       contactEmail: "hej@roots.nu",
       sections: [
@@ -927,6 +927,10 @@ export const pages = {
             {
               label: "Kontouppgifter",
               text: "e-post och lösenord (hashat) för klubb- och säljarportalen.",
+            },
+            {
+              label: "Säljarkonton",
+              text: "namn, e-post och födelseår. Är säljaren under 18 år sparar vi också vårdnadshavarens namn och e-postadress. Vårdnadshavaren får en länk i ett mejl och godkänner kontot innan butiken öppnar. Nekar vårdnadshavaren stängs kontot och uppgifterna raderas. I butiken visas bara säljarens förnamn och första bokstaven i efternamnet.",
             },
             {
               label: "Håranalys",
@@ -1045,7 +1049,7 @@ export const pages = {
     en: {
       title: "Privacy policy",
       description: "How Roots handles your personal data under the GDPR.",
-      updated: "Last updated: 20 October 2026",
+      updated: "Last updated: 13 December 2026",
       companyName: "Ourroots AB",
       contactEmail: "hej@roots.nu",
       sections: [
@@ -1072,6 +1076,10 @@ export const pages = {
             {
               label: "Account details",
               text: "email and password (hashed) for the club and seller portal.",
+            },
+            {
+              label: "Seller accounts",
+              text: "name, email and year of birth. If the seller is under 18, we also store the guardian's name and email address. The guardian gets a link by email and approves the account before the shop opens. If the guardian declines, the account is closed and the details are deleted. The shop only shows the seller's first name and the first letter of the surname.",
             },
             {
               label: "Hair analysis",

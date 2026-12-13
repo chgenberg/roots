@@ -3,6 +3,7 @@ export * from "./organization-brands";
 export * from "./organization-payout-details";
 export * from "./platform-settings";
 export * from "./users";
+export * from "./guardian-approvals";
 export * from "./products";
 export * from "./orders";
 export * from "./quotes";

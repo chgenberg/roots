@@ -320,7 +320,9 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
     expect(alerts()[0].subject).toMatch(/3 betalda ordrar/);
     for (const order of jobFirst) expect(alerts()[0].html).toContain(order.id);
     for (const order of receiptFirst) expect(alerts()[0].html).not.toContain(order.id);
-  });
+    // Pausen på 4 s ovan lämnar för lite marginal mot standardgränsen 5 s
+    // när hela sviten kör parallellt.
+  }, 15_000);
 
   it("lämnar en order vars betalsida är öppen och obetald", async () => {
     const order = await seedPending({ goodsOre: 39_900, ageMs: 30 * MINUTE });

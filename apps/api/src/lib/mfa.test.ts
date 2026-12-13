@@ -35,10 +35,18 @@ afterEach(() => {
 });
 
 describe("mfaRequiredForRole", () => {
-  it("kräver tvåfaktor av de roller som ser över organisationsgränser", () => {
+  it("kräver inte tvåfaktor av någon roll som standard (beslut 13 dec 2026)", () => {
     delete process.env.MFA_REQUIRED_ROLES;
+    expect(mfaRequiredRoles()).toEqual([]);
+    expect(mfaRequiredForRole("INTERNAL_ADMIN")).toBe(false);
+    expect(mfaRequiredForRole("SALES_ADMIN")).toBe(false);
+  });
+
+  it("kravet slås på för admin med MFA_REQUIRED_ROLES", () => {
+    process.env.MFA_REQUIRED_ROLES = "INTERNAL_ADMIN,SALES_ADMIN";
     expect(mfaRequiredForRole("INTERNAL_ADMIN")).toBe(true);
     expect(mfaRequiredForRole("SALES_ADMIN")).toBe(true);
+    expect(mfaRequiredForRole("SELLER")).toBe(false);
   });
 
   it("kräver det inte av säljare, lagledare eller föreningsadmin", () => {

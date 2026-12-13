@@ -235,7 +235,11 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
   const { toast } = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const idle = sellers.filter((s) => s.status !== "INACTIVE" && s.orderCount === 0);
+  // Den som väntar på vårdnadshavaren har ingen öppen butik att dela än.
+  const idle = sellers.filter(
+    (s) =>
+      s.status !== "INACTIVE" && s.orderCount === 0 && s.guardianApproval !== "PENDING"
+  );
   if (idle.length === 0) return null;
 
   function reminderFor(seller: Seller): string {

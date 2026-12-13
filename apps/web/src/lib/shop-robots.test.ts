@@ -84,6 +84,12 @@ describe("robots.txt för butikerna", () => {
     }
   });
 
+  it("stänger vårdnadshavarens godkännande, på båda språken", () => {
+    for (const path of ["/godkann/abc123", "/en/godkann/abc123"]) {
+      assert.equal(crawlable(path, allow, disallow), false, path);
+    }
+  });
+
   it("stänger hela sajten medan förhandsgrinden är på", () => {
     process.env.PREVIEW_GATE_DISABLED = "false";
     try {
@@ -115,6 +121,12 @@ describe("X-Robots-Tag på butikerna", () => {
       "/en/shop/maja-l-1a2b3c",
       "/en/shop/maja-l-1a2b3c/bekraftelse",
     ]) {
+      assert.equal(await robotsTagFor(path), "noindex, nofollow", path);
+    }
+  });
+
+  it("säger noindex, nofollow för vårdnadshavarens godkännande", async () => {
+    for (const path of ["/godkann/abc123", "/en/godkann/abc123"]) {
       assert.equal(await robotsTagFor(path), "noindex, nofollow", path);
     }
   });

@@ -136,7 +136,13 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
     session.invalidateUserAuthSync(userId);
   }
 
+  // Tvåfaktor är frivilligt som standard. De flesta testerna här gäller
+  // läget där MFA_REQUIRED_ROLES slår på kravet; standardläget har ett eget
+  // block sist i filen.
+  const ORIGINAL_MFA_ROLES = process.env.MFA_REQUIRED_ROLES;
+
   beforeAll(async () => {
+    process.env.MFA_REQUIRED_ROLES = "INTERNAL_ADMIN,SALES_ADMIN";
     ({ db } = await import("@roots/db"));
     schema = await import("@roots/db/schema");
     ({ app } = await import("../app"));
@@ -212,6 +218,8 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
 
   afterAll(async () => {
     vi.restoreAllMocks();
+    if (ORIGINAL_MFA_ROLES === undefined) delete process.env.MFA_REQUIRED_ROLES;
+    else process.env.MFA_REQUIRED_ROLES = ORIGINAL_MFA_ROLES;
     if (!HAS_DB || !db) return;
     const mine = await db
       .select({ id: schema.users.id })
@@ -953,6 +961,56 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
 
       vi.unstubAllEnvs();
       expect((await call("GET", "/v1/auth/me", { cookie: demoCookie })).body.user?.email).toBe(emails.demo);
+    });
+  });
+
+  // ── Standardläget: tvåfaktor är frivilligt ─────────────────────────────
+
+  describe("utan MFA_REQUIRED_ROLES (standard)", () => {
+    beforeAll(() => {
+      delete process.env.MFA_REQUIRED_ROLES;
+    });
+    afterAll(() => {
+      process.env.MFA_REQUIRED_ROLES = "INTERNAL_ADMIN,SALES_ADMIN";
+    });
+
+    it("en admin med bara e-post och lösenord når adminvägarna och kan bjuda in", async () => {
+      const address = addr("utan-tvafaktor");
+      await db.insert(schema.users).values({
+        email: address,
+        passwordHash: await hash(PASSWORD, ARGON2_OPTIONS),
+        role: "INTERNAL_ADMIN",
+        contactName: "Utan Tvåfaktor",
+      });
+
+      const login = await call("POST", "/v1/auth/login", { body: { email: address, password: PASSWORD } });
+      expect(login.status).toBe(200);
+      expect(login.body.mfaRequired).toBeFalsy();
+      expect(login.body.mfaEnrollmentRequired).toBe(false);
+      const cookie = login.cookie ?? "";
+      expect(cookie).not.toBe("");
+
+      for (const path of ["/v1/admin/today", "/v1/admin/accounts", "/v1/admin/settings/shipping", "/v1/payouts"]) {
+        expect((await call("GET", path, { cookie })).status, path).toBe(200);
+      }
+      expect((await call("GET", "/v1/auth/mfa", { cookie })).body).toMatchObject({
+        enabled: false,
+        required: false,
+      });
+
+      const invite = await call("POST", "/v1/admin/accounts/invite", {
+        cookie,
+        body: { email: addr("inbjuden-utan"), name: "Ida Inbjuden" },
+      });
+      expect(invite.status).toBe(201);
+    });
+
+    it("demokontot kommer fortfarande inte åt pengaytorna", async () => {
+      const res = await call("POST", "/v1/admin/accounts/invite", {
+        cookie: cookies.demo,
+        body: { email: addr("fran-demo"), name: "Fran Demo" },
+      });
+      expect(res.status).toBe(403);
     });
   });
 });

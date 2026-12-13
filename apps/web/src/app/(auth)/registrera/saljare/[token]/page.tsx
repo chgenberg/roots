@@ -16,7 +16,7 @@ import {
 import { Loader2, ShieldAlert, ShoppingBag } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
-import { GUARDIAN_CONSENT_AGE } from "@roots/contracts";
+import { GUARDIAN_CONSENT_AGE, needsGuardianApproval } from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN } from "@/components/gate-room";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,6 @@ export default function SellerRegistrationPage() {
   const [birthYear, setBirthYear] = useState("");
   const [guardianName, setGuardianName] = useState("");
   const [guardianEmail, setGuardianEmail] = useState("");
-  const [guardianConsent, setGuardianConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -80,21 +79,19 @@ export default function SellerRegistrationPage() {
     };
   }, [inviteToken]);
 
-  // Vi jämför bara årtal, precis som servern, så gränsfall hamnar på den
-  // säkra sidan: den som fyller 18 senare i år får ändå frågan.
   const parsedBirthYear = Number(birthYear);
   const validBirthYear =
     /^\d{4}$/.test(birthYear) &&
     parsedBirthYear <= CURRENT_YEAR &&
     parsedBirthYear >= CURRENT_YEAR - 100;
   const needsGuardian =
-    validBirthYear && CURRENT_YEAR - parsedBirthYear < GUARDIAN_CONSENT_AGE;
+    validBirthYear && needsGuardianApproval(parsedBirthYear, CURRENT_YEAR);
+  // Inloggningen får vara vårdnadshavarens adress: yngre barn har ofta
+  // ingen egen e-post.
   const guardianComplete =
     !needsGuardian ||
-    (guardianConsent &&
-      guardianName.trim().length >= 2 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim()) &&
-      guardianEmail.trim().toLowerCase() !== email.trim().toLowerCase());
+    (guardianName.trim().length >= 2 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim()));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,7 +114,6 @@ export default function SellerRegistrationPage() {
             birthYear: parsedBirthYear,
             guardianName: needsGuardian ? guardianName.trim() : undefined,
             guardianEmail: needsGuardian ? guardianEmail.trim() : undefined,
-            guardianConsent: needsGuardian ? guardianConsent : undefined,
           },
         }
       );
@@ -128,7 +124,8 @@ export default function SellerRegistrationPage() {
       }
 
       // Registreringen loggar in säljaren. Första skärmen ska vara dela-rutan,
-      // inte en mellanskärm med en länk som inte går att dela.
+      // inte en mellanskärm med en länk som inte går att dela. Väntar kontot
+      // på vårdnadshavaren visar /min-shop det i stället.
       setSuccess(true);
       router.replace(href("/min-shop?valkommen=1"));
     } catch {
@@ -226,7 +223,7 @@ export default function SellerRegistrationPage() {
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </FormField>
-          <FormField label={t.email} required>
+          <FormField label={t.email} description={t.emailDescription} required>
             <Input
               type="email"
               placeholder={t.emailPlaceholder}
@@ -294,26 +291,6 @@ export default function SellerRegistrationPage() {
                   onChange={(e) => setGuardianEmail(e.target.value)}
                 />
               </FormField>
-              <label className="flex cursor-pointer items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={guardianConsent}
-                  onChange={(e) => setGuardianConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-700"
-                />
-                <span className="leading-relaxed text-muted-foreground">
-                  {t.consentBefore}
-                  <LocaleLink
-                    href="/integritet"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:text-foreground"
-                  >
-                    {t.privacyLink}
-                  </LocaleLink>
-                  {t.consentAfter}
-                </span>
-              </label>
             </div>
           )}
           <FormField label={t.phone} description={t.phoneDescription}>

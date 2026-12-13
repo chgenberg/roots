@@ -24,11 +24,12 @@ import * as OTPAuth from "otpauth";
 const ISSUER = "Roots";
 
 /**
- * Roller som kräver TOTP. Konfigurerbar för att vi ska kunna rulla ut
- * gradvis utan att låsa ut oss själva, men defaulten är de två roller som
- * ser data över organisationsgränser.
+ * Roller som kräver TOTP. Inga som standard: Roots beslutade 13 dec 2026 att
+ * e-post och lösenord räcker för admin, och att tvåfaktor är frivilligt
+ * (slås på under Inställningar). Kravet slås på igen med
+ * MFA_REQUIRED_ROLES=INTERNAL_ADMIN,SALES_ADMIN.
  */
-const DEFAULT_MFA_ROLES = ["INTERNAL_ADMIN", "SALES_ADMIN"];
+const DEFAULT_MFA_ROLES: string[] = [];
 
 export function mfaRequiredRoles(): string[] {
   const raw = process.env.MFA_REQUIRED_ROLES;

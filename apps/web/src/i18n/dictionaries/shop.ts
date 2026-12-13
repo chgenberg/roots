@@ -51,6 +51,11 @@ export const shop = {
       closedAfterPeriod: "Försäljningen stängde {date}.",
       closedNoDelivery:
         "Den här försäljningen har bara hemleverans, och hemleveransen är inte öppen än.",
+      closedGuardianPending:
+        "Butiken öppnar när en vuxen har godkänt att säljaren säljer.",
+      guardianPendingTitle: "Butiken öppnar snart",
+      guardianPendingBody:
+        "En vuxen behöver godkänna innan säljaren kan ta emot beställningar.",
       productsHeading: "Produkter",
       saveAmount: "Spara {amount}",
       removeOne: "Ta bort en {name}",
@@ -101,6 +106,11 @@ export const shop = {
       closedAfterPeriod: "The sale closed on {date}.",
       closedNoDelivery:
         "This sale only offers home delivery, and home delivery isn't open yet.",
+      closedGuardianPending:
+        "The shop opens once an adult has approved that the seller sells.",
+      guardianPendingTitle: "The shop opens soon",
+      guardianPendingBody:
+        "An adult needs to approve before the seller can take orders.",
       productsHeading: "Products",
       saveAmount: "Save {amount}",
       removeOne: "Remove one {name}",

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "@roots/db";
 import {
@@ -42,6 +42,7 @@ import { checkoutCreateRateLimit } from "../lib/rate-limit";
 import { getClientIp } from "../lib/client-ip";
 import { resolveCampaignCatalog } from "../lib/campaign-catalog";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import { guardianApprovalPendingSql } from "../lib/guardian-approval";
 import { isWithinSalesPeriod } from "../lib/shop-availability";
 import {
   VAT_RATE_BASIS_POINTS,
@@ -318,7 +319,10 @@ checkout.post("/create", async (c) => {
     }
 
     const [seller] = await db
-      .select()
+      .select({
+        ...getTableColumns(sellers),
+        guardianApprovalPending: guardianApprovalPendingSql(sellers.userId),
+      })
       .from(sellers)
       .where(eq(sellers.shopSlug, sellerSlug))
       .limit(1);
@@ -335,6 +339,11 @@ checkout.post("/create", async (c) => {
         { error: uiError(locale, "sellerNotAccepting") },
         410
       );
+    }
+
+    // Säljaren är under 18 år och vårdnadshavaren har inte godkänt.
+    if (seller.guardianApprovalPending) {
+      return c.json({ error: uiError(locale, "shopNotAccepting") }, 403);
     }
 
     const [team] = await db

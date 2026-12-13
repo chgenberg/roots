@@ -32,7 +32,6 @@ import {
   deletionRequestEmail,
   deletionCancelledEmail,
   passwordResetEmail,
-  guardianConsentNoticeEmail,
   withLocalePath,
 } from "../lib/email/templates";
 import {
@@ -56,6 +55,7 @@ import {
   passwordResetRequestRateLimit,
   passwordResetConfirmRateLimit,
   mfaAttemptRateLimit,
+  guardianApprovalRateLimit,
 } from "../lib/rate-limit";
 import {
   generateMfaSecret,
@@ -69,11 +69,7 @@ import {
   verifyMfaChallenge,
   BACKUP_CODE_COUNT,
 } from "../lib/mfa";
-import {
-  GUARDIAN_CONSENT_AGE,
-  GUARDIAN_CONSENT_VERSION,
-  resolveCanonicalSiteUrl,
-} from "@roots/contracts";
+import { needsGuardianApproval, resolveCanonicalSiteUrl } from "@roots/contracts";
 import {
   resolveUiLocale,
   uiError,
@@ -84,6 +80,17 @@ import { auditLog, requestContext } from "../lib/audit";
 import { getClientIp } from "../lib/client-ip";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
 import { scheduleOrgNormalize } from "../lib/jobs/schedule-org-normalize";
+import { isOrgApprovedForPublicSales } from "../lib/org-approval";
+import {
+  createGuardianApprovalRequest,
+  decideGuardianApproval,
+  guardianApprovalView,
+  guardianDeclined,
+  guardianInputError,
+  hashGuardianToken,
+  isGuardianTokenShape,
+  sendGuardianApprovalRequest,
+} from "../lib/guardian-approval";
 import { shopSlug as makeShopSlug } from "../lib/slug";
 import {
   brandErrorKey,
@@ -356,11 +363,18 @@ auth.post("/login", async (c) => {
       // som indirekt skydd idag, men ett ändrat hash-format eller
       // partiell purge skulle annars kunna släppa förbi en
       // återautentisering mot ett anonymiserat konto.
-      if (user.deletedAt) {
+      // Ett konto vars radering redan är förfallen (t.ex. när vårdnadshavaren
+      // nekat) räknas som raderat fast rensningsjobbet inte hunnit köra.
+      const deletionDue =
+        !!user.scheduledDeletionAt && user.scheduledDeletionAt.getTime() <= Date.now();
+      if (user.deletedAt || deletionDue) {
         void auditLog({
           userId: user.id,
           action: "auth.login.failed",
-          meta: { ...requestContext((n) => c.req.header(n)), reason: "deleted_account" },
+          meta: {
+            ...requestContext((n) => c.req.header(n)),
+            reason: user.deletedAt ? "deleted_account" : "deletion_due",
+          },
         });
         return c.json({ error: uiError(locale, "badCredentials") }, 401);
       }
@@ -1552,6 +1566,10 @@ auth.post("/cancel-deletion", async (c) => {
       // Idempotent: redan ångrat / aldrig begärt.
       return c.json({ ok: true, alreadyCancelled: true });
     }
+    // Vårdnadshavaren har nekat. Det beslutet kan inte barnet ångra.
+    if (await guardianDeclined(user.id)) {
+      return c.json({ error: uiError(locale, "guardianDeclinedAccountClosed") }, 409);
+    }
 
     await db
       .update(users)
@@ -1931,6 +1949,8 @@ auth.post("/register/seller", async (c) => {
   }
   const locale = resolveUiLocale(c, body?.locale);
 
+  // `guardianConsent` (kryssrutan säljaren själv fyllde i) tas emot men läses
+  // inte: vårdnadshavaren godkänner nu själv via en länk i ett mejl.
   const {
     inviteToken,
     email,
@@ -1940,7 +1960,6 @@ auth.post("/register/seller", async (c) => {
     birthYear,
     guardianName,
     guardianEmail,
-    guardianConsent,
   } = body;
 
   if (!inviteToken || !email || !password || !displayName) {
@@ -1950,11 +1969,9 @@ auth.post("/register/seller", async (c) => {
   const pwErr = validatePassword(password, locale);
   if (pwErr) return c.json({ error: pwErr }, 400);
 
-  // Målsmanssamtycke. Kolumnerna har funnits sedan 0001 men samlades aldrig
-  // in: en 13-åring kunde registrera sig, publicera en butik med sitt namn
-  // och sälja en kosmetisk produkt utan att någon vuxen tillfrågats. Under
-  // GDPR (art. 8) och för vår egen del måste samtycket finnas och kunna
-  // visas i efterhand.
+  // Under 18 år godkänner vårdnadshavaren via en länk i ett mejl (GDPR art.
+  // 8). Kontot skapas direkt, men butiken syns inte och tar inte emot
+  // beställningar förrän godkännandet finns (se lib/guardian-approval.ts).
   const currentYear = new Date().getFullYear();
   const parsedBirthYear = Number(birthYear);
   if (
@@ -1964,51 +1981,25 @@ auth.post("/register/seller", async (c) => {
   ) {
     return c.json({ error: uiError(locale, "enterBirthYear") }, 400);
   }
-  // Konservativt: vi jämför bara årtal, så den som fyller år senare i år
-  // räknas som yngre. Det gör att gränsfallen hamnar på den säkra sidan.
-  const approximateAge = currentYear - parsedBirthYear;
-  const needsGuardian = approximateAge < GUARDIAN_CONSENT_AGE;
+  const needsGuardian = needsGuardianApproval(parsedBirthYear, currentYear);
 
   const guardianNameTrimmed =
     typeof guardianName === "string" ? guardianName.trim() : "";
   const guardianEmailTrimmed =
     typeof guardianEmail === "string" ? guardianEmail.toLowerCase().trim() : "";
 
+  // Vårdnadshavarens adress får vara densamma som säljarens: en förälder
+  // kan registrera ett yngre barn som inte har egen e-post.
   if (needsGuardian) {
-    if (guardianConsent !== true) {
+    const guardianError = guardianInputError({
+      name: guardianNameTrimmed,
+      email: guardianEmailTrimmed,
+    });
+    if (guardianError) {
       return c.json(
         {
-          error: uiError(locale, "guardianConsentRequired"),
-          requiresGuardianConsent: true,
-        },
-        400
-      );
-    }
-    if (guardianNameTrimmed.length < 2) {
-      return c.json(
-        {
-          error: uiError(locale, "enterGuardianName"),
-          requiresGuardianConsent: true,
-        },
-        400
-      );
-    }
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmailTrimmed) ||
-      guardianEmailTrimmed.length > 254
-    ) {
-      return c.json(
-        {
-          error: uiError(locale, "enterGuardianEmail"),
-          requiresGuardianConsent: true,
-        },
-        400
-      );
-    }
-    if (guardianEmailTrimmed === String(email).toLowerCase().trim()) {
-      return c.json(
-        {
-          error: uiError(locale, "guardianEmailMustDiffer"),
+          error: uiError(locale, guardianError),
+          code: guardianError,
           requiresGuardianConsent: true,
         },
         400
@@ -2074,7 +2065,7 @@ auth.post("/register/seller", async (c) => {
     // ändrades. Atomiska sql`+1` skyddar mot dubbelräkning av single
     // counter men inte mot att passera maxUses-gränsen.
     type RegistrationResult =
-      | { ok: true; user: typeof users.$inferSelect }
+      | { ok: true; user: typeof users.$inferSelect; guardianApprovalId: string | null }
       | { ok: false; reason: "invite_exhausted" };
     let result: RegistrationResult;
     try {
@@ -2109,11 +2100,6 @@ auth.post("/register/seller", async (c) => {
             birthYear: parsedBirthYear,
             guardianName: needsGuardian ? guardianNameTrimmed : null,
             guardianEmail: needsGuardian ? guardianEmailTrimmed : null,
-            guardianConsentAt: needsGuardian ? new Date() : null,
-            guardianConsentIp: needsGuardian ? ip : null,
-            guardianConsentVersion: needsGuardian
-              ? GUARDIAN_CONSENT_VERSION
-              : null,
           })
           .returning();
 
@@ -2125,7 +2111,15 @@ auth.post("/register/seller", async (c) => {
           displayName,
         });
 
-        return { ok: true, user: createdUser };
+        const guardianApprovalId = needsGuardian
+          ? await createGuardianApprovalRequest(tx, {
+              userId: createdUser.id,
+              guardianName: guardianNameTrimmed,
+              guardianEmail: guardianEmailTrimmed,
+            })
+          : null;
+
+        return { ok: true, user: createdUser, guardianApprovalId };
       });
     } catch (err) {
       if ((err as Error)?.message === "InviteExhausted") {
@@ -2160,44 +2154,32 @@ auth.post("/register/seller", async (c) => {
         teamId: team.id,
         shopSlug,
         birthYear: parsedBirthYear,
-        guardianConsent: needsGuardian,
-        guardianConsentVersion: needsGuardian ? GUARDIAN_CONSENT_VERSION : null,
+        guardianApproval: needsGuardian ? "PENDING" : "NOT_REQUIRED",
       },
     });
 
-    getEmailSender()
-      .sendEmail({
-        to: user.email,
-        ...welcomeEmail(displayName, "SELLER", locale),
-      })
-      .catch((e) => log.error({ err: e }, "Seller registration email failed"));
-
-    if (needsGuardian) {
-      void (async () => {
-        try {
-          const [org] = await db
-            .select({ name: organizations.name })
-            .from(organizations)
-            .where(eq(organizations.id, team.orgId))
-            .limit(1);
-          await getEmailSender().sendEmail({
-            to: guardianEmailTrimmed,
-            ...guardianConsentNoticeEmail({
-              guardianName:
-                guardianNameTrimmed.split(" ")[0] ||
-                (locale === "en" ? "there" : "där"),
-              sellerName: displayName,
-              teamName: team.name,
-              associationName:
-                org?.name ?? (locale === "en" ? "the club" : "föreningen"),
-              locale,
-            }),
-          });
-        } catch (err) {
-          log.error({ err, userId: user.id }, "guardian consent notice failed");
+    // En förening som Roots inte har godkänt får aldrig få roots.nu att
+    // mejla. Begäran till vårdnadshavaren ligger då kvar och skickas av
+    // onOrgApproved. Läses efter att kontot sparats, så att ett godkännande
+    // som sker samtidigt antingen syns här eller hittar raden.
+    const guardianApprovalId = result.guardianApprovalId;
+    void (async () => {
+      try {
+        if (!(await isOrgApprovedForPublicSales(team.orgId))) return;
+        const welcome = await getEmailSender().sendEmail({
+          to: user.email,
+          ...welcomeEmail(displayName, "SELLER", locale),
+        });
+        if (!welcome.success) {
+          log.error({ userId: user.id, error: welcome.error }, "Seller registration email failed");
         }
-      })();
-    }
+        if (guardianApprovalId) {
+          await sendGuardianApprovalRequest(guardianApprovalId, locale);
+        }
+      } catch (err) {
+        log.error({ err, userId: user.id }, "Seller registration email failed");
+      }
+    })();
 
     return c.json({
       ok: true,
@@ -2208,10 +2190,85 @@ auth.post("/register/seller", async (c) => {
         userId: user.id,
       },
       shopSlug,
+      guardianApproval: needsGuardian ? "PENDING" : "NOT_REQUIRED",
     });
   } catch (err) {
     log.error({ err }, "Seller registration failed");
     return c.json({ error: uiError(locale, "registrationFailed") }, 500);
+  }
+});
+
+// ── Vårdnadshavarens godkännande ───────────────────────────────────
+//
+//   GET  /v1/auth/guardian-approval/:token  — vem som frågar och läget
+//   POST /v1/auth/guardian-approval/:token  — { decision: APPROVE | DECLINE }
+//
+// Länken i mejlet är det enda vårdnadshavaren har; inget konto behövs.
+
+auth.get("/guardian-approval/:token", async (c) => {
+  const token = c.req.param("token");
+  if (!isGuardianTokenShape(token)) return c.json({ error: "notFound" }, 404);
+  const rl = await guardianApprovalRateLimit(hashGuardianToken(token));
+  if (!rl.allowed) {
+    c.header("Retry-After", String(rl.resetInSeconds));
+    return c.json({ error: "tooManyRequests" }, 429);
+  }
+  try {
+    const view = await guardianApprovalView(c.req.param("token"));
+    if (!view) return c.json({ error: "notFound" }, 404);
+    return c.json(view);
+  } catch (err) {
+    log.error({ err }, "guardian approval lookup failed");
+    return c.json({ error: "failed" }, 500);
+  }
+});
+
+auth.post("/guardian-approval/:token", async (c) => {
+  const ip = getClientIp(c);
+  const token = c.req.param("token");
+  if (!isGuardianTokenShape(token)) return c.json({ error: "notFound" }, 404);
+  const rl = await guardianApprovalRateLimit(hashGuardianToken(token));
+  if (!rl.allowed) {
+    c.header("Retry-After", String(rl.resetInSeconds));
+    return c.json({ error: "tooManyRequests" }, 429);
+  }
+  let body: { decision?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalidDecision" }, 400);
+  }
+  const decision = body?.decision;
+  if (decision !== "APPROVE" && decision !== "DECLINE") {
+    return c.json({ error: "invalidDecision" }, 400);
+  }
+  try {
+    const result = await decideGuardianApproval(c.req.param("token"), decision, ip);
+    if (!result.ok) {
+      switch (result.error) {
+        case "alreadyDecided":
+          return c.json({ error: "alreadyDecided", status: result.status }, 409);
+        case "expired":
+        case "superseded":
+          return c.json({ error: result.error }, 410);
+        default:
+          return c.json({ error: "notFound" }, 404);
+      }
+    }
+    void auditLog({
+      userId: null,
+      action: result.status === "APPROVED" ? "guardian.approved" : "guardian.declined",
+      entityType: "user",
+      entityId: result.userId,
+      meta: {
+        ...requestContext((n) => c.req.header(n)),
+        approvalId: result.approvalId,
+      },
+    });
+    return c.json({ status: result.status });
+  } catch (err) {
+    log.error({ err }, "guardian approval decision failed");
+    return c.json({ error: "failed" }, 500);
   }
 });
 

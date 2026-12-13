@@ -1095,7 +1095,7 @@ export const portalPages = {
     sv: {
       title: "Adminkonton",
       intro:
-        "Varje person som sköter Roots har ett eget konto med tvåfaktor. Ett adminkonto ser alla föreningar, ordrar och utbetalningar.",
+        "Varje person som sköter Roots har ett eget konto. Ett adminkonto ser alla föreningar, ordrar och utbetalningar. Tvåfaktor är frivilligt men rekommenderas.",
       loading: "Hämtar adminkonton",
       loadFail: "Kunde inte hämta adminkontona.",
       you: "Du",
@@ -1107,8 +1107,6 @@ export const portalPages = {
       mfaOff: "Tvåfaktor av",
       inviteValidUntil: "Länken gäller till {date}.",
       inviteExpired: "Länken har gått ut. Skicka en ny inbjudan.",
-      waitingForMfa:
-        "Har valt lösenord men inte slagit på tvåfaktor. Kontot når ingenting i portalen än.",
       disable: "Stäng av",
       resend: "Skicka ny inbjudan",
       reenable: "Bjud in igen",
@@ -1117,12 +1115,12 @@ export const portalPages = {
       confirmResend:
         "Skicka en ny inbjudan till {name}?\n\nLänken i det förra mejlet slutar gälla.",
       confirmReenable:
-        "Slå på kontot för {name} igen?\n\nPersonen får ett mejl med en ny länk, väljer nytt lösenord och slår på tvåfaktor på nytt.",
+        "Slå på kontot för {name} igen?\n\nPersonen får ett mejl med en ny länk och väljer nytt lösenord.",
       disabled: "Kontot är avstängt.",
       actionFail: "Det gick inte. Försök igen.",
       inviteTitle: "Bjud in en kollega",
       inviteIntro:
-        "Kollegan får ett mejl med en länk som gäller i {hours} timmar, väljer lösenord och slår på tvåfaktor vid första inloggningen.",
+        "Kollegan får ett mejl med en länk som gäller i {hours} timmar och väljer lösenord. Tvåfaktor går att slå på under Inställningar.",
       nameLabel: "Namn",
       emailLabel: "E-post",
       invite: "Bjud in",
@@ -1144,7 +1142,7 @@ export const portalPages = {
     en: {
       title: "Admin accounts",
       intro:
-        "Everyone who runs Roots has their own account with two-factor authentication. An admin account sees all clubs, orders and payouts.",
+        "Everyone who runs Roots has their own account. An admin account sees all clubs, orders and payouts. Two-factor is optional but recommended.",
       loading: "Loading admin accounts",
       loadFail: "Could not load the admin accounts.",
       you: "You",
@@ -1156,8 +1154,6 @@ export const portalPages = {
       mfaOff: "Two-factor off",
       inviteValidUntil: "The link works until {date}.",
       inviteExpired: "The link has expired. Send a new invitation.",
-      waitingForMfa:
-        "Has chosen a password but not turned on two-factor. The account cannot reach anything in the portal yet.",
       disable: "Turn off",
       resend: "Send new invitation",
       reenable: "Invite again",
@@ -1166,12 +1162,12 @@ export const portalPages = {
       confirmResend:
         "Send a new invitation to {name}?\n\nThe link in the previous email stops working.",
       confirmReenable:
-        "Turn the account for {name} back on?\n\nThe person gets an email with a new link, chooses a new password and turns on two-factor again.",
+        "Turn the account for {name} back on?\n\nThe person gets an email with a new link and chooses a new password.",
       disabled: "The account is turned off.",
       actionFail: "That did not work. Please try again.",
       inviteTitle: "Invite a colleague",
       inviteIntro:
-        "Your colleague gets an email with a link that works for {hours} hours, chooses a password and turns on two-factor at the first sign-in.",
+        "Your colleague gets an email with a link that works for {hours} hours and chooses a password. Two-factor can be turned on under Settings.",
       nameLabel: "Name",
       emailLabel: "Email",
       invite: "Invite",

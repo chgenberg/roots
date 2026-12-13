@@ -1,6 +1,6 @@
-import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@roots/db";
-import { users } from "@roots/db/schema";
+import { guardianApprovals, sellers, users } from "@roots/db/schema";
 import { childLogger } from "./logger";
 import { auditLog } from "./audit";
 import { destroyUserSessions } from "./session";
@@ -65,29 +65,56 @@ export async function purgeDueDeletions(cutoff: Date = new Date()): Promise<{
       // är PII. Det går inte att gå tillbaka — `deleted_at` är vår
       // tombstone-markör som UI:t filtrerar bort på.
       const tombstoneEmail = `deleted-${user.id}@roots.invalid`;
-      const updated = await db
-        .update(users)
-        .set({
-          email: tombstoneEmail,
-          // Sentinel som inte är ett giltigt argon2-hash → ingen kan
-          // logga in. Samma mönster som invite-pending-sentinel:en.
-          passwordHash: "deleted-account-cannot-login",
-          contactName: null,
-          phone: null,
-          personalNumber: null,
-          addressLine1: null,
-          addressLine2: null,
-          city: null,
-          postalCode: null,
-          mfaSecret: null,
-          birthYear: null,
-          guardianUserId: null,
-          guardianConsentAt: null,
-          deletedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(users.id, user.id), isNull(users.deletedAt)))
-        .returning({ id: users.id });
+      const updated = await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(users)
+          .set({
+            email: tombstoneEmail,
+            // Sentinel som inte är ett giltigt argon2-hash → ingen kan
+            // logga in. Samma mönster som invite-pending-sentinel:en.
+            passwordHash: "deleted-account-cannot-login",
+            contactName: null,
+            phone: null,
+            personalNumber: null,
+            addressLine1: null,
+            addressLine2: null,
+            city: null,
+            postalCode: null,
+            mfaSecret: null,
+            mfaEnabledAt: null,
+            mfaBackupCodes: null,
+            birthYear: null,
+            guardianUserId: null,
+            guardianConsentAt: null,
+            guardianName: null,
+            guardianEmail: null,
+            guardianConsentIp: null,
+            guardianConsentVersion: null,
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(users.id, user.id), isNull(users.deletedAt)))
+          .returning({ id: users.id });
+        // Vårdnadshavarens namn och adress står också på varje utskickad länk.
+        // Säljarraden bär namnet utåt (lagets lista, butikens adress); den
+        // behålls för ordrarnas och avräkningens skull men utan namn.
+        if (rows.length > 0) {
+          await tx.delete(guardianApprovals).where(eq(guardianApprovals.userId, user.id));
+          await tx
+            .update(sellers)
+            .set({
+              displayName: "Borttagen säljare",
+              shopSlug: sql`'borttagen-' || ${sellers.id}::text`,
+              publicAlias: null,
+              personalMessage: null,
+              hideFromLeaderboard: true,
+              status: "INACTIVE",
+              updatedAt: new Date(),
+            })
+            .where(eq(sellers.userId, user.id));
+        }
+        return rows;
+      });
 
       if (updated.length === 0) {
         // Någon annan körning (schemaläggaren och cron-endpointen kan överlappa)

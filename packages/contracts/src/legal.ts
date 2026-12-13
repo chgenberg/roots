@@ -17,8 +17,20 @@ export const TERMS_VERSION = "2026-12-12";
 /**
  * Version av målsmanssamtycket för säljare under 18. Samma resonemang:
  * texten kan ändras, men ett lämnat samtycke pekar på den text som visades.
+ *
+ * 2026-12-13: vårdnadshavaren godkänner själv via en länk i ett mejl.
+ * 2026-08-01: säljaren kryssade i att vårdnadshavaren godkänt.
  */
-export const GUARDIAN_CONSENT_VERSION = "2026-08-01";
+export const GUARDIAN_CONSENT_VERSION = "2026-12-13";
 
 /** Under den här åldern krävs målsmans samtycke för att sälja. */
 export const GUARDIAN_CONSENT_AGE = 18;
+
+/**
+ * Vi frågar bara efter födelseår, så den som fyller 18 senare i år kan vara
+ * 17 i dag. Alla som inte fyllt 18 före i år behöver därför vårdnadshavarens
+ * godkännande; gränsfallen hamnar på den säkra sidan.
+ */
+export function needsGuardianApproval(birthYear: number, currentYear: number): boolean {
+  return currentYear - birthYear <= GUARDIAN_CONSENT_AGE;
+}

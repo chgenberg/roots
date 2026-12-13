@@ -80,6 +80,18 @@ describe("shoppens köpspärrar (samma som kassan)", () => {
     expect(check({ deliveryType: "BOTH" }, { shipping: FEE_UNSET }).acceptsOrders).toBe(true);
   });
 
+  it("stänger för en säljare som väntar på vårdnadshavaren, oavsett resten", () => {
+    expect(
+      shopOrderAvailability({
+        campaign: OPEN,
+        orgApproved: true,
+        shipping: FEE_SET,
+        today: "2026-11-29",
+        guardianApprovalPending: true,
+      })
+    ).toEqual({ acceptsOrders: false, reason: "GUARDIAN_APPROVAL_PENDING" });
+  });
+
   it("visar första spärren i kassans ordning", () => {
     expect(check({ status: "ENDED" }, { orgApproved: false }).reason).toBe("CAMPAIGN_ENDED");
     expect(check({}, { orgApproved: false, today: "2027-01-01" }).reason).toBe(

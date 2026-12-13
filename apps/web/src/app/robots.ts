@@ -42,6 +42,9 @@ export default function robots(): MetadataRoute.Robots {
           // innehåller HMAC-token; crawler-besök som följer länken
           // riskerar att aktivera token:en eller exponera den i logs.
           "/konto/",
+          // Vårdnadshavarens godkännande: token i länken, barnets namn på sidan.
+          "/godkann/",
+          "/en/godkann/",
           "/login",
           "/registrera",
           "/glomt-losenord",

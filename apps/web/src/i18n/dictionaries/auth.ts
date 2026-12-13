@@ -323,6 +323,8 @@ export const auth = {
         "Butiken visar ditt förnamn och första bokstaven i efternamnet, till exempel Maja L.",
       displayNamePlaceholder: "Förnamn Efternamn",
       email: "E-post",
+      emailDescription:
+        "Har du ingen egen e-post? Använd en vårdnadshavares. Varje säljare behöver en egen adress, så syskon behöver olika.",
       emailPlaceholder: "din@epost.se",
       password: "Lösenord",
       passwordDescription:
@@ -338,15 +340,11 @@ export const auth = {
       phonePlaceholder: "070-XXX XX XX",
       guardianTitle: "Vårdnadshavarens godkännande",
       guardianBody:
-        "Vi mejlar vårdnadshavaren att kontot skapats, så att de vet vad som gäller och kan säga till om något inte stämmer.",
+        "Vi mejlar vårdnadshavaren en länk för att godkänna. Butiken öppnar när hen har godkänt.",
       guardianName: "Vårdnadshavarens namn",
       guardianNamePlaceholder: "Förnamn Efternamn",
       guardianEmail: "Vårdnadshavarens e-post",
       guardianEmailPlaceholder: "foralder@epost.se",
-      consentBefore:
-        "En vårdnadshavare har godkänt att jag registrerar mig som säljare och att Roots hanterar mina uppgifter enligt ",
-      privacyLink: "integritetspolicyn",
-      consentAfter: ".",
       submit: "Skapa konto och börja sälja",
       submitting: "Skapar konto...",
       welcome: "Välkommen, {firstName}!",
@@ -370,6 +368,8 @@ export const auth = {
         "Your shop shows your first name and the first letter of your surname, for example Maja L.",
       displayNamePlaceholder: "First name Last name",
       email: "Email",
+      emailDescription:
+        "No email of your own? Use a guardian's. Each seller needs their own address, so siblings need different ones.",
       emailPlaceholder: "you@email.com",
       password: "Password",
       passwordDescription:
@@ -385,15 +385,11 @@ export const auth = {
       phonePlaceholder: "070-XXX XX XX",
       guardianTitle: "Guardian approval",
       guardianBody:
-        "We will email the guardian that the account has been created, so they know what is going on and can get in touch if something is not right.",
+        "We will email the guardian a link to approve. The shop opens once they have approved.",
       guardianName: "Guardian's name",
       guardianNamePlaceholder: "First name Last name",
       guardianEmail: "Guardian's email",
       guardianEmailPlaceholder: "parent@email.com",
-      consentBefore:
-        "A guardian has approved that I register as a seller and that Roots processes my data in accordance with the ",
-      privacyLink: "privacy policy",
-      consentAfter: ".",
       submit: "Create account and start selling",
       submitting: "Creating account...",
       welcome: "Welcome, {firstName}!",

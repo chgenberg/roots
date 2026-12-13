@@ -96,6 +96,28 @@ describe("rollernas sidor", () => {
   });
 });
 
+describe("vårdnadshavarens godkännande", () => {
+  it("nås utan inloggning och utan förhandslösenordet", async () => {
+    process.env.PREVIEW_GATE_DISABLED = "false";
+    process.env.SITE_PREVIEW_PASSWORD = "test-losenord";
+    try {
+      const rewriteFor = async (path: string) => {
+        const res = await middleware(new NextRequest(`https://roots.nu${path}`));
+        assert.equal(res.headers.get("location"), null, path);
+        return res.headers.get("x-middleware-rewrite") ?? "";
+      };
+      for (const path of ["/godkann/abc123", "/en/godkann/abc123"]) {
+        assert.doesNotMatch(await rewriteFor(path), /preview-gate/, path);
+      }
+      // Kontroll: en vanlig sida hamnar fortfarande bakom grinden.
+      assert.match(await rewriteFor("/produkter"), /preview-gate/);
+    } finally {
+      process.env.PREVIEW_GATE_DISABLED = "true";
+      delete process.env.SITE_PREVIEW_PASSWORD;
+    }
+  });
+});
+
 describe("/login för den som redan är inloggad", () => {
   for (const [role, home] of [
     ["INTERNAL_ADMIN", "/portal"],

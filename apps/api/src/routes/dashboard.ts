@@ -1,6 +1,5 @@
 import { Hono } from "hono";
-import { eq, and, sql, inArray, gte, desc } from "drizzle-orm";
-import { hash } from "@node-rs/argon2";
+import { eq, and, sql, inArray, gte, desc, getTableColumns } from "drizzle-orm";
 import { db } from "@roots/db";
 import {
   campaigns,
@@ -24,8 +23,6 @@ import {
 import { isDemoSession } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { getAchievedMilestones, getNextMilestone, getSellerGrade } from "../lib/milestones";
-import { getEmailSender } from "../lib/email";
-import { welcomeEmail } from "../lib/email/templates";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { getShippingSettings } from "../lib/platform-settings";
 import {
@@ -34,25 +31,23 @@ import {
 } from "../lib/shop-availability";
 import { childLogger } from "../lib/logger";
 import { stockholmDateIso } from "../lib/date";
-import { shopSlug as makeShopSlug } from "../lib/slug";
 import { goodsSumSql } from "../lib/order-money";
 import { beginPayoutAdjustment } from "../lib/settlement/compute";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
 import { auditLog, requestContext } from "../lib/audit";
-import { validatePassword } from "./auth";
+import {
+  guardianApprovalState,
+  guardianInputError,
+  resendGuardianApproval,
+  sellerGuardianStatus,
+} from "../lib/guardian-approval";
+import { guardianApprovalResendRateLimit } from "../lib/rate-limit";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { localizedProductName } from "../lib/product-i18n";
 import {
   localizeDemoCampaignFields,
   localizeDemoTeamName,
 } from "../lib/demo-i18n";
-
-const ARGON2_OPTIONS = {
-  memoryCost: 19456,
-  timeCost: 2,
-  outputLen: 32,
-  parallelism: 1,
-};
 
 const log = childLogger("dashboard");
 
@@ -311,16 +306,31 @@ dashboard.get("/association", async (c) => {
       .from(teams)
       .where(eq(teams.orgId, orgId));
 
-    const sellerList = await db
-      .select({
-        id: sellers.id,
-        displayName: sellers.displayName,
-        teamId: sellers.teamId,
-        shopSlug: sellers.shopSlug,
-      })
-      .from(sellers)
-      .innerJoin(teams, eq(sellers.teamId, teams.id))
-      .where(eq(teams.orgId, orgId));
+    const sellerList = (
+      await db
+        .select({
+          id: sellers.id,
+          displayName: sellers.displayName,
+          teamId: sellers.teamId,
+          shopSlug: sellers.shopSlug,
+          userRole: users.role,
+          guardianEmail: users.guardianEmail,
+          guardianConsentAt: users.guardianConsentAt,
+          scheduledDeletionAt: users.scheduledDeletionAt,
+        })
+        .from(sellers)
+        .innerJoin(teams, eq(sellers.teamId, teams.id))
+        .innerJoin(users, eq(sellers.userId, users.id))
+        .where(eq(teams.orgId, orgId))
+    ).map(({ userRole, guardianEmail, guardianConsentAt, scheduledDeletionAt, ...s }) => ({
+      ...s,
+      guardianApproval: guardianApprovalState({
+        role: userRole,
+        guardianEmail,
+        guardianConsentAt,
+        scheduledDeletionAt,
+      }),
+    }));
 
     const salesByTeam = await db
       .select({
@@ -572,8 +582,15 @@ dashboard.get("/team/:teamId", async (c) => {
       session.role === "INTERNAL_ADMIN" || session.role === "ASSOCIATION_ADMIN";
 
     const sellerList = await db
-      .select()
+      .select({
+        ...getTableColumns(sellers),
+        userRole: users.role,
+        guardianEmail: users.guardianEmail,
+        guardianConsentAt: users.guardianConsentAt,
+        scheduledDeletionAt: users.scheduledDeletionAt,
+      })
       .from(sellers)
+      .innerJoin(users, eq(sellers.userId, users.id))
       .where(eq(sellers.teamId, teamId));
 
     const salesBySeller = await db
@@ -673,6 +690,13 @@ dashboard.get("/team/:teamId", async (c) => {
           // Sprint E12: surface status so /lag/saljare can show paused
           // sellers separately and hide them from the live ranking.
           status: s.status,
+          // Bara läget, aldrig vårdnadshavarens adress.
+          guardianApproval: guardianApprovalState({
+            role: s.userRole,
+            guardianEmail: s.guardianEmail,
+            guardianConsentAt: s.guardianConsentAt,
+            scheduledDeletionAt: s.scheduledDeletionAt,
+          }),
         };
       }),
       orders: orders.map((o) => ({
@@ -826,6 +850,19 @@ dashboard.patch("/sellers/:sellerId", async (c) => {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
 
+    // Ett konto som är raderat eller väntar på radering (t.ex. när
+    // vårdnadshavaren nekat) får inte öppna butiken igen.
+    if (wantsStatus && statusRaw === "ACTIVE") {
+      const [owner] = await db
+        .select({ deletedAt: users.deletedAt, scheduledDeletionAt: users.scheduledDeletionAt })
+        .from(users)
+        .where(eq(users.id, seller.userId))
+        .limit(1);
+      if (!owner || owner.deletedAt || owner.scheduledDeletionAt) {
+        return c.json({ error: uiError(locale, "sellerAccountClosed") }, 409);
+      }
+    }
+
     const patch: { individualGoal?: number; status?: "ACTIVE" | "INACTIVE"; updatedAt: Date } = {
       updatedAt: new Date(),
     };
@@ -849,344 +886,19 @@ dashboard.patch("/sellers/:sellerId", async (c) => {
   }
 });
 
-dashboard.post("/team/:teamId/sellers", async (c) => {
-  const session = await requireSession(c);
-  let locale = resolveUiLocale(c);
-  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
-  // MASTERPLAN_01 KC2.1: skapar riktig users-rad + säljare + skickar
-  // welcome-email. Demo får inte trigga det.
-  if (isDemoSession(session)) {
-    return c.json(
-      { error: uiError(locale, "demoCannotCreateSellers") },
-      403
-    );
-  }
-
-  const teamId = c.req.param("teamId");
-
-  let body: any;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: uiError(locale, "invalidJson") }, 400);
-  }
-  locale = resolveUiLocale(c, (body as { locale?: unknown }).locale);
-
-  const { displayName, email, password } = body;
-  if (!displayName || !email || !password) {
-    return c.json({ error: uiError(locale, "nameEmailPasswordRequired") }, 400);
-  }
-  // Scout fix 2026-05-26 (Auth-H4): tidigare hashades lösenordet
-  // direkt utan styrkekontroll, vilket lät en team-leader skapa
-  // säljare med svaga lösenord (kringgår 12-tecken-policyn i
-  // /auth/register + /change-password).
-  const passwordError = validatePassword(password, locale);
-  if (passwordError) {
-    return c.json({ error: passwordError }, 400);
-  }
-
-  try {
-    const [team] = await db
-      .select()
-      .from(teams)
-      .where(eq(teams.id, teamId))
-      .limit(1);
-
-    if (!team) return c.json({ error: uiError(locale, "teamNotFoundShort") }, 404);
-
-    const hasAccess =
-      session.role === "INTERNAL_ADMIN" ||
-      (session.role === "ASSOCIATION_ADMIN" && session.orgId === team.orgId) ||
-      (session.role === "TEAM_LEADER" && team.leaderId === session.userId);
-
-    if (!hasAccess) {
-      return c.json({ error: uiError(locale, "permissionDenied") }, 403);
-    }
-
-    const [existing] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email.toLowerCase().trim()))
-      .limit(1);
-
-    if (existing) {
-      return c.json({ error: uiError(locale, "emailAlreadyRegistered") }, 409);
-    }
-
-    const passwordHash = await hash(password, ARGON2_OPTIONS);
-    const shopSlug = makeShopSlug(displayName);
-
-    const result = await db.transaction(async (tx) => {
-      const [user] = await tx
-        .insert(users)
-        .values({
-          email: email.toLowerCase().trim(),
-          passwordHash,
-          role: "SELLER",
-          orgId: team.orgId,
-          contactName: displayName,
-        })
-        .returning();
-
-      const [seller] = await tx
-        .insert(sellers)
-        .values({
-          userId: user.id,
-          teamId: team.id,
-          campaignId: team.campaignId,
-          shopSlug,
-          displayName,
-        })
-        .returning();
-
-      await tx
-        .update(teams)
-        .set({ memberCount: sql`${teams.memberCount} + 1` })
-        .where(eq(teams.id, team.id));
-
-      return { user, seller };
-    });
-
-    // En förening som Roots inte har granskat ska inte kunna få vår domän att
-    // mejla. Kontot skapas ändå; säljaren loggar in med lagledarens uppgifter.
-    if (await isOrgApprovedForPublicSales(team.orgId)) {
-      getEmailSender()
-        .sendEmail({
-          to: result.user.email,
-          ...welcomeEmail(displayName, "SELLER", locale),
-        })
-        .catch((e) => log.error({ err: e }, "Seller invite email failed"));
-    }
-
-    return c.json({
-      ok: true,
-      seller: {
-        id: result.seller.id,
-        displayName: result.seller.displayName,
-        shopSlug: result.seller.shopSlug,
-        totalSalesOre: 0,
-        orderCount: 0,
-        individualGoal: 0,
-        grade: getSellerGrade(0, locale),
-      },
-    });
-  } catch (err) {
-    log.error({ err }, "Failed to create seller inline");
-    return c.json({ error: uiError(locale, "couldNotCreateSeller") }, 500);
-  }
-});
-
 /**
- * MASTERPLAN_02: bulk-import av säljare från Excel/CSV.
- *
- * Föreningen/lagledaren laddar upp en lista (namn + e-post). Vi skapar
- * ett konto per rad med ett genererat temporärt lösenord och returnerar
- * lösenorden till den inloggade administratören så de kan delas ut. Varje
- * säljare kan byta lösenord efter första inloggningen.
- *
- * Body: { rows: [{ displayName: string, email: string }] }  (max 2000)
- *
- * Säkerhet: temp-lösenord returneras ENDAST till den autentiserade
- * lagledaren/admin som skapade kontona (över HTTPS), aldrig publikt.
- * Alternativ utan utdelning av lösenord är registreringslänken
- * (team.inviteToken → /registrera/saljare/:token).
+ * Säljare går med via lagets länk eller QR-kod och väljer själva sitt
+ * lösenord. Ingen annan, inte heller lagledaren, får sätta eller se det, så
+ * att lägga till och importera säljare med lösenord är borttaget. Adresserna
+ * svarar 410 så att en äldre klient får ett besked och inte ett okänt fel.
  */
-dashboard.post("/team/:teamId/sellers/import", async (c) => {
-  const session = await requireSession(c);
-  let locale = resolveUiLocale(c);
-  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
-  if (isDemoSession(session)) {
-    return c.json({ error: uiError(locale, "demoCannotImportSellers") }, 403);
-  }
+dashboard.post("/team/:teamId/sellers", (c) =>
+  c.json({ error: "sellersJoinViaInviteLink" }, 410)
+);
 
-  const teamId = c.req.param("teamId");
-  if (!/^[0-9a-f-]{36}$/i.test(teamId)) {
-    return c.json({ error: uiError(locale, "invalidTeamId") }, 400);
-  }
-
-  let body: { rows?: Array<{ displayName?: string; email?: string }> };
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: uiError(locale, "invalidJson") }, 400);
-  }
-  locale = resolveUiLocale(c, (body as { locale?: unknown }).locale);
-
-  const rawRows = Array.isArray(body?.rows) ? body.rows : [];
-  if (rawRows.length === 0) {
-    return c.json({ error: uiError(locale, "noRowsToImport") }, 400);
-  }
-  if (rawRows.length > 2000) {
-    return c.json({ error: uiError(locale, "max2000ImportRows") }, 400);
-  }
-
-  try {
-    const [team] = await db
-      .select()
-      .from(teams)
-      .where(eq(teams.id, teamId))
-      .limit(1);
-    if (!team) return c.json({ error: uiError(locale, "teamNotFoundShort") }, 404);
-
-    const hasAccess =
-      session.role === "INTERNAL_ADMIN" ||
-      (session.role === "ASSOCIATION_ADMIN" && session.orgId === team.orgId) ||
-      (session.role === "TEAM_LEADER" && team.leaderId === session.userId);
-    if (!hasAccess) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
-
-    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    // Normalisera + validera rader, dedup:a inom batchen.
-    type Parsed = { displayName: string; email: string };
-    const parsed: Parsed[] = [];
-    const results: Array<{
-      email: string;
-      displayName: string;
-      status: "created" | "skipped" | "error";
-      reason?: string;
-      tempPassword?: string;
-      shopSlug?: string;
-    }> = [];
-    const seenInBatch = new Set<string>();
-
-    for (const row of rawRows) {
-      const displayName = String(row?.displayName ?? "").trim();
-      const email = String(row?.email ?? "").trim().toLowerCase();
-      if (!displayName || !email) {
-        results.push({
-          email,
-          displayName,
-          status: "error",
-          reason: uiError(locale, "importNameEmailRequired"),
-        });
-        continue;
-      }
-      if (!emailRe.test(email) || email.length > 254) {
-        results.push({
-          email,
-          displayName,
-          status: "error",
-          reason: uiError(locale, "importInvalidEmail"),
-        });
-        continue;
-      }
-      if (seenInBatch.has(email)) {
-        results.push({
-          email,
-          displayName,
-          status: "skipped",
-          reason: uiError(locale, "importDuplicateInFile"),
-        });
-        continue;
-      }
-      seenInBatch.add(email);
-      parsed.push({ displayName, email });
-    }
-
-    // Hitta befintliga konton i ett svep.
-    const existingEmails = new Set<string>();
-    if (parsed.length > 0) {
-      const found = await db
-        .select({ email: users.email })
-        .from(users)
-        .where(
-          inArray(
-            users.email,
-            parsed.map((p) => p.email)
-          )
-        );
-      for (const f of found) existingEmails.add(f.email);
-    }
-
-    let createdCount = 0;
-    const welcomeQueue: Array<{ email: string; displayName: string }> = [];
-
-    for (const p of parsed) {
-      if (existingEmails.has(p.email)) {
-        results.push({
-          email: p.email,
-          displayName: p.displayName,
-          status: "skipped",
-          reason: uiError(locale, "importEmailAlreadyRegistered"),
-        });
-        continue;
-      }
-      try {
-        // 18 hex-tecken = >12-teckenpolicyn, läsbart att läsa upp.
-        const tempPassword =
-          crypto.randomUUID().replace(/-/g, "").slice(0, 14) + "9A";
-        const passwordHash = await hash(tempPassword, ARGON2_OPTIONS);
-        const shopSlug = makeShopSlug(p.displayName);
-
-        await db.transaction(async (tx) => {
-          const [user] = await tx
-            .insert(users)
-            .values({
-              email: p.email,
-              passwordHash,
-              role: "SELLER",
-              orgId: team.orgId,
-              contactName: p.displayName,
-            })
-            .returning();
-          await tx.insert(sellers).values({
-            userId: user.id,
-            teamId: team.id,
-            campaignId: team.campaignId,
-            shopSlug,
-            displayName: p.displayName,
-          });
-          await tx
-            .update(teams)
-            .set({ memberCount: sql`${teams.memberCount} + 1` })
-            .where(eq(teams.id, team.id));
-        });
-
-        createdCount++;
-        welcomeQueue.push({ email: p.email, displayName: p.displayName });
-        results.push({
-          email: p.email,
-          displayName: p.displayName,
-          status: "created",
-          tempPassword,
-          shopSlug,
-        });
-      } catch (err) {
-        log.error({ err, email: p.email }, "Seller import row failed");
-        results.push({
-          email: p.email,
-          displayName: p.displayName,
-          status: "error",
-          reason: uiError(locale, "importCreateFailed"),
-        });
-      }
-    }
-
-    // Välkomstmail (best-effort, blockar inte svaret). Bara för föreningar som
-    // Roots har granskat, annars kan en import mejla tusentals adresser.
-    const mayEmail = await isOrgApprovedForPublicSales(team.orgId);
-    for (const w of mayEmail ? welcomeQueue : []) {
-      getEmailSender()
-        .sendEmail({
-          to: w.email,
-          ...welcomeEmail(w.displayName, "SELLER", locale),
-        })
-        .catch((e) => log.error({ err: e }, "Import welcome email failed"));
-    }
-
-    const skipped = results.filter((r) => r.status === "skipped").length;
-    const errors = results.filter((r) => r.status === "error").length;
-
-    return c.json({
-      ok: true,
-      summary: { created: createdCount, skipped, errors, total: rawRows.length },
-      results,
-    });
-  } catch (err) {
-    log.error({ err }, "Seller import failed");
-    return c.json({ error: uiError(locale, "couldNotImportSellers") }, 500);
-  }
-});
+dashboard.post("/team/:teamId/sellers/import", (c) =>
+  c.json({ error: "sellersJoinViaInviteLink" }, 410)
+);
 
 /**
  * Hämta säljar-invite-token för ett lag.
@@ -1505,6 +1217,93 @@ dashboard.get("/seller", async (c) => {
   } catch (err) {
     log.error({ err }, "Failed to fetch seller dashboard");
     return c.json({ error: uiError(locale, "couldNotFetchData") }, 500);
+  }
+});
+
+/**
+ * Säljarens läge hos vårdnadshavaren. Under 18 år öppnar butiken först när
+ * vårdnadshavaren har godkänt via länken i sitt mejl.
+ */
+dashboard.get("/seller/guardian-approval", async (c) => {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "SELLER") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  try {
+    const status = await sellerGuardianStatus(session.userId);
+    if (!status) return c.json({ error: uiError(locale, "userNotFound") }, 404);
+    return c.json(status);
+  } catch (err) {
+    log.error({ err }, "Failed to fetch guardian approval status");
+    return c.json({ error: uiError(locale, "couldNotFetchData") }, 500);
+  }
+});
+
+/**
+ * Skicka länken till vårdnadshavaren igen, eventuellt med rättat namn eller
+ * rättad adress. Tidigare länkar slutar gälla.
+ */
+dashboard.post("/seller/guardian-approval/resend", async (c) => {
+  const session = await requireSession(c);
+  let locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "SELLER") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoCannotPerformAction") }, 403);
+  }
+
+  let body: { guardianName?: unknown; guardianEmail?: unknown; locale?: unknown };
+  try {
+    body = (await c.req.json()) ?? {};
+  } catch {
+    body = {};
+  }
+  locale = resolveUiLocale(c, body.locale);
+
+  const guardianName =
+    typeof body.guardianName === "string" ? body.guardianName.trim() : undefined;
+  const guardianEmail =
+    typeof body.guardianEmail === "string"
+      ? body.guardianEmail.toLowerCase().trim()
+      : undefined;
+  const inputError = guardianInputError({ name: guardianName, email: guardianEmail });
+  if (inputError) {
+    return c.json({ error: uiError(locale, inputError), code: inputError }, 400);
+  }
+
+  try {
+    const status = await sellerGuardianStatus(session.userId);
+    if (status?.status !== "PENDING") {
+      return c.json({ error: "notPending" }, 409);
+    }
+    const rl = await guardianApprovalResendRateLimit(session.userId);
+    if (!rl.allowed) {
+      c.header("Retry-After", String(rl.resetInSeconds));
+      return c.json({ error: "tooManyRequests" }, 429);
+    }
+    const result = await resendGuardianApproval({
+      userId: session.userId,
+      guardianName,
+      guardianEmail,
+      locale,
+    });
+    if (!result.ok) return c.json({ error: "notPending" }, 409);
+
+    void auditLog({
+      userId: session.userId,
+      action: "guardian.request_resent",
+      entityType: "user",
+      entityId: session.userId,
+      meta: { ...requestContext((n) => c.req.header(n)), sent: result.sent },
+    });
+    return c.json({ ok: true, sent: result.sent });
+  } catch (err) {
+    log.error({ err }, "Failed to resend guardian approval");
+    return c.json({ error: uiError(locale, "somethingWrong") }, 500);
   }
 });
 

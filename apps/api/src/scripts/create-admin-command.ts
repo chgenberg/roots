@@ -83,7 +83,7 @@ function linkLines(invite: AdminInvite): string[] {
     "",
     `  ${invite.inviteUrl}`,
     "",
-    "Nästa steg: öppna länken, välj lösenord, logga in och slå på tvåfaktor.",
+    "Nästa steg: öppna länken, välj lösenord och logga in. Tvåfaktor går att slå på under Inställningar.",
     "Hinner länken gå ut: kör samma kommando igen med --ny-lank i stället för --name.",
   ];
 }

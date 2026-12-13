@@ -479,7 +479,12 @@ describe.skipIf(!HAS_DB)("granskning: avvisa, dubbletter och ny granskning (inte
 
     const res = await call("POST", `/v1/admin/organizations/${ids.org}/approve`, {}, cookies.internal);
     expect(res.status).toBe(200);
-    expect(res.body.onboarding).toEqual({ campaignsActivated: 1, invitesSent: 0, adminsNotified: 1 });
+    expect(res.body.onboarding).toEqual({
+      campaignsActivated: 1,
+      invitesSent: 0,
+      guardianRequestsSent: 0,
+      adminsNotified: 1,
+    });
     expect(await rejectionRow()).toBeNull();
     expect(sent.map((m) => m.to)).toEqual([adminEmail]);
     expect(sent[0]!.subject).toContain("är godkänd");

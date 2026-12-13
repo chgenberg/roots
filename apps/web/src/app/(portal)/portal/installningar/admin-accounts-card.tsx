@@ -164,9 +164,6 @@ export function AdminAccountsCard() {
         }),
       });
     }
-    if (account.status === "active" && !account.mfaEnabled && !account.isDemo) {
-      return t.waitingForMfa;
-    }
     return null;
   }
 
@@ -215,7 +212,7 @@ export function AdminAccountsCard() {
                         {account.status === "active" && (
                           <>
                             <Badge variant="success">{t.statusActive}</Badge>
-                            <Badge variant={account.mfaEnabled ? "success" : "destructive"}>
+                            <Badge variant={account.mfaEnabled ? "success" : "outline"}>
                               {account.mfaEnabled ? t.mfaOn : t.mfaOff}
                             </Badge>
                           </>

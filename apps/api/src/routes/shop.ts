@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { eq, and, sql, inArray } from "drizzle-orm";
+import { eq, and, sql, inArray, getTableColumns } from "drizzle-orm";
 import {
   LOCKED_MARGIN_PERCENT,
   REVENUE_ORDER_STATUSES,
@@ -25,6 +25,7 @@ import { loadOrgBrand } from "../lib/club-brand";
 import { getShippingSettings } from "../lib/platform-settings";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { shopOrderAvailability } from "../lib/shop-availability";
+import { guardianApprovalPendingSql } from "../lib/guardian-approval";
 import { stockholmDateIso } from "../lib/date";
 import {
   localizedProductDescription,
@@ -46,7 +47,10 @@ shop.get("/by-slug/:slug", async (c) => {
 
   try {
     const [seller] = await db
-      .select()
+      .select({
+        ...getTableColumns(sellers),
+        guardianApprovalPending: guardianApprovalPendingSql(sellers.userId),
+      })
       .from(sellers)
       .where(eq(sellers.shopSlug, slug))
       .limit(1);
@@ -59,6 +63,31 @@ shop.get("/by-slug/:slug", async (c) => {
     // spegla checkout (410).
     if (seller.status !== "ACTIVE") {
       return c.json({ error: uiError(locale, "shopNotFound") }, 404);
+    }
+
+    // Under 18 år och vårdnadshavaren har inte godkänt: bara lag och
+    // förening, inget om barnet (namn, bild, mål, meddelande) och inga
+    // produkter.
+    if (seller.guardianApprovalPending) {
+      const [pendingTeam] = await db
+        .select({ name: teams.name, orgId: teams.orgId })
+        .from(teams)
+        .where(eq(teams.id, seller.teamId))
+        .limit(1);
+      const [pendingOrg] = pendingTeam
+        ? await db
+            .select({ name: organizations.name })
+            .from(organizations)
+            .where(eq(organizations.id, pendingTeam.orgId))
+            .limit(1)
+        : [];
+      return c.json({
+        guardianApprovalPending: true,
+        acceptsOrders: false,
+        reason: "GUARDIAN_APPROVAL_PENDING",
+        teamName: pendingTeam ? localizeDemoTeamName(locale, pendingTeam.name) : null,
+        associationName: pendingOrg ? localizeDemoOrgName(locale, pendingOrg.name) : null,
+      });
     }
 
     const [team] = await db

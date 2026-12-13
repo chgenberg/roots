@@ -8,7 +8,7 @@ import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 import { LocaleLink } from "@/components/locale-link";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,12 @@ import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { MiniTrendCard } from "@/components/charts/mini-trend-card";
 import { ShareTemplates } from "@/components/share-templates";
 import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
-import type { SellerDashboard as SellerDashboardData, Milestone } from "@/types/fundraising";
+import { SellerGuardianNotice } from "@/components/seller-guardian-notice";
+import type {
+  SellerDashboard as SellerDashboardData,
+  Milestone,
+  SellerGuardianApproval,
+} from "@/types/fundraising";
 import QRCode from "qrcode";
 
 import { getBrowserApiBase } from "@/lib/api-base";
@@ -56,6 +61,10 @@ export default function SellerDashboard() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
+  const [guardian, setGuardian] = useState<SellerGuardianApproval | null>(null);
+  // Godkänt eller inte aktuellt ändras inte tillbaka, så läget hämtas bara
+  // om medan det väntar.
+  const guardianSettled = useRef(false);
   const { toast } = useToast();
 
   // Kommer säljaren direkt från registreringen visas en välkomstrad i
@@ -70,7 +79,21 @@ export default function SellerDashboard() {
 
   const load = useCallback(async (silent = false) => {
     try {
-      const res = await rootsFetch(`${API_URL}/v1/dashboard/seller`);
+      const [res, guardianRes] = await Promise.all([
+        rootsFetch(`${API_URL}/v1/dashboard/seller`),
+        guardianSettled.current
+          ? null
+          : rootsFetch(`${API_URL}/v1/dashboard/seller/guardian-approval`).catch(
+              () => null
+            ),
+      ]);
+      if (guardianRes?.ok) {
+        const g = (await guardianRes.json()) as SellerGuardianApproval;
+        setGuardian(g);
+        guardianSettled.current = g.status !== "PENDING";
+      } else if (guardianRes && guardianRes.status < 500) {
+        guardianSettled.current = true;
+      }
       if (res.ok) {
         const d = await res.json();
         setData(d);
@@ -194,6 +217,8 @@ export default function SellerDashboard() {
     milestones && (milestones.achieved?.length > 0 || milestones.next)
   );
   const open = salesOpen(data.salesStatus);
+  // Butiken är stängd tills vårdnadshavaren har godkänt: inget att dela än.
+  const guardianPending = guardian?.status === "PENDING";
 
   return (
     <div className="page-enter space-y-6">
@@ -207,63 +232,73 @@ export default function SellerDashboard() {
         </div>
       </div>
 
+      {guardianPending && guardian ? (
+        <SellerGuardianNotice
+          approval={guardian}
+          welcomeTitle={welcome ? tFill(t.welcomeTitle, { firstName }) : null}
+          onChanged={() => void load(true)}
+        />
+      ) : null}
+
       <SalesStatusNotice status={data.salesStatus} audience="seller" />
 
-      <section className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-6 sm:p-8">
-        {welcome ? (
-          <div className="mb-5" role="status">
-            <p className="text-xl font-bold text-foreground">
-              {tFill(t.welcomeTitle, { firstName })}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {open ? t.welcomeBody : t.welcomeBodyNotOpen}
-            </p>
-          </div>
-        ) : null}
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">
-          {t.shareShop}
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">{t.shareHeroHint}</p>
-        <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-          {qrDataUrl ? (
-            <div className="rounded-2xl border border-brand-100 bg-white p-4">
-              {/* QR-koden genereras i klienten som en data-URL. next/image kan
-                  inte optimera data-URL:er, så <img> är rätt val här. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt={t.qrAlt} className="h-44 w-44" />
+      {!guardianPending && (
+        <section className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-6 sm:p-8">
+          {welcome ? (
+            <div className="mb-5" role="status">
+              <p className="text-xl font-bold text-foreground">
+                {tFill(t.welcomeTitle, { firstName })}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {open ? t.welcomeBody : t.welcomeBodyNotOpen}
+              </p>
             </div>
           ) : null}
-          <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
-            <div className="flex gap-2">
-              <Input readOnly value={shopUrl} aria-label={t.copyLink} className="text-xs" />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={copyLink}
-                aria-label={t.copyLink}
-              >
-                {copied ? (
-                  <CheckCircle2 className="h-4 w-4 text-success" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button onClick={share}>
-                <Share2 className="mr-2 h-4 w-4" />
-                {t.shareSocial}
-              </Button>
-              <Button variant="outline" asChild>
-                <a href={shopUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  {t.openShop}
-                </a>
-              </Button>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">
+            {t.shareShop}
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{t.shareHeroHint}</p>
+          <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+            {qrDataUrl ? (
+              <div className="rounded-2xl border border-brand-100 bg-white p-4">
+                {/* QR-koden genereras i klienten som en data-URL. next/image kan
+                    inte optimera data-URL:er, så <img> är rätt val här. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qrDataUrl} alt={t.qrAlt} className="h-44 w-44" />
+              </div>
+            ) : null}
+            <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
+              <div className="flex gap-2">
+                <Input readOnly value={shopUrl} aria-label={t.copyLink} className="text-xs" />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={copyLink}
+                  aria-label={t.copyLink}
+                >
+                  {copied ? (
+                    <CheckCircle2 className="h-4 w-4 text-success" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button onClick={share}>
+                  <Share2 className="mr-2 h-4 w-4" />
+                  {t.shareSocial}
+                </Button>
+                <Button variant="outline" asChild>
+                  <a href={shopUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    {t.openShop}
+                  </a>
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Card>
@@ -380,7 +415,7 @@ export default function SellerDashboard() {
       {/* Sprint E12: ready-made share copy. Sellers told us the hardest
           part isn't sharing — it's writing the message. Bara när butiken tar
           emot beställningar. */}
-      {open && (
+      {open && !guardianPending && (
         <ShareTemplates
           displayName={firstName}
           shopUrl={shopUrl}
@@ -406,7 +441,7 @@ export default function SellerDashboard() {
         <CardContent>
           {!data.orders || data.orders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {open ? t.noOrdersHint : t.noOrdersYet}
+              {open && !guardianPending ? t.noOrdersHint : t.noOrdersYet}
             </p>
           ) : (
             <div className="space-y-2">

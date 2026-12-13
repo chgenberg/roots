@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq, and } from "drizzle-orm";
+import { eq, and, getTableColumns } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure } from "../init";
 import { isAuthenticated, isTeamLeader, isAssociationAdmin, notDemo } from "../middleware/auth";
@@ -19,6 +19,7 @@ import {
   publicSellerName,
 } from "@roots/contracts";
 import { isOrgApprovedForPublicSales } from "../../lib/org-approval";
+import { guardianApprovalPendingSql } from "../../lib/guardian-approval";
 import { uiError } from "../../lib/ui-locale";
 
 const protectedProcedure = publicProcedure.use(isAuthenticated);
@@ -436,12 +437,16 @@ export const sellersRouter = router({
     .input(z.object({ slug: z.string() }))
     .query(async ({ input }) => {
       const [seller] = await db
-        .select()
+        .select({
+          ...getTableColumns(sellers),
+          guardianApprovalPending: guardianApprovalPendingSql(sellers.userId),
+        })
         .from(sellers)
         .where(eq(sellers.shopSlug, input.slug))
         .limit(1);
 
-      if (!seller) return null;
+      // Under 18 år utan vårdnadshavarens godkännande syns säljaren inte.
+      if (!seller || seller.guardianApprovalPending) return null;
 
       const [team] = await db
         .select()

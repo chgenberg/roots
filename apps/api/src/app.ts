@@ -80,8 +80,6 @@ const defaultLimit = bodyLimitFor(1);
 const largeLimits: Array<[RegExp, ReturnType<typeof bodyLimitFor>]> = [
   // Hår-analysen skickar två bilder som base64 i JSON.
   [/^\/v1\/ai\/hair-analysis$/, bodyLimitFor(8)],
-  // Säljar-importen tar upp till 2000 rader.
-  [/^\/v1\/dashboard\/team\/[^/]+\/sellers\/import$/, bodyLimitFor(4)],
   // Feedback-skärmdumpar (PNG/JPEG upp till 3.5 MB).
   [/^\/v1\/reviewer\/upload$/, bodyLimitFor(4)],
   // Lead-listor som Excel (base64 i JSON). Den nationella listan är ~1 MB.

@@ -6,6 +6,7 @@ import { getEmailSender, isRealEmailSend } from "./email";
 import { associationApprovedEmail, withLocalePath } from "./email/templates";
 import { childLogger } from "./logger";
 import { pauseBetweenSends, sendTeamLeaderInvite } from "./team-invite-email";
+import { releaseDeferredGuardianApprovals } from "./guardian-approval";
 
 const log = childLogger("org-onboarding");
 
@@ -14,12 +15,15 @@ const INVITE_VALID_MS = 14 * 24 * 60 * 60 * 1000;
 export type OrgApprovalEffects = {
   campaignsActivated: number;
   invitesSent: number;
+  /** Mejl till vårdnadshavare för säljare under 18 som gick med före godkännandet. */
+  guardianRequestsSent: number;
   adminsNotified: number;
 };
 
 /**
  * Det som ska hända när Roots godkänner en förening: kampanjen som lagts
- * upp i väntan aktiveras och lagledarnas inbjudningar mejlas. Det är säkert
+ * upp i väntan aktiveras, lagledarnas inbjudningar mejlas och vårdnadshavare
+ * till säljare under 18 får sin fråga om godkännande. Det är säkert
  * att köra flera gånger, så ett nytt godkännande släpper det som fastnat.
  * Föreningen får besked bara vid första godkännandet.
  */
@@ -27,7 +31,12 @@ export async function onOrgApproved(
   orgId: string,
   opts: { notifyAssociation: boolean }
 ): Promise<OrgApprovalEffects> {
-  const effects: OrgApprovalEffects = { campaignsActivated: 0, invitesSent: 0, adminsNotified: 0 };
+  const effects: OrgApprovalEffects = {
+    campaignsActivated: 0,
+    invitesSent: 0,
+    guardianRequestsSent: 0,
+    adminsNotified: 0,
+  };
 
   const activated = await db
     .update(campaigns)
@@ -100,6 +109,10 @@ export async function onOrgApproved(
     }
   }
 
+  effects.guardianRequestsSent = await releaseDeferredGuardianApprovals(orgId, {
+    pauseBeforeFirst: effects.invitesSent > 0,
+  });
+
   if (!opts.notifyAssociation) {
     log.info({ orgId, ...effects }, "organisation approval re-run: released pending items");
     return effects;
@@ -141,7 +154,9 @@ export async function onOrgApproved(
     ]);
     const dashboardUrl = `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", "sv")}`;
     for (const [i, admin] of admins.entries()) {
-      if (i > 0 || effects.invitesSent > 0) await pauseBetweenSends();
+      if (i > 0 || effects.invitesSent > 0 || effects.guardianRequestsSent > 0) {
+        await pauseBetweenSends();
+      }
       const result = await getEmailSender().sendEmail({
         to: admin.email,
         ...associationApprovedEmail({

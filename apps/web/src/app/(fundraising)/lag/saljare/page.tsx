@@ -5,12 +5,12 @@ import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
-import { LocaleLink } from "@/components/locale-link";
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Users,
   ExternalLink,
@@ -18,10 +18,6 @@ import {
   Trophy,
   Copy,
   CheckCircle2,
-  UserPlus,
-  Upload,
-  Eye,
-  EyeOff,
   Target,
   X,
   Pause,
@@ -29,20 +25,35 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { GradeBadge, GradeProgress } from "@/components/seller-grade";
-import { SellerImportDialog } from "@/components/seller-import-dialog";
+import { TeamInviteCard } from "@/components/team-invite-card";
 import type { TeamDashboard, Seller } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
-import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
+import { formatKr, pluralSv } from "@/lib/format";
 import { getPublicSiteUrl } from "@/lib/site-url";
-import { TEAM_LEADER_CAN_ADD_SELLERS } from "@/lib/feature-flags";
 
 const API_URL = getBrowserApiBase();
 
 const PODIUM_ICONS = ["🥇", "🥈", "🥉"];
 
+/** Butiken är stängd tills vårdnadshavaren har godkänt via mejl. */
+function guardianPending(seller: Seller): boolean {
+  return seller.guardianApproval === "PENDING";
+}
+
+function GuardianPendingBadge({ label }: { label: string }) {
+  return (
+    <Badge
+      variant="outline"
+      className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
+    >
+      {label}
+    </Badge>
+  );
+}
+
 export default function TeamSellersPage() {
-  const { locale, href } = useLocale();
+  const { locale } = useLocale();
   const t = fundraisingPages.teamSellers[locale];
   const c = fundraisingPages.common[locale];
   const dateLocale = appCommon[locale].dateLocale;
@@ -50,18 +61,8 @@ export default function TeamSellersPage() {
   const [data, setData] = useState<TeamDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [copiedInvite, setCopiedInvite] = useState(false);
   const [copiedShop, setCopiedShop] = useState<string | null>(null);
   const { toast } = useToast();
-
-  // Inline create seller state
-  const [showCreate, setShowCreate] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [createName, setCreateName] = useState("");
-  const [createEmail, setCreateEmail] = useState("");
-  const [createPassword, setCreatePassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [creating, setCreating] = useState(false);
 
   // Sprint E10: inline goal-edit per seller. Only one row can be in
   // edit-mode at a time (`editingGoalId`); `editGoalValue` is the draft
@@ -191,23 +192,6 @@ export default function TeamSellersPage() {
     }
   }
 
-  function copyInviteLink() {
-    if (!data?.team?.inviteToken) return;
-    try {
-      navigator.clipboard.writeText(
-        absoluteLocaleUrl(
-          getPublicSiteUrl(),
-          `/registrera/saljare/${data.team.inviteToken}`,
-          locale
-        )
-      );
-      setCopiedInvite(true);
-      setTimeout(() => setCopiedInvite(false), 2000);
-    } catch {
-      toast(c.copyLinkFailed, "error");
-    }
-  }
-
   function copyShopLink(slug: string) {
     try {
       navigator.clipboard.writeText(
@@ -217,48 +201,6 @@ export default function TeamSellersPage() {
       setTimeout(() => setCopiedShop(null), 2000);
     } catch {
       toast(c.copyLinkFailed, "error");
-    }
-  }
-
-  async function handleCreateSeller(e: React.FormEvent) {
-    e.preventDefault();
-    if (!data?.team?.id || !createName || !createEmail || !createPassword) return;
-    setCreating(true);
-
-    try {
-      // apiFetch attaches CSRF + cookies so the POST passes the API's
-      // CSRF middleware in production.
-      const res = await apiFetch<{ ok?: boolean; seller?: Seller; error?: string }>(
-        `/v1/dashboard/team/${data.team.id}/sellers`,
-        {
-          method: "POST",
-          body: {
-            displayName: createName,
-            email: createEmail,
-            password: createPassword,
-          },
-        }
-      );
-
-      if (res.ok && res.data?.ok && res.data.seller) {
-        const newSeller = res.data.seller;
-        toast(t.created, "success");
-        setCreateName("");
-        setCreateEmail("");
-        setCreatePassword("");
-        setShowCreate(false);
-        setData((prev) =>
-          prev
-            ? { ...prev, sellers: [...prev.sellers, newSeller] }
-            : prev
-        );
-      } else {
-        toast(res.data?.error || t.createFailed, "error");
-      }
-    } catch {
-      toast(c.networkError, "error");
-    } finally {
-      setCreating(false);
     }
   }
 
@@ -301,6 +243,13 @@ export default function TeamSellersPage() {
   );
 
   const topThree = sortedSellers.slice(0, 3);
+  const inviteUrl = data.team?.inviteToken
+    ? absoluteLocaleUrl(
+        getPublicSiteUrl(),
+        `/registrera/saljare/${data.team.inviteToken}`,
+        locale
+      )
+    : null;
 
   return (
     <div className="page-enter space-y-6">
@@ -311,140 +260,22 @@ export default function TeamSellersPage() {
             {tFill(t.sellersInTeam, { count: sellers.length, team: data.team?.name ?? "" })}
           </p>
         </div>
-        {/* Dolda tills beslutet om barns konton är taget: laget bjuds in
-            med länk och QR-kod. */}
-        {TEAM_LEADER_CAN_ADD_SELLERS && (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setImportOpen(true)}
-              className="gap-1.5"
-            >
-              <Upload className="h-4 w-4" />
-              {t.importSellers}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setShowCreate(!showCreate)}
-              className="gap-1.5"
-            >
-              <UserPlus className="h-4 w-4" />
-              {t.add}
-            </Button>
-          </div>
-        )}
       </div>
 
-      {TEAM_LEADER_CAN_ADD_SELLERS && data?.team?.id && (
-        <SellerImportDialog
-          open={importOpen}
-          onOpenChange={setImportOpen}
+      {/* Säljarna skapar sina konton själva via lagets länk eller QR-kod.
+          Under 18 år godkänner en vårdnadshavare via mejl. */}
+      {inviteUrl && (
+        <TeamInviteCard
           teamId={data.team.id}
-          onImported={load}
+          inviteUrl={inviteUrl}
+          campaignName={data.campaign?.name || data.team?.name || ""}
+          collapsed={sellers.length > 0}
+          onRotated={(inviteToken) =>
+            setData((prev) =>
+              prev ? { ...prev, team: { ...prev.team, inviteToken } } : prev
+            )
+          }
         />
-      )}
-
-      {/* Inline create seller */}
-      {TEAM_LEADER_CAN_ADD_SELLERS && showCreate && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-brand-500" />
-              {t.addSeller}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateSeller} className="space-y-3">
-              <Input
-                placeholder={t.namePlaceholder}
-                aria-label={t.namePlaceholder}
-                value={createName}
-                onChange={(e) => setCreateName(e.target.value)}
-                required
-              />
-              <Input
-                type="email"
-                placeholder={t.email}
-                aria-label={t.email}
-                value={createEmail}
-                onChange={(e) => setCreateEmail(e.target.value)}
-                required
-              />
-              <div className="relative">
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  placeholder={t.password}
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  required
-                  minLength={12}
-                  aria-label={t.password}
-                />
-                <button
-                  type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={locale === "en" ? (showPassword ? "Hide password" : "Show password") : showPassword ? "Dölj lösenord" : "Visa lösenord"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <Button type="submit" disabled={creating} size="sm">
-                  {creating ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <UserPlus className="mr-2 h-4 w-4" />
-                  )}
-                  {t.createAccount}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCreate(false)}
-                >
-                  {c.cancel}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Invite link */}
-      {data?.team?.inviteToken && (
-        <Card>
-          <CardContent className="p-5">
-            <p className="mb-2 text-sm font-medium">
-              {TEAM_LEADER_CAN_ADD_SELLERS ? t.orShareInvite : t.shareInvite}
-            </p>
-            <div className="flex gap-2">
-              <Input
-                readOnly
-                aria-label={t.shareInvite}
-                value={absoluteLocaleUrl(
-                  getPublicSiteUrl(),
-                  `/registrera/saljare/${data.team.inviteToken}`,
-                  locale
-                )}
-                className="text-xs"
-              />
-              <Button size="sm" variant="outline" onClick={copyInviteLink} aria-label={locale === "en" ? "Copy link" : "Kopiera länk"}>
-                {copiedInvite ? (
-                  <CheckCircle2 className="h-4 w-4 text-success" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       )}
 
       {/* Podium for top 3 */}
@@ -521,11 +352,14 @@ export default function TeamSellersPage() {
                       {i < 3 ? PODIUM_ICONS[i] : i + 1}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-medium truncate">
                           {seller.displayName}
                         </p>
                         <GradeBadge grade={seller.grade} size="sm" />
+                        {guardianPending(seller) && (
+                          <GuardianPendingBadge label={t.guardianPending} />
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {pluralSv(seller.orderCount, c.orderSingular, c.orderPlural)}
@@ -628,7 +462,12 @@ export default function TeamSellersPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2 ml-9">
-                    {seller.shopSlug && (
+                    {guardianPending(seller) ? (
+                      <p className="self-center text-xs text-muted-foreground">
+                        {t.guardianPendingHint}
+                      </p>
+                    ) : null}
+                    {seller.shopSlug && !guardianPending(seller) && (
                       <>
                         <Button
                           size="sm"
@@ -704,9 +543,14 @@ export default function TeamSellersPage() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
-                        {seller.displayName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium truncate">
+                          {seller.displayName}
+                        </p>
+                        {guardianPending(seller) && (
+                          <GuardianPendingBadge label={t.guardianPending} />
+                        )}
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {t.pausedHint}
                       </p>

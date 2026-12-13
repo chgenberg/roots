@@ -52,7 +52,7 @@ type ErrorKind = null | "missing" | "not-found" | "server" | "failed-payment";
 
 /** Det kvittot behöver ur shoppen: vem som säljer, för vilket lag, och andelen. */
 interface ShopSummary {
-  seller: { displayName: string };
+  seller?: { displayName: string };
   team: { name: string } | null;
   organization: { name: string } | null;
   clubSharePercent?: number;
@@ -338,7 +338,7 @@ function ConfirmationPageInner() {
         })
       : null;
   const sellerFirstName =
-    shopSummary?.seller.displayName.trim().split(/\s+/)[0] || null;
+    shopSummary?.seller?.displayName.trim().split(/\s+/)[0] || null;
   const shopUrl = `${typeof window === "undefined" ? "" : window.location.origin}${href(`/shop/${slug}`)}`;
   const shareText =
     clubName && sellerFirstName

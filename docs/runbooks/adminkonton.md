@@ -1,13 +1,16 @@
 # Adminkonton
 
-Varje person som sköter Roots har ett eget konto med rollen INTERNAL_ADMIN och
-tvåfaktor. Demokontot är inget adminkonto: det kan inte sätta frakt, återbetala
+Varje person som sköter Roots har ett eget konto med rollen INTERNAL_ADMIN.
+Tvåfaktor är frivilligt sedan 13 december 2026 (ägarens beslut): e-post och
+lösenord räcker, och var och en kan slå på tvåfaktor under Inställningar.
+Kravet slås på igen med `MFA_REQUIRED_ROLES=INTERNAL_ADMIN,SALES_ADMIN` på
+API-tjänsten. Demokontot är inget adminkonto: det kan inte sätta frakt, återbetala
 eller använda kundordrar och lager, och det ska stängas före lansering.
 
 Ingen får ett lösenord av oss. Ett nytt konto skapas utan lösenord, och
-personen väljer det själv via en engångslänk. Vid första inloggningen visar
-portalen bara påslagningen av tvåfaktor. Allt annat är stängt tills den är
-gjord och reservkoderna är sparade.
+personen väljer det själv via en engångslänk. När tvåfaktor krävs
+(`MFA_REQUIRED_ROLES`) visar portalen vid första inloggningen bara
+påslagningen av tvåfaktor, och allt annat är stängt tills den är gjord.
 
 ## Det första kontot (skript)
 
@@ -69,11 +72,11 @@ gäller, och klistra inte in den i chatt eller ärenden.
 ### Efter skriptet
 
 1. Personen öppnar länken och väljer lösenord (minst 12 tecken).
-2. Loggar in på roots.nu. Portalen visar "Aktivera tvåfaktor för att fortsätta".
-3. Skannar QR-koden med en autentiseringsapp, skriver in koden och sparar de
-   åtta reservkoderna.
+2. Loggar in på roots.nu med e-post och lösenord.
+3. Frivilligt: Inställningar → Tvåfaktor, skanna QR-koden med en
+   autentiseringsapp och spara de åtta reservkoderna.
 4. Kontrollera under Inställningar → Adminkonton att kontot står som
-   "Aktiv" och "Tvåfaktor på".
+   "Aktiv".
 
 Gick länken ut, eller säger sidan att länken är ogiltig (fel hemlighet vid
 körningen)? Kör igen med `--ny-lank` i stället för `--name`. Det går bara på
@@ -85,12 +88,11 @@ pnpm admin:create --email fornamn@roots.nu --ny-lank --apply
 
 ## Fler konton (portalen)
 
-Inställningar → Adminkonton, för en intern admin med eget konto och tvåfaktor.
+Inställningar → Adminkonton, för en intern admin med eget aktivt konto.
 Demokontot kan varken se listan eller bjuda in.
 
 - **Bjud in en kollega:** namn och e-post. Kollegan får ett mejl med en länk
-  som gäller i 48 timmar, väljer lösenord och slår på tvåfaktor vid första
-  inloggningen. Går mejlet inte iväg (till exempel när mejl är pausat med
+  som gäller i 48 timmar och väljer lösenord. Går mejlet inte iväg (till exempel när mejl är pausat med
   `FEATURE_EMAIL_DISABLED`) visas länken en gång för den som bjöd in, som
   lämnar över den själv.
 - **Skicka ny inbjudan:** för ett konto som står som "Inbjuden". Den gamla
@@ -98,9 +100,9 @@ Demokontot kan varken se listan eller bjuda in.
 - **Stäng av:** kontot loggas ut direkt och kan inte logga in, återställa
   lösenord eller använda gamla länkar. Uppgifterna ligger kvar. Det går inte
   att stänga av sitt eget konto, demokontot eller det sista aktiva
-  adminkontot med tvåfaktor.
+  adminkontot.
 - **Bjud in igen:** slår på ett avstängt konto som inbjudet. Personen väljer
-  nytt lösenord och slår på tvåfaktor på nytt. Går inte om personen själv har
+  nytt lösenord. En tidigare tvåfaktor nollställs. Går inte om personen själv har
   begärt att kontot raderas.
 
 Vid ny inbjudan och "Bjud in igen" lämnas länken bara ut i mejlet, aldrig på
@@ -131,7 +133,7 @@ Syns under Mer → Audit-log i portalen (filtrera på `admin.account`).
 
 ## Stänga demokontona
 
-Görs först när minst två personliga adminkonton är aktiva med tvåfaktor på.
+Görs först när minst två personliga adminkonton är aktiva.
 Bytet är en variabel på API-tjänsten (`ROOTS_ENABLE_DEMO_ACCOUNTS=false`) och
 kräver ägarens ja. Tjänsten startar om.
 

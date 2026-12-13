@@ -1,6 +1,6 @@
 /**
- * Personliga adminkonton. Bara för INTERNAL_ADMIN med eget lösenord och
- * tvåfaktor, aldrig demokonton.
+ * Personliga adminkonton. Bara för INTERNAL_ADMIN med eget lösenord (och
+ * tvåfaktor när MFA_REQUIRED_ROLES kräver det), aldrig demokonton.
  *
  *   GET  /v1/admin/accounts               lista med status
  *   POST /v1/admin/accounts/invite        bjud in { email, name }
@@ -8,8 +8,8 @@
  *   POST /v1/admin/accounts/:id/disable   stäng av
  *
  * Den inbjudna väljer lösenord via engångslänken (samma inlösen som "glömt
- * lösenord") och slår på tvåfaktor vid första inloggningen. Fram till dess
- * stänger mfa-required allt utom registreringen.
+ * lösenord"). Tvåfaktor är frivilligt; när MFA_REQUIRED_ROLES kräver det
+ * stänger mfa-required allt utom registreringen tills det är påslaget.
  */
 
 import { Hono } from "hono";
@@ -34,6 +34,7 @@ import { getEmailSender, isRealEmailSend } from "../lib/email";
 import { adminInviteEmail } from "../lib/email/templates";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
+import { mfaRequiredForRole } from "../lib/mfa";
 import { checkRateLimit } from "../lib/rate-limit";
 import { destroyUserSessions, invalidateUserAuthSync } from "../lib/session";
 import { resolveUiLocale, uiError, type ErrorKey, type UiLocale } from "../lib/ui-locale";
@@ -64,8 +65,16 @@ async function requireAdminManager(c: Context): Promise<Guard> {
     return { ok: false, status: 403, body: { error: uiError(locale, "demoCannotManageAdmins") } };
   }
   // Egen kontroll mot databasen, utöver mfa-required: den som bjuder in en
-  // admin ska själv ha tvåfaktor även om MFA_REQUIRED_ROLES skulle ändras.
+  // admin ska själv ha ett aktivt personligt konto (med tvåfaktor när
+  // MFA_REQUIRED_ROLES kräver det).
   if (!(await isActiveInternalAdmin(session.userId))) {
+    if (!mfaRequiredForRole("INTERNAL_ADMIN")) {
+      return {
+        ok: false,
+        status: 403,
+        body: { error: uiError(locale, "adminAccountsNeedOwnAccount") },
+      };
+    }
     return {
       ok: false,
       status: 403,

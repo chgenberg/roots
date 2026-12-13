@@ -248,10 +248,6 @@ const ERRORS = {
     sv: "Ange ditt födelseår.",
     en: "Please enter your year of birth.",
   },
-  guardianConsentRequired: {
-    sv: "Är du under 18 år måste en vårdnadshavare godkänna att du säljer.",
-    en: "If you are under 18, a guardian must approve that you sell.",
-  },
   enterGuardianName: {
     sv: "Ange vårdnadshavarens namn.",
     en: "Please enter the guardian's name.",
@@ -260,9 +256,9 @@ const ERRORS = {
     sv: "Ange vårdnadshavarens e-postadress.",
     en: "Please enter the guardian's email address.",
   },
-  guardianEmailMustDiffer: {
-    sv: "Vårdnadshavarens e-post måste vara en annan än säljarens egen.",
-    en: "The guardian's email must be different from the seller's own.",
+  guardianDeclinedAccountClosed: {
+    sv: "Din vårdnadshavare har nekat, så kontot stängs. Hör av dig till hej@roots.nu om det blivit fel.",
+    en: "Your guardian has declined, so the account is being closed. Contact hej@roots.nu if this is a mistake.",
   },
   invalidInviteLink: {
     sv: "Ogiltig inbjudningslänk.",
@@ -721,14 +717,7 @@ const ERRORS = {
   individualGoalRange: { sv: "individualGoal måste vara ett heltal mellan 0 och 10 000 000 kr.", en: "individualGoal must be a whole number between 0 and 10,000,000 SEK." },
   statusActiveOrInactive: { sv: "status måste vara ACTIVE eller INACTIVE.", en: "status must be ACTIVE or INACTIVE." },
   couldNotUpdateSeller: { sv: "Kunde inte uppdatera säljaren", en: "Could not update the seller" },
-  demoCannotCreateSellers: { sv: "Demoläget kan inte skapa riktiga säljare.", en: "Demo mode cannot create real sellers." },
-  nameEmailPasswordRequired: { sv: "Namn, e-post och lösenord krävs.", en: "Name, email and password are required." },
-  couldNotCreateSeller: { sv: "Kunde inte skapa säljare.", en: "Could not create the seller." },
-  demoCannotImportSellers: { sv: "Demoläget kan inte importera säljare.", en: "Demo mode cannot import sellers." },
   invalidTeamId: { sv: "Ogiltigt lag-ID.", en: "Invalid team ID." },
-  noRowsToImport: { sv: "Inga rader att importera.", en: "No rows to import." },
-  max2000ImportRows: { sv: "Max 2000 rader per import.", en: "Maximum 2000 rows per import." },
-  couldNotImportSellers: { sv: "Kunde inte importera säljare.", en: "Could not import sellers." },
   demoCannotRotateInviteTokens: { sv: "I demoläget går det inte att byta inbjudningslänk.", en: "The invite link cannot be replaced in demo mode." },
   couldNotFetchInviteLink: { sv: "Kunde inte hämta inbjudningslänken just nu.", en: "Could not fetch the invitation link right now." },
   expiresInDaysRange: { sv: "expiresInDays måste vara 0–365 (0 = ingen utgång).", en: "expiresInDays must be 0–365 (0 = no expiry)." },
@@ -781,6 +770,14 @@ const ERRORS = {
   adminAccountsNeedMfa: {
     sv: "Slå på tvåfaktor på ditt eget konto först.",
     en: "Turn on two-factor authentication on your own account first.",
+  },
+  sellerAccountClosed: {
+    sv: "Kontot är stängt eller på väg att raderas och kan inte aktiveras igen.",
+    en: "The account is closed or about to be deleted and cannot be activated again.",
+  },
+  adminAccountsNeedOwnAccount: {
+    sv: "Logga in med ditt eget aktiva adminkonto.",
+    en: "Sign in with your own active admin account.",
   },
   adminInviteNameRequired: {
     sv: "Ange personens namn.",
@@ -957,23 +954,6 @@ const ERRORS = {
   campaignDirectDeliveryOnly: {
     sv: "Den här kampanjen kräver hemleverans till köparen.",
     en: "This campaign requires home delivery to the buyer.",
-  },
-  importNameEmailRequired: {
-    sv: "Namn och e-post krävs",
-    en: "Name and email are required",
-  },
-  importInvalidEmail: { sv: "Ogiltig e-post", en: "Invalid email" },
-  importDuplicateInFile: {
-    sv: "Dubblett i filen",
-    en: "Duplicate in the file",
-  },
-  importEmailAlreadyRegistered: {
-    sv: "E-post redan registrerad",
-    en: "Email already registered",
-  },
-  importCreateFailed: {
-    sv: "Kunde inte skapa kontot",
-    en: "Could not create the account",
   },
   stripeRefundManualStep: {
     sv: "Återbetalningen måste också utföras i Stripe Dashboard.",

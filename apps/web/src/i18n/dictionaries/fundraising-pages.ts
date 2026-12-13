@@ -915,7 +915,7 @@ export const fundraisingPages = {
         "Inga säljare har anslutit ännu. Dela inbjudningslänken!",
       inviteTitle: "Bjud in spelarna",
       inviteHint:
-        "Spelarna skapar sin egen shop via länken. Visa QR-koden på träningen eller skicka länken i lagets chatt.",
+        "Spelarna skapar sin egen shop via länken. Är de under 18 godkänner en vårdnadshavare via mejl innan shoppen öppnar. Visa QR-koden på träningen eller skicka länken i lagets chatt.",
       inviteMessage:
         "Hej! Vi säljer Roots för {campaign}. Skapa din egen shop här, det tar en minut: {url}",
       inviteQrAlt: "QR-kod till inbjudan",
@@ -957,7 +957,7 @@ export const fundraisingPages = {
       noSellersYet: "No sellers have joined yet. Share the invite link!",
       inviteTitle: "Invite your players",
       inviteHint:
-        "Players create their own shop from the link. Show the QR code at practice or post the link in the team chat.",
+        "Players create their own shop from the link. If they are under 18, a guardian approves by email before the shop opens. Show the QR code at practice or post the link in the team chat.",
       inviteMessage:
         "Hi! We're selling Roots for {campaign}. Create your own shop here, it takes a minute: {url}",
       inviteQrAlt: "QR code for the invite",
@@ -990,17 +990,6 @@ export const fundraisingPages = {
       title: "Säljare",
       sellersInTeam: "{count} säljare i {team}",
       loadFailed: "Kunde inte hämta lagdata. Försök igen.",
-      importSellers: "Importera",
-      add: "Lägg till",
-      addSeller: "Lägg till säljare",
-      namePlaceholder: "Namn (t.ex. Kalle Svensson)",
-      email: "E-post",
-      password: "Lösenord",
-      createAccount: "Skapa konto",
-      created: "Säljare tillagd!",
-      createFailed: "Kunde inte skapa säljare.",
-      orShareInvite: "Eller dela inbjudningslänken",
-      shareInvite: "Dela inbjudningslänken",
       leaderboard: "Topplista",
       allSellers: "Alla säljare",
       empty:
@@ -1024,22 +1013,14 @@ export const fundraisingPages = {
       copyShopLink: "Kopiera shop-länk",
       openShop: "Öppna shop",
       shopLink: "Shop-länk",
+      guardianPending: "Väntar på vårdnadshavare",
+      guardianPendingHint:
+        "Butiken öppnar när en vårdnadshavare har godkänt via mejl.",
     },
     {
       title: "Sellers",
       sellersInTeam: "{count} sellers in {team}",
       loadFailed: "Could not load team data. Please try again.",
-      importSellers: "Import",
-      add: "Add",
-      addSeller: "Add seller",
-      namePlaceholder: "Name (e.g. Alex Smith)",
-      email: "Email",
-      password: "Password",
-      createAccount: "Create account",
-      created: "Seller added!",
-      createFailed: "Could not create seller.",
-      orShareInvite: "Or share the invite link",
-      shareInvite: "Share the invite link",
       leaderboard: "Leaderboard",
       allSellers: "All sellers",
       empty: "No sellers have joined yet. Share the invite link!",
@@ -1062,6 +1043,9 @@ export const fundraisingPages = {
       copyShopLink: "Copy shop link",
       openShop: "Open shop",
       shopLink: "Shop link",
+      guardianPending: "Waiting for guardian",
+      guardianPendingHint:
+        "The shop opens once a guardian has approved by email.",
     }
   ),
 
@@ -1249,6 +1233,63 @@ export const fundraisingPages = {
       noOrdersYet: "No orders yet.",
       shareTitle: "Buy from {name} - Roots",
       shareText: "Support us by buying Roots products!",
+    }
+  ),
+
+  myShopGuardian: d(
+    {
+      pendingTitle: "Butiken öppnar när {name} har godkänt.",
+      guardianFallback: "din vårdnadshavare",
+      mailedTo: "Vi har mejlat {email}.",
+      mailedFallback: "Vi har mejlat din vårdnadshavare.",
+      notSentYet: "Mejlet har inte gått iväg än. Tryck på Skicka igen.",
+      waitingForOrg:
+        "Mejlet till vårdnadshavaren går ut när Roots har godkänt föreningen.",
+      lastSent: "Senast skickat {date}.",
+      shareLocked: "Länken och QR-koden visas här när butiken har öppnat.",
+      resend: "Skicka igen",
+      edit: "Ändra vårdnadshavare",
+      editTitle: "Rätta vårdnadshavarens uppgifter",
+      nameLabel: "Vårdnadshavarens namn",
+      emailLabel: "Vårdnadshavarens e-post",
+      emailKeepHint: "Lämna tomt om {email} stämmer.",
+      emailPlaceholder: "foralder@epost.se",
+      saveAndSend: "Spara och skicka",
+      resent: "Mejlet är skickat.",
+      savedWaiting:
+        "Uppgifterna är sparade. Mejlet går ut när Roots har godkänt föreningen.",
+      notPending: "Vårdnadshavaren har redan svarat.",
+      tooMany: "Du har skickat tre gånger i dag. Försök igen i morgon.",
+      failed: "Det gick inte att skicka. Försök igen.",
+      nameInvalid: "Skriv vårdnadshavarens namn.",
+      emailInvalid: "Skriv en giltig e-postadress.",
+    },
+    {
+      pendingTitle: "The shop opens once {name} has approved.",
+      guardianFallback: "your guardian",
+      mailedTo: "We have emailed {email}.",
+      mailedFallback: "We have emailed your guardian.",
+      notSentYet: "The email has not gone out yet. Tap Send again.",
+      waitingForOrg:
+        "The email to your guardian goes out once Roots has approved the club.",
+      lastSent: "Last sent {date}.",
+      shareLocked: "The link and QR code appear here once the shop has opened.",
+      resend: "Send again",
+      edit: "Change guardian",
+      editTitle: "Correct the guardian's details",
+      nameLabel: "Guardian's name",
+      emailLabel: "Guardian's email",
+      emailKeepHint: "Leave empty if {email} is right.",
+      emailPlaceholder: "parent@email.com",
+      saveAndSend: "Save and send",
+      resent: "The email has been sent.",
+      savedWaiting:
+        "The details are saved. The email goes out once Roots has approved the club.",
+      notPending: "Your guardian has already answered.",
+      tooMany: "You have sent it three times today. Try again tomorrow.",
+      failed: "Could not send. Please try again.",
+      nameInvalid: "Enter the guardian's name.",
+      emailInvalid: "Enter a valid email address.",
     }
   ),
 
@@ -1494,59 +1535,6 @@ export const fundraisingPages = {
       silver: "Silver",
       gold: "Gold",
       diamond: "Diamond",
-    }
-  ),
-
-  sellerImport: d(
-    {
-      title: "Importera säljare från fil",
-      hint:
-        "Spara din Excel-lista som CSV (Arkiv → Spara som → CSV) med en kolumn för namn och en för e-post. Rubrikrad är valfri.",
-      chooseFile: "Välj CSV-fil",
-      rowsLoaded: "{n} rader inlästa",
-      nameMissing: "(namn saknas)",
-      andMore: "…och {n} till",
-      importAction: "Importera",
-      noValidRows: "Hittade inga giltiga rader. Kontrollera filen.",
-      createdToast: "{n} konton skapades.",
-      failed: "Importen misslyckades.",
-      copyFailed: "Kunde inte kopiera.",
-      credentialsHeader: "Namn\tE-post\tTillfälligt lösenord",
-      createAccounts: "Skapa {n} konton",
-      createdCount: "{n} skapade",
-      skippedCount: "{n} hoppade över",
-      errorCount: "{n} fel",
-      credentials: "Inloggningsuppgifter",
-      copyAll: "Kopiera alla",
-      credentialsHint:
-        "Dela ut de tillfälliga lösenorden. Säljarna kan byta lösenord efter första inloggningen.",
-      emptyRow: "(tom rad)",
-      importMore: "Importera fler",
-    },
-    {
-      title: "Import sellers from file",
-      hint:
-        "Save your Excel list as CSV (File → Save As → CSV) with one column for name and one for email. A header row is optional.",
-      chooseFile: "Choose CSV file",
-      rowsLoaded: "{n} rows loaded",
-      nameMissing: "(name missing)",
-      andMore: "…and {n} more",
-      importAction: "Import",
-      noValidRows: "No valid rows found. Please check the file.",
-      createdToast: "{n} accounts created.",
-      failed: "Import failed.",
-      copyFailed: "Could not copy.",
-      credentialsHeader: "Name\tEmail\tTemporary password",
-      createAccounts: "Create {n} accounts",
-      createdCount: "{n} created",
-      skippedCount: "{n} skipped",
-      errorCount: "{n} errors",
-      credentials: "Login details",
-      copyAll: "Copy all",
-      credentialsHint:
-        "Hand out the temporary passwords. Sellers can change password after first sign-in.",
-      emptyRow: "(empty row)",
-      importMore: "Import more",
     }
   ),
 

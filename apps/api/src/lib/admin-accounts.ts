@@ -21,6 +21,7 @@ import { isReviewerEmail, resolveCanonicalSiteUrl } from "@roots/contracts";
 import { db } from "@roots/db";
 import { users } from "@roots/db/schema";
 import { withLocalePath } from "./email/templates";
+import { mfaRequiredForRole } from "./mfa";
 import { issuePasswordResetToken } from "./password-reset-tokens";
 import { isDemoEmail } from "./session";
 import type { UiLocale } from "./ui-locale";
@@ -117,14 +118,15 @@ function statusOf(row: Pick<AdminRow, "passwordHash" | "deletedAt">): AdminAccou
 }
 
 /**
- * Ett konto som faktiskt kan sköta portalen: eget lösenord, tvåfaktor på,
- * inte avstängt och inte ett demokonto.
+ * Ett konto som faktiskt kan sköta portalen: eget lösenord, inte avstängt
+ * och inte ett demokonto. Tvåfaktor krävs bara när MFA_REQUIRED_ROLES slår
+ * på kravet för intern admin (mfa.ts).
  */
 function canAdminister(row: AdminRow): boolean {
   return (
     !row.deletedAt &&
     row.passwordHash.startsWith("$argon2") &&
-    !!row.mfaEnabledAt &&
+    (!mfaRequiredForRole("INTERNAL_ADMIN") || !!row.mfaEnabledAt) &&
     !isDemoEmail(row.email)
   );
 }
@@ -187,8 +189,8 @@ export async function createInternalAdminInvite(input: {
   if (!name || name.length > MAX_NAME_LENGTH) {
     throw new AdminAccountError("invalid_name");
   }
-  // Demoadresser slipper tvåfaktorkravet och feedbackkontot har en egen yta.
-  // Ingen av dem får bli intern admin.
+  // Demoadresser är delade och feedbackkontot har en egen yta. Ingen av dem
+  // får bli intern admin.
   if (isDemoEmail(email) || isReviewerEmail(email) || TOMBSTONE_EMAIL_RE.test(email)) {
     throw new AdminAccountError("email_not_allowed");
   }
@@ -318,7 +320,7 @@ export async function listInternalAdmins(): Promise<AdminAccount[]> {
 
 /**
  * Stänger av ett adminkonto. Aldrig sitt eget, aldrig ett demokonto och
- * aldrig så att inget aktivt adminkonto med tvåfaktor blir kvar. Den som
+ * aldrig så att inget aktivt adminkonto blir kvar. Den som
  * stänger av måste själv vara ett aktivt adminkonto när ändringen görs, inte
  * bara när anropet kom in.
  */
@@ -353,7 +355,7 @@ export async function disableInternalAdmin(input: {
   });
 }
 
-/** Har kontot eget lösenord och tvåfaktor, och är det varken avstängt eller demo? */
+/** Har kontot eget lösenord (och tvåfaktor när det krävs), och är det varken avstängt eller demo? */
 export async function isActiveInternalAdmin(userId: string): Promise<boolean> {
   const [row] = await db
     .select({ ...adminColumns, role: users.role })

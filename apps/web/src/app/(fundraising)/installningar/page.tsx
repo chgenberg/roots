@@ -123,8 +123,18 @@ export default function InstallningarPage() {
         setMe(meData.user ?? null);
 
         if (meData.user?.role === "SELLER") {
-          const shopRes = await rootsFetch(`${API_URL}/v1/dashboard/seller`);
-          if (shopRes.ok) {
+          const [shopRes, guardianRes] = await Promise.all([
+            rootsFetch(`${API_URL}/v1/dashboard/seller`),
+            rootsFetch(`${API_URL}/v1/dashboard/seller/guardian-approval`).catch(
+              () => null
+            ),
+          ]);
+          // Butiken öppnar först när vårdnadshavaren har godkänt. Länken
+          // visas på /min-shop när den går att dela.
+          const guardian = guardianRes?.ok
+            ? ((await guardianRes.json()) as { status?: string })
+            : null;
+          if (shopRes.ok && guardian?.status !== "PENDING") {
             const shopData = await shopRes.json();
             if (!cancelled) setSellerShopSlug(shopData?.seller?.shopSlug ?? null);
           }
@@ -595,7 +605,7 @@ export default function InstallningarPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
-                  minLength={8}
+                  minLength={12}
                 />
               </div>
               <div>
@@ -607,7 +617,7 @@ export default function InstallningarPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
-                  minLength={8}
+                  minLength={12}
                 />
               </div>
             </div>

@@ -37,6 +37,8 @@ function shopTitle(title: string) {
 }
 
 interface ShopMetaData {
+  /** Säljaren väntar på vårdnadshavaren: svaret saknar säljare och kampanj. */
+  guardianApprovalPending?: boolean;
   seller?: { displayName?: string };
   organization?: { name?: string } | null;
   campaign?: { name?: string; description?: string } | null;
@@ -77,7 +79,7 @@ export async function generateMetadata({
 
   const canonical = withLocale(`/shop/${slug}`, locale);
 
-  if (!data?.seller?.displayName) {
+  if (!data?.seller?.displayName || data.guardianApprovalPending) {
     return {
       title: shopTitle(t.fallbackTitle),
       description: t.fallbackDescription,

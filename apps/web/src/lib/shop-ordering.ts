@@ -9,7 +9,30 @@ export type ShopClosedReason =
   | "ORG_NOT_APPROVED"
   | "BEFORE_SALES_PERIOD"
   | "AFTER_SALES_PERIOD"
-  | "NO_DELIVERY";
+  | "NO_DELIVERY"
+  // Kommer som `reason` (inte `closedReason`) i det avskalade svar butiken
+  // ger tills vårdnadshavaren har godkänt säljaren.
+  | "GUARDIAN_APPROVAL_PENDING";
+
+/**
+ * Butikens svar medan säljaren väntar på vårdnadshavarens godkännande.
+ * Inga säljaruppgifter, inga produkter: bara lag och förening.
+ */
+export interface GuardianPendingShop {
+  guardianApprovalPending: true;
+  acceptsOrders: false;
+  reason: "GUARDIAN_APPROVAL_PENDING";
+  teamName: string | null;
+  associationName: string | null;
+}
+
+export function isGuardianPendingShop(data: unknown): data is GuardianPendingShop {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    (data as { guardianApprovalPending?: unknown }).guardianApprovalPending === true
+  );
+}
 
 /**
  * Föreningens del av ett belopp, för texten "Cirka 140 kr går till …".
@@ -58,6 +81,8 @@ export function closedReasonText(
     }
     case "NO_DELIVERY":
       return t.closedNoDelivery;
+    case "GUARDIAN_APPROVAL_PENDING":
+      return t.closedGuardianPending;
     default:
       return campaign?.status === "ENDED" || campaign?.status === "SETTLED"
         ? t.campaignEnded

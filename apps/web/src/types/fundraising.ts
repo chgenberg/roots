@@ -49,6 +49,20 @@ export interface Seller {
   // the list (for transparency) but are excluded from ranking + targets.
   // Optional so older API responses keep validating.
   status?: "ACTIVE" | "INACTIVE";
+  /** Saknas i äldre svar och betyder då att inget godkännande behövs. */
+  guardianApproval?: GuardianApprovalStatus;
+}
+
+export type GuardianApprovalStatus = "NOT_REQUIRED" | "PENDING" | "APPROVED";
+
+/** Vårdnadshavarens godkännande, som säljaren under 18 ser det. */
+export interface SellerGuardianApproval {
+  status: GuardianApprovalStatus;
+  guardianName: string | null;
+  guardianEmailMasked: string | null;
+  lastSentAt: string | null;
+  /** Mejlet till vårdnadshavaren går ut först när Roots godkänt föreningen. */
+  waitingForOrgApproval: boolean;
 }
 
 export interface CustomerOrder {

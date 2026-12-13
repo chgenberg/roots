@@ -181,7 +181,12 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
   it("godkännandet startar kampanjen, mejlar lagledaren och ger föreningen besked", async () => {
     const res = await call(`/v1/admin/organizations/${ids.org}/approve`, {}, cookies.internal);
     expect(res.status).toBe(200);
-    expect(res.body.onboarding).toEqual({ campaignsActivated: 1, invitesSent: 1, adminsNotified: 1 });
+    expect(res.body.onboarding).toEqual({
+      campaignsActivated: 1,
+      invitesSent: 1,
+      guardianRequestsSent: 0,
+      adminsNotified: 1,
+    });
 
     const campaigns = await db
       .select({ status: schema.campaigns.status })
@@ -206,7 +211,12 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
   it("samma förening godkänd igen skickar ingenting en gång till", async () => {
     const res = await call(`/v1/admin/organizations/${ids.org}/approve`, {}, cookies.internal);
     expect(res.status).toBe(200);
-    expect(res.body.onboarding).toEqual({ campaignsActivated: 0, invitesSent: 0, adminsNotified: 0 });
+    expect(res.body.onboarding).toEqual({
+      campaignsActivated: 0,
+      invitesSent: 0,
+      guardianRequestsSent: 0,
+      adminsNotified: 0,
+    });
     expect(sent).toHaveLength(0);
   });
 

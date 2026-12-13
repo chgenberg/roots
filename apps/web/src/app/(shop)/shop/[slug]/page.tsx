@@ -17,6 +17,7 @@ import {
   Package,
   AlertCircle,
   Heart,
+  Clock,
 } from "lucide-react";
 import { offeredDeliveryTypes } from "@roots/contracts";
 
@@ -40,6 +41,8 @@ import {
   clubShareOre,
   closedReasonText,
   formatDayMonth,
+  isGuardianPendingShop,
+  type GuardianPendingShop,
   type ShopClosedReason,
 } from "@/lib/shop-ordering";
 import { shop } from "@/i18n/dictionaries/shop";
@@ -131,6 +134,7 @@ export default function SellerShopPage() {
   const t = shop.storefront[locale];
 
   const [shopData, setShopData] = useState<ShopData | null>(null);
+  const [pendingShop, setPendingShop] = useState<GuardianPendingShop | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const {
@@ -150,7 +154,13 @@ export default function SellerShopPage() {
           return;
         }
         const data = await res.json();
-        setShopData(data);
+        if (isGuardianPendingShop(data)) {
+          setPendingShop(data);
+        } else if (data?.seller) {
+          setShopData(data);
+        } else {
+          setError(t.notFound);
+        }
       } catch {
         setError(t.loadFailed);
       } finally {
@@ -212,6 +222,28 @@ export default function SellerShopPage() {
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
       </div>
+    );
+  }
+
+  if (pendingShop) {
+    // Säljaren syns inte förrän vårdnadshavaren har godkänt: inget namn,
+    // bara lag och förening.
+    const clubLine = [pendingShop.teamName, pendingShop.associationName]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+        <Clock className="h-10 w-10 text-muted-foreground" aria-hidden />
+        {clubLine ? (
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">
+            {clubLine}
+          </p>
+        ) : null}
+        <h1 className="text-2xl font-bold tracking-tight">{t.guardianPendingTitle}</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {t.guardianPendingBody}
+        </p>
+      </main>
     );
   }
 

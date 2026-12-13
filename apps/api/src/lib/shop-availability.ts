@@ -14,7 +14,9 @@ export type ShopClosedReason =
   | "ORG_NOT_APPROVED"
   | "BEFORE_SALES_PERIOD"
   | "AFTER_SALES_PERIOD"
-  | "NO_DELIVERY";
+  | "NO_DELIVERY"
+  /** Säljaren är under 18 år och vårdnadshavaren har inte godkänt än. */
+  | "GUARDIAN_APPROVAL_PENDING";
 
 export type ShopOrderAvailability =
   | { acceptsOrders: true; reason: null }
@@ -41,6 +43,7 @@ export function shopOrderAvailability(input: {
   orgApproved: boolean;
   shipping: ShippingSettings;
   today: string;
+  guardianApprovalPending?: boolean;
 }): ShopOrderAvailability {
   const { campaign, orgApproved, shipping, today } = input;
   const closed = (reason: ShopClosedReason): ShopOrderAvailability => ({
@@ -48,6 +51,7 @@ export function shopOrderAvailability(input: {
     reason,
   });
 
+  if (input.guardianApprovalPending) return closed("GUARDIAN_APPROVAL_PENDING");
   if (!campaign) return closed("NO_CAMPAIGN");
   if (campaign.status !== "ACTIVE") {
     return closed(campaign.status === "DRAFT" ? "CAMPAIGN_NOT_STARTED" : "CAMPAIGN_ENDED");

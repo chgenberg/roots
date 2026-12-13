@@ -114,6 +114,8 @@ const GATE_BYPASS_PREFIXES = [
   "/feedback",
   // GDPR-länk i utskick: avbryt radering måste nås utan preview-lösen.
   "/konto",
+  // Vårdnadshavarens godkännande av ett barns säljarkonto, länk i mejl.
+  "/godkann",
   "/api",
   "/trpc",
   "/_next",
