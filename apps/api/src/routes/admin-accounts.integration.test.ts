@@ -964,6 +964,41 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
     });
   });
 
+  describe("lösenordet ur seed-skriptet", () => {
+    it("loggar in lokalt men aldrig i produktion, inte heller med mellanslag runt", async () => {
+      const PUBLISHED = "Demo1234!";
+      const before = await userByEmail(emails.demo);
+      const own = await userByEmail(emails.association);
+      await db
+        .update(schema.users)
+        .set({ passwordHash: await hash(PUBLISHED) })
+        .where(drizzle.eq(schema.users.id, before.id));
+      const login = (email: string, pw: string) =>
+        call("POST", "/v1/auth/login", { body: { email, password: pw } });
+
+      try {
+        expect((await login(emails.demo, PUBLISHED)).status).toBe(200);
+
+        vi.stubEnv("NODE_ENV", "production");
+        vi.stubEnv("ROOTS_ENABLE_DEMO_ACCOUNTS", "true");
+        vi.stubEnv("ROOTS_DEMO_PASSWORD", "ett-langt-demolosen");
+        for (const pw of [PUBLISHED, ` ${PUBLISHED} `]) {
+          const refused = await login(emails.demo, pw);
+          expect(refused.status).toBe(401);
+          expect(refused.cookie).toBeNull();
+        }
+        // Ett eget lösenord fungerar som vanligt.
+        expect((await login(own.email, PASSWORD)).status).toBe(200);
+        vi.unstubAllEnvs();
+      } finally {
+        await db
+          .update(schema.users)
+          .set({ passwordHash: before.passwordHash })
+          .where(drizzle.eq(schema.users.id, before.id));
+      }
+    });
+  });
+
   // ── Standardläget: tvåfaktor är frivilligt ─────────────────────────────
 
   describe("utan MFA_REQUIRED_ROLES (standard)", () => {

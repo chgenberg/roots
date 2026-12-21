@@ -77,6 +77,7 @@ import {
 } from "../lib/ui-locale";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
+import { isPublishedPassword } from "../lib/password";
 import { getClientIp } from "../lib/client-ip";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
 import { scheduleOrgNormalize } from "../lib/jobs/schedule-org-normalize";
@@ -401,6 +402,18 @@ auth.post("/login", async (c) => {
           userId: user.id,
           action: "auth.login.failed",
           meta: { ...requestContext((n) => c.req.header(n)), reason: "bad_password" },
+        });
+        return c.json({ error: uiError(locale, "badCredentials") }, 401);
+      }
+
+      // Seedade konton kan ha kvar lösenordet ur seed-skriptet, som är känt.
+      // I drift öppnar det ingenting förrän kontot fått ett eget lösenord.
+      if (process.env.NODE_ENV === "production" && isPublishedPassword(rawPassword)) {
+        log.warn({ userId: user.id }, "inloggning med känt standardlösenord nekad");
+        void auditLog({
+          userId: user.id,
+          action: "auth.login.failed",
+          meta: { ...requestContext((n) => c.req.header(n)), reason: "published_password" },
         });
         return c.json({ error: uiError(locale, "badCredentials") }, 401);
       }

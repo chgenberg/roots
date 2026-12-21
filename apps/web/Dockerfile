@@ -47,8 +47,12 @@ COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /app/apps/web/public ./apps/web/public
 
+# Next sparar omkodade bilder i .next/cache. Mappen måste ägas av användaren som
+# kör servern, annars kodas varje bild om vid varje anrop.
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nodejs
+    adduser --system --uid 1001 nodejs && \
+    mkdir -p apps/web/.next/cache && \
+    chown nodejs:nodejs apps/web/.next/cache
 USER nodejs
 
 EXPOSE 3000

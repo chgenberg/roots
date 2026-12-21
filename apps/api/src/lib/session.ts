@@ -68,6 +68,7 @@ const DEMO_EMAIL_PATTERNS: RegExp[] = [
 const DEMO_SEEDED_EMAILS = new Set<string>([
   "admin@roots.se",
   "salj@roots.se",
+  "maria.saljare@roots.se",
 ]);
 export function isDemoEmail(email: string | null | undefined): boolean {
   if (!email) return false;

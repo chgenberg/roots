@@ -21,6 +21,16 @@ export async function verifyPassword(
   }
 }
 
+/**
+ * Lösenord som står i klartext i kodbasen (seed-skripten) och därför är kända
+ * av vem som helst. De fungerar lokalt men aldrig i produktion.
+ */
+const PUBLISHED_PASSWORDS = new Set(["Demo1234!"]);
+
+export function isPublishedPassword(password: string): boolean {
+  return PUBLISHED_PASSWORDS.has(password.trim());
+}
+
 const COMMON_PASSWORDS = new Set([
   "password1234",
   "123456789012",
