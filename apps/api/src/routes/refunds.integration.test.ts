@@ -523,17 +523,24 @@ describe.skipIf(!HAS_DB)("återbetalning och avräkning (integration)", () => {
       })),
       {
         refundId: "re_test_dashboard_1",
-        amountOre: 3000,
+        amountOre: 2900,
         status: "succeeded",
         refundRowId: null,
         createdAt: new Date(),
+      },
+      {
+        refundId: "re_test_dashboard_old",
+        amountOre: 100,
+        status: "succeeded",
+        refundRowId: null,
+        createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
       },
     ]);
     const create = vi.spyOn(stripe, "refundCheckoutSession");
 
     const res = await sync(ids.h);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ recorded: 1, recordedOre: 3000, recovered: 0 });
+    expect(res.body).toMatchObject({ recorded: 2, recordedOre: 3000, recovered: 0 });
     expect(res.body.missingAtStripe).toEqual([]);
     // Synken skapar aldrig en återbetalning.
     expect(create).not.toHaveBeenCalled();
@@ -544,7 +551,13 @@ describe.skipIf(!HAS_DB)("återbetalning och avräkning (integration)", () => {
     const external = (await refundRows(ids.h)).find(
       (r) => r.stripeRefundId === "re_test_dashboard_1"
     );
-    expect(external).toMatchObject({ status: "SUCCEEDED", amountOre: 3000, shippingOre: 0 });
+    expect(external).toMatchObject({ status: "SUCCEEDED", amountOre: 2900, shippingOre: 0 });
+    // Köparen mejlas om den nya, men inte om en som är en månad gammal.
+    expect(external?.emailSentAt).toBeNull();
+    const old = (await refundRows(ids.h)).find(
+      (r) => r.stripeRefundId === "re_test_dashboard_old"
+    );
+    expect(old?.emailSentAt).toBeInstanceOf(Date);
 
     // En gång till ändrar ingenting.
     const again = await sync(ids.h);

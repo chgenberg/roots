@@ -85,6 +85,7 @@ tystnaden passerat intervall plus tolerans.
 | `deletion-purge` | 24 h | 12 h | Vi behåller personuppgifter som någon bett oss radera. |
 | `lead-retention` | 24 h | 12 h | Vi sparar håranalys-leads längre än vi sagt att vi gör. |
 | `payment-reconcile` | 6 min | 54 min | En betald order blir liggande som obetald om köparen stänger fliken före kvittot och webhooken inte når fram. |
+| `customer-notices` | 3 min | 57 min | Köparen får inget mejl vid återbetalning eller när varan skickats, och barnet inget när butiken öppnat. |
 
 Ett jobb som aldrig rapporterat räknas som tystnat. Det är oftast en cron som
 inte konfigurerats efter en miljöflytt, vilket är precis vad vi vill se.

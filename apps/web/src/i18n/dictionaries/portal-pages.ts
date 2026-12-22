@@ -924,10 +924,10 @@ export const portalPages = {
       notifications: "Aviseringar",
       emailNotices: "E-postaviseringar",
       emailNoticesBody:
-        "Vi mejlar din kontoadress när något gäller ditt konto, till exempel inbjudningar, glömt lösenord och utbetalningar. Det går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra något.",
+        "Vi mejlar din kontoadress när något gäller ditt konto, till exempel inbjudningar, bytt eller glömt lösenord och utbetalningar. Det går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra något.",
       deliveryNotices: "Leveransnotiser",
       deliveryNoticesBody:
-        "Köparen får ett kvitto med en länk till sin ordersida när betalningen har gått igenom. När en order skickas eller levereras går det inget mejl; läget syns på ordersidan.",
+        "Köparen får ett kvitto med en länk till sin ordersida när betalningen har gått igenom, och ett mejl när ordern skickas eller återbetalas. När den är levererad går det inget mejl; läget syns på ordersidan.",
       mfaTitle: "Tvåfaktorsautentisering",
       account: "Konto",
       changePassword: "Byt lösenord",
@@ -987,10 +987,10 @@ export const portalPages = {
       notifications: "Notifications",
       emailNotices: "Email notifications",
       emailNoticesBody:
-        "We email your account address when something concerns your account, such as invitations, forgotten passwords and payouts. This cannot be turned off yet — email hej@roots.nu if you want to change anything.",
+        "We email your account address when something concerns your account, such as invitations, changed or forgotten passwords and payouts. This cannot be turned off yet — email hej@roots.nu if you want to change anything.",
       deliveryNotices: "Delivery notices",
       deliveryNoticesBody:
-        "The buyer gets a receipt with a link to their order page once the payment has gone through. No email is sent when an order ships or is delivered; the status shows on the order page.",
+        "The buyer gets a receipt with a link to their order page once the payment has gone through, and an email when the order ships or is refunded. No email is sent on delivery; the status shows on the order page.",
       mfaTitle: "Two-factor authentication",
       account: "Account",
       changePassword: "Change password",
@@ -1273,7 +1273,8 @@ export const portalPages = {
       batchRow: "Sändning {number} · {count} ordrar · {date}",
       ship: "Markera skickad ({count})",
       shipping: "Markerar…",
-      shipConfirm: "Markera {count} ordrar som skickade från lagret?",
+      shipConfirm:
+        "Markera {count} ordrar som skickade från lagret?\n\nKöparna får ett mejl om tio minuter.",
       shipDone: "{count} ordrar markerade som skickade.",
       shipSkipped: "{count} hoppades över (redan skickade, återbetalda eller ändrade).",
       shipFail: "Kunde inte markera som skickade.",
@@ -1366,7 +1367,8 @@ export const portalPages = {
       batchRow: "Shipment {number} · {count} orders · {date}",
       ship: "Mark as shipped ({count})",
       shipping: "Marking…",
-      shipConfirm: "Mark {count} orders as shipped from the warehouse?",
+      shipConfirm:
+        "Mark {count} orders as shipped from the warehouse?\n\nThe buyers get an email in ten minutes.",
       shipDone: "{count} orders marked as shipped.",
       shipSkipped: "{count} were skipped (already shipped, refunded or changed).",
       shipFail: "Could not mark as shipped.",

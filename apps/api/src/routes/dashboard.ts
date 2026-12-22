@@ -1745,6 +1745,11 @@ dashboard.patch("/orders/:orderId/fulfillment", async (c) => {
         shippedAt: updated.shippedAt,
         deliveredAt: updated.deliveredAt,
       },
+      // Köparen får ett mejl per order (customer-notices.ts).
+      buyerWillBeMailed:
+        updated.status === "SHIPPED" &&
+        updated.paymentMethod === "STRIPE" &&
+        !updated.shippedEmailSentAt,
     });
   } catch (err) {
     log.error({ err, orderId }, "Failed to update order fulfillment");

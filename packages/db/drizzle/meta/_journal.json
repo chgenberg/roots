@@ -246,6 +246,13 @@
       "when": 1792511000000,
       "tag": "0034_guardian_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792514000000,
+      "tag": "0035_customer_notices",
+      "breakpoints": true
     }
   ]
 }

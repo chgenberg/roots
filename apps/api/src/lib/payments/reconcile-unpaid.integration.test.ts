@@ -683,8 +683,12 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
     expect(alerts()).toHaveLength(1);
   });
 
-  it("tar om bekräftelser bara för ordrar betalda det senaste dygnet", async () => {
-    async function seedPaid(paidAgoMs: number, confirmed: boolean) {
+  it("tar om bekräftelser för ordrar betalda de senaste sju dagarna, även skickade", async () => {
+    async function seedPaid(
+      paidAgoMs: number,
+      confirmed: boolean,
+      extra: { status?: "PAID" | "SHIPPED"; locale?: string } = {}
+    ) {
       seq += 1;
       const customerEmail = `e2e-recon-${fx.run}-${seq}@roots-test.local`;
       const [row] = await fx.db
@@ -700,6 +704,7 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
           paymentMethod: "STRIPE",
           stripeCheckoutSessionId: `cs_test_recon_${fx.run}_${seq}`,
           status: "PAID",
+          ...extra,
           totalOre: 39_900,
           marginPercentAtSale: 35,
           termsAcceptedAt: new Date(),
@@ -717,15 +722,21 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
       return { id: row.id, customerEmail };
     }
     const recent = await seedPaid(60 * MINUTE, false);
-    const old = await seedPaid(25 * 60 * MINUTE, false);
+    const late = await seedPaid(6 * DAY, false, { status: "SHIPPED", locale: "en" });
+    const broken = await seedPaid(3 * DAY, false);
+    rejectNext.add(broken.customerEmail);
+    const old = await seedPaid(7 * DAY + 60 * MINUTE, false);
     const done = await seedPaid(60 * MINUTE, true);
     const justNow = await seedPaid(30 * 1000, false);
 
     const result = await run();
-    expect(result.confirmationsSent).toBe(1);
+    expect(result.confirmationsSent).toBe(2);
+    expect(result.confirmationsFailed).toBe(1);
+    // På köparens språk, även när ordern hunnit skickas.
+    expect(mailsTo(late.customerEmail)[0].subject).toMatch(/Order confirmation/);
     expect(mailsTo(recent.customerEmail)).toHaveLength(1);
     expect(mailsTo(recent.customerEmail)[0].subject).toMatch(/Orderbekräftelse/);
-    // Äldre än ett dygn mejlas aldrig, och redan bekräftade inte igen.
+    // Äldre än sju dagar mejlas aldrig, och redan bekräftade inte igen.
     expect(mailsTo(old.customerEmail)).toHaveLength(0);
     expect(mailsTo(done.customerEmail)).toHaveLength(0);
     // Den nyss betalda lämnas åt kvittosidan.
@@ -733,15 +744,27 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
     // Ingen order lagades, så inget larm.
     expect(alerts()).toHaveLength(0);
 
+    // Efter första dygnet försöks en bekräftelse en gång i timmen.
     await run();
     expect(mailsTo(recent.customerEmail)).toHaveLength(1);
+    expect(mailsTo(broken.customerEmail)).toHaveLength(0);
+    await redis.del(`payment-reconcile:wait:mail:${broken.id}`);
+    await run();
+    expect(mailsTo(broken.customerEmail)).toHaveLength(1);
 
     // De här ska inte följa med in i testerna som räknar lagets försäljning.
     await fx.db
       .update(fx.schema.customerOrders)
       .set({ status: "CANCELLED" })
       .where(
-        fx.inArray(fx.schema.customerOrders.id, [recent.id, old.id, done.id, justNow.id])
+        fx.inArray(fx.schema.customerOrders.id, [
+          recent.id,
+          late.id,
+          broken.id,
+          old.id,
+          done.id,
+          justNow.id,
+        ])
       );
   });
 

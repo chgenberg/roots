@@ -6,6 +6,12 @@ export interface EmailMessage {
   /** Annan avsändare än standardadressen, t.ex. "Niclas Corse <niclas@roots.nu>". */
   from?: string;
   replyTo?: string;
+  /**
+   * Samma nyckel ger högst ett mejl per dygn hos Resend. Behövs där ett
+   * misslyckat utskick försöks igen: ett svar som dröjde för länge kan höra
+   * till ett mejl som ändå gick iväg.
+   */
+  idempotencyKey?: string;
 }
 
 // Scout fix 2026-05-26 (Integration CRIT-email): expose `error` så

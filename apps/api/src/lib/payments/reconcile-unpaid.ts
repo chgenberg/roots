@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
+import { REVENUE_ORDER_STATUSES } from "@roots/contracts";
 import { db } from "@roots/db";
 import { customerOrders } from "@roots/db/schema";
 import { redis } from "../redis";
@@ -40,7 +41,7 @@ import {
  * taget, och de stängs också när Stripe svarar att sessionen inte finns.
  *
  * Jobbet skickar också köparens bekräftelse för de ordrar det lagar, och tar
- * om bekräftelser som inte gick iväg för ordrar betalda det senaste dygnet.
+ * om bekräftelser som inte gick iväg för ordrar betalda de senaste sju dagarna.
  * Resend tar emot ungefär två mejl i sekunden, så mejlen i en omgång går ett
  * i taget med paus emellan.
  */
@@ -106,13 +107,20 @@ const WAIT_UNKNOWN_S = 12 * 60 * 60;
  * Bekräftelser som inte gick iväg tas om för ordrar betalda så här nyligen.
  * Aldrig äldre: första omgången i en ny miljö ska inte mejla gamla köpare.
  */
-export const CONFIRMATION_RETRY_WINDOW_MS = DAY_MS;
+export const CONFIRMATION_RETRY_WINDOW_MS = 7 * DAY_MS;
 /**
  * Yngre betalningar lämnas åt kvittosidan och webhooken, som skickar
  * bekräftelsen själva i samma ögonblick.
  */
 const CONFIRMATION_RETRY_MIN_AGE_MS = 2 * MINUTE_MS;
 const CONFIRMATION_RETRY_BATCH = 20;
+const CONFIRMATION_CANDIDATE_LIMIT = 200;
+/**
+ * Första dygnet försöks varje omgång. Därefter en gång i timmen, så att en
+ * adress som aldrig går att mejla inte tar platsen för nya köpare.
+ */
+const CONFIRMATION_FREQUENT_MS = DAY_MS;
+const WAIT_CONFIRMATION_S = 60 * 60;
 
 /**
  * Larmet om att jobbet inte fungerar går först när så här många omgångar i
@@ -447,7 +455,7 @@ export async function reconcileUnpaidOrders(
 }
 
 /**
- * Betalda kortordrar från det senaste dygnet vars bekräftelse aldrig gick
+ * Betalda kortordrar från de senaste sju dagarna vars bekräftelse aldrig gick
  * iväg (Resend sa nej, processen startades om mitt i). En bekräftelse som
  * misslyckas tar bort sin markering, så den hittas här nästa omgång.
  */
@@ -461,11 +469,15 @@ async function retryMissingConfirmations(input: {
 }): Promise<void> {
   const { now, result } = input;
   const missing = await db
-    .select({ id: customerOrders.id })
+    .select({
+      id: customerOrders.id,
+      paidAt: customerOrders.paidAt,
+      locale: customerOrders.locale,
+    })
     .from(customerOrders)
     .where(
       and(
-        inArray(customerOrders.status, ["PAID", "CONFIRMED"]),
+        inArray(customerOrders.status, REVENUE_ORDER_STATUSES),
         eq(customerOrders.paymentMethod, "STRIPE"),
         isNull(customerOrders.confirmationEmailSentAt),
         // Bekräftelsen visar hela beloppet, så en återbetald order hoppas över.
@@ -476,17 +488,29 @@ async function retryMissingConfirmations(input: {
       )
     )
     .orderBy(asc(customerOrders.paidAt))
-    .limit(CONFIRMATION_RETRY_BATCH);
+    .limit(CONFIRMATION_CANDIDATE_LIMIT);
 
-  for (const order of missing) {
-    if (input.exclude.includes(order.id)) continue;
+  const mailMark = (orderId: string) => `mail:${orderId}`;
+  const resting = await recentlyChecked(missing.map((o) => mailMark(o.id)));
+  const batch = missing
+    .filter((o) => !input.exclude.includes(o.id) && !resting.has(mailMark(o.id)))
+    .slice(0, CONFIRMATION_RETRY_BATCH);
+
+  for (const order of batch) {
     if (Date.now() - input.startedAt > RUN_BUDGET_MS) break;
     await input.pacer.before();
-    // Köparens språk sparas inte på ordern; bekräftelsen tas om på svenska.
-    const outcome = await sendOrderConfirmationIfNeeded(order.id, "sv").catch(
-      () => "failed" as const
-    );
+    const outcome = await sendOrderConfirmationIfNeeded(
+      order.id,
+      order.locale === "en" ? "en" : "sv"
+    ).catch(() => "failed" as const);
     input.pacer.after();
+    if (
+      outcome === "failed" &&
+      order.paidAt &&
+      now.getTime() - order.paidAt.getTime() > CONFIRMATION_FREQUENT_MS
+    ) {
+      await waitBeforeNextCheck(mailMark(order.id), WAIT_CONFIRMATION_S);
+    }
     if (outcome === "sent") {
       result.confirmationsSent += 1;
       log.info({ orderId: order.id }, "bekräftelse som inte gått iväg är skickad");

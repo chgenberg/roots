@@ -32,6 +32,8 @@ export const guardianApprovals = pgTable(
     decidedIp: varchar("decided_ip", { length: 45 }),
     /** Satt när en nyare begäran för samma säljare ersatte den här. */
     supersededAt: timestamp("superseded_at"),
+    /** När säljaren fick mejlet om att butiken är öppen. Bara för en godkänd rad. */
+    sellerNotifiedAt: timestamp("seller_notified_at"),
   },
   (table) => [index("guardian_approvals_user_id_idx").on(table.userId)]
 );

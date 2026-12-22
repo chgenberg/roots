@@ -141,6 +141,12 @@ export const customerOrders = pgTable(
     // process-replicas. Sätts atomiskt i samma UPDATE som flyttar
     // status → PAID-flödets follow-up.
     confirmationEmailSentAt: timestamp("confirmation_email_sent_at"),
+    // Köparens språk i kassan, så att senare mejl kommer på samma språk.
+    // Tom på ordrar från före 0035; då används svenska.
+    locale: varchar("locale", { length: 5 }),
+    // När köparen fick mejlet om att varan är skickad. Ligger kvar om
+    // leveransmarkeringen ångras, så att köparen aldrig får det två gånger.
+    shippedEmailSentAt: timestamp("shipped_email_sent_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -221,6 +227,8 @@ export const customerOrderRefunds = pgTable(
      */
     attempts: integer("attempts").notNull().default(0),
     lastAttemptAt: timestamp("last_attempt_at"),
+    /** När köparen fick mejlet om återbetalningen. */
+    emailSentAt: timestamp("email_sent_at"),
     createdByUserId: uuid("created_by_user_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),

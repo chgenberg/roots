@@ -7,6 +7,11 @@ import { runMonitoringCheck } from "./monitoring/alerts";
 import { auditLog } from "./audit";
 import { runHeartbeat } from "./orchestrator/heartbeat";
 import {
+  CUSTOMER_NOTICES_INTERVAL_MS,
+  CUSTOMER_NOTICES_JOB,
+  runCustomerNotices,
+} from "./customer-notices";
+import {
   PAYMENT_RECONCILE_INTERVAL_MS,
   PAYMENT_RECONCILE_JOB,
   runPaymentReconcile,
@@ -117,6 +122,18 @@ export function registerScheduledTasks(): void {
           repaired: result.repaired.length,
         });
       }
+      return result;
+    },
+  });
+
+  // Mejlen till köparen vid återbetalning och när varan skickats, och till en
+  // säljare under 18 år när butiken öppnat (customer-notices.ts).
+  registerScheduledTask({
+    name: CUSTOMER_NOTICES_JOB,
+    intervalMs: CUSTOMER_NOTICES_INTERVAL_MS,
+    run: async () => {
+      const result = await runCustomerNotices();
+      await recordJobRun(CUSTOMER_NOTICES_JOB, { trigger: "scheduler", ...result });
       return result;
     },
   });

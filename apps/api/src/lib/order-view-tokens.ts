@@ -71,9 +71,11 @@ function sign(payload: string): string {
 
 export function issueOrderViewToken(
   orderId: string,
-  ttlSec: number = ORDER_VIEW_TOKEN_TTL_S
+  ttlSec: number = ORDER_VIEW_TOKEN_TTL_S,
+  /** Fast tidpunkt när samma mejl kan behöva skickas om med samma länk. */
+  issuedAt: Date = new Date()
 ): string {
-  const expiresAt = Math.floor(Date.now() / 1000) + ttlSec;
+  const expiresAt = Math.floor(issuedAt.getTime() / 1000) + ttlSec;
   const payload = `${orderId}.${expiresAt}`;
   return `${expiresAt}.${sign(payload)}`;
 }

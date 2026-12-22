@@ -70,6 +70,14 @@ export const MONITORED_JOBS: JobExpectation[] = [
     intervalHours: 0.1,
     graceHours: 0.9,
   },
+  {
+    name: "customer-notices",
+    description:
+      "Mejlar köparen vid återbetalning och när varan skickats, och barnet när butiken öppnat. Tystnar det får de inget besked.",
+    // Kör varannan minut (customer-notices.ts).
+    intervalHours: 0.05,
+    graceHours: 0.95,
+  },
 ];
 
 const KEY_PREFIX = "heartbeat:job:";

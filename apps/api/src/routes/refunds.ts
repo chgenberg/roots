@@ -50,6 +50,7 @@ import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { acquireLock, releaseLock } from "../lib/redis-lock";
+import { ORDER_NOTICE_WINDOW_MS } from "../lib/customer-notices";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import {
   listRefundsForSession,
@@ -169,6 +170,8 @@ async function recordRefund(input: {
   order: Pick<OrderRow, "id" | "campaignId" | "teamId">;
   row: RefundRowRef;
   stripeRefundId: string;
+  /** När återbetalningen gjordes hos Stripe, när den bokförs i efterhand. */
+  refundedAt?: Date;
   userId: string;
 }): Promise<Recorded> {
   return db.transaction(async (tx) => {
@@ -273,6 +276,11 @@ async function recordRefund(input: {
       );
     }
     const fullyRefunded = refundedOre >= current.totalOre;
+    // Köparen mejlas inte om en återbetalning som är gammal hos Stripe.
+    const noMailWhenOld =
+      input.refundedAt && now.getTime() - input.refundedAt.getTime() > ORDER_NOTICE_WINDOW_MS
+        ? { emailSentAt: now }
+        : {};
 
     const [updatedOrder] = await tx
       .update(customerOrders)
@@ -303,6 +311,7 @@ async function recordRefund(input: {
             stripeRefundId: input.stripeRefundId,
             failureMessage: null,
             updatedAt: now,
+            ...noMailWhenOld,
           })
           .where(eq(customerOrderRefunds.id, row.id))
           .returning()
@@ -316,6 +325,7 @@ async function recordRefund(input: {
             reason: external!.reason,
             status: "SUCCEEDED",
             stripeRefundId: input.stripeRefundId,
+            ...noMailWhenOld,
             createdByUserId: input.userId,
             createdAt: now,
             updatedAt: now,
@@ -427,6 +437,7 @@ async function resolveUnfinished(
       order,
       row: { id: row.id },
       stripeRefundId: match.refundId,
+      refundedAt: match.createdAt,
       userId,
     });
     auditRecorded(c, userId, recorded, { recoveredFromStripe: true });
@@ -593,6 +604,7 @@ refundsAdmin.post("/orders/:orderId/refund", async (c) => {
           order,
           row: { id: sameRequest.id },
           stripeRefundId: match.refundId,
+          refundedAt: match.createdAt,
           userId: session.userId,
         });
         auditRecorded(c, session.userId, recovered, { recoveredFromStripe: true });
@@ -1038,6 +1050,7 @@ refundsAdmin.post("/orders/:orderId/refunds/sync", async (c) => {
               },
             },
         stripeRefundId: record.refundId,
+        refundedAt: record.createdAt,
         userId: session.userId,
       });
       if (recorded.alreadyDone) continue;

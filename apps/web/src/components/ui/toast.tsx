@@ -34,11 +34,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // P3.68 (audit 2026-05-26): tidigare auto-dismissade vi ALLA toasts
   // efter 3s, även error-varianten. Det gjorde att validation-fel
   // försvann innan användaren hann läsa/agera. Vi differentierar nu:
-  // success/default kvar på 4s, error på 7s.
+  // success/default kvar på 4s, error på 7s. Ett längre besked får också 7s.
   const toast = useCallback((message: string, variant: ToastVariant = "default") => {
     const id = crypto.randomUUID();
     setToasts((prev) => [...prev, { id, message, variant }]);
-    const ttl = variant === "error" ? 7000 : 4000;
+    const ttl = variant === "error" || message.length > 60 ? 7000 : 4000;
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, ttl);

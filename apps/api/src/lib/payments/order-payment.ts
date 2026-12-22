@@ -25,7 +25,7 @@ import { orderConfirmationEmail } from "../email/templates";
 import { childLogger } from "../logger";
 import { auditLog, requestContext } from "../audit";
 import { noteConductorEvent } from "../orchestrator/conductor-rules";
-import { issueOrderViewToken } from "../order-view-tokens";
+import { issueOrderViewToken, ORDER_VIEW_TOKEN_TTL_S } from "../order-view-tokens";
 import { isEmailPaused } from "../orchestrator/probes";
 import { stockholmDateIso } from "../date";
 import { localizeDemoOrgName, localizeDemoTeamName } from "../demo-i18n";
@@ -91,7 +91,8 @@ export async function sendOrderConfirmationIfNeeded(
     .where(eq(customerOrders.id, orderId))
     .limit(1);
   if (!order || !order.customerEmail) return "skipped";
-  if (order.status !== "PAID" && order.status !== "CONFIRMED") return "skipped";
+  // Även en order som hunnit skickas ska få sitt kvitto, om det dröjt.
+  if (!countsAsRevenue(order.status)) return "skipped";
   if (order.confirmationEmailSentAt) return "skipped";
   if (isEmailPaused()) {
     log.info({ orderId }, "Order confirmation skipped — email paused");
@@ -151,6 +152,7 @@ export async function sendOrderConfirmationIfNeeded(
 
     const result = await getEmailSender().sendEmail({
       to: order.customerEmail,
+      idempotencyKey: `order-confirmation-${order.id}`,
       ...orderConfirmationEmail({
         customerName: order.customerName,
         orderId: order.id,
@@ -182,7 +184,11 @@ export async function sendOrderConfirmationIfNeeded(
         })),
         // P1.5: signera order-status-länken så den inte är åtkomlig
         // för någon annan än mailmottagaren.
-        viewToken: issueOrderViewToken(order.id),
+        viewToken: issueOrderViewToken(
+          order.id,
+          ORDER_VIEW_TOKEN_TTL_S,
+          order.paidAt ?? undefined
+        ),
         locale,
       }),
     });

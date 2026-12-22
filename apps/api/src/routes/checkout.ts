@@ -618,6 +618,7 @@ checkout.post("/create", async (c) => {
             termsVersion: TERMS_VERSION,
             note: note ? String(note).trim() : null,
             idempotencyKey,
+            locale,
           })
           .returning();
 

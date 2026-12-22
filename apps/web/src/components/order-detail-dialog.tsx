@@ -326,6 +326,7 @@ export function OrderDetailDialog({
         shippedAt: string | null;
         deliveredAt: string | null;
       };
+      buyerWillBeMailed?: boolean;
     }>(`/v1/dashboard/orders/${orderId}/fulfillment`, {
       method: "PATCH",
       body: { status },
@@ -355,7 +356,9 @@ export function OrderDetailDialog({
       status === "PAID"
         ? t.deliveryRemoved
         : status === "SHIPPED"
-          ? t.markedShipped
+          ? data.buyerWillBeMailed
+            ? t.markedShippedMail
+            : t.markedShipped
           : t.markedDelivered,
       "success"
     );

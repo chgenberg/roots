@@ -815,7 +815,7 @@ export const fundraisingPages = {
       waitingAtRoots:
         "Beställningar som väntar hos Roots: {n}. Ni kan markera dem här när lådorna har skickats från lagret.",
       confirmShip:
-        'Markera beställningarna i "{name}" som skickade till föreningen? Antal: {n}.',
+        'Markera beställningarna i "{name}" som skickade till föreningen? Antal: {n}.\n\nKöparna får ett mejl om att beställningen är på väg.',
       shippedToast: "Markerade som skickade: {n}.",
       shipFailed: "Kunde inte markera dem som skickade.",
     },
@@ -832,7 +832,7 @@ export const fundraisingPages = {
       waitingAtRoots:
         "Orders waiting with Roots: {n}. You can mark them here once the boxes have left the warehouse.",
       confirmShip:
-        'Mark the orders in "{name}" as shipped to the club? Count: {n}.',
+        'Mark the orders in "{name}" as shipped to the club? Count: {n}.\n\nThe buyers get an email saying their order is on its way.',
       shippedToast: "Marked as shipped: {n}.",
       shipFailed: "Could not mark them as shipped.",
     }
@@ -1286,7 +1286,7 @@ export const fundraisingPages = {
       waitingForOrg:
         "Mejlet till vårdnadshavaren går ut när Roots har godkänt föreningen.",
       lastSent: "Senast skickat {date}.",
-      shareLocked: "Länken och QR-koden visas här när butiken har öppnat.",
+      shareLocked: "Länken och QR-koden visas här när butiken har öppnat. Du får ett mejl då.",
       resend: "Skicka igen",
       edit: "Ändra vårdnadshavare",
       editTitle: "Rätta vårdnadshavarens uppgifter",
@@ -1317,7 +1317,7 @@ export const fundraisingPages = {
       waitingForOrg:
         "The email to your guardian goes out once Roots has approved the club.",
       lastSent: "Last sent {date}.",
-      shareLocked: "The link and QR code appear here once the shop has opened.",
+      shareLocked: "The link and QR code appear here once the shop has opened. You will get an email then.",
       resend: "Send again",
       edit: "Change guardian",
       editTitle: "Correct the guardian's details",
@@ -1609,16 +1609,16 @@ export const fundraisingPages = {
       bodySmsShort:
         "Hej! Jag säljer Roots Schampoo och balsam för {campaignName} 🌱 Köp via min länk så stöttar du mig direkt: {shopUrl} – Tack! /{displayName}",
       bodyWaFamily:
-        "Hej! 💛\n\nVi i {teamName} säljer Roots-produkter för att finansiera {campaignName}. Det är riktigt bra schampo och balsam som dessutom är svensktillverkat.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nTack för att du stöttar! /{displayName}",
+        "Hej! 💛\n\nVi i {teamName} säljer Roots-produkter för att finansiera {campaignName}. Det är riktigt bra schampo och balsam.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nTack för att du stöttar! /{displayName}",
       bodyInstagram:
-        "Vi säljer Roots ✨\nSchampo och balsam i världsklass, made in Sweden.\nVarje köp via min länk stöttar {campaignName} – tack! 🙏\n\n👉 {shopUrl}\n\n#roots #stöttavårtlag #{hashtag} #svensktillverkat",
+        "Vi säljer Roots ✨\nSchampo och balsam i världsklass.\nVarje köp via min länk stöttar {campaignName} – tack! 🙏\n\n👉 {shopUrl}\n\n#roots #stöttavårtlag #{hashtag}",
       bodyFacebook:
-        "Hej alla! 👋\n\nVi i {teamName} har dragit igång vår försäljning för att finansiera {campaignName}. Vi säljer Roots Schampoo och balsam – svensktillverkade, riktigt bra produkter som dessutom är prisvärda.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nDela gärna inlägget om du gillar det – varje köp gör skillnad! 💚\n\n/{displayName}",
+        "Hej alla! 👋\n\nVi i {teamName} har dragit igång vår försäljning för att finansiera {campaignName}. Vi säljer Roots Schampoo och balsam – riktigt bra produkter som dessutom är prisvärda.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nDela gärna inlägget om du gillar det – varje köp gör skillnad! 💚\n\n/{displayName}",
       subjectEmail: "Vill du stötta mig? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är svensktillverkade produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar på vanliga butiker. Skillnaden är att 35 % av det du handlar för går till vår förening.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nVarorna levereras samlat till laget när försäljningen är slut, och sedan lämnar jag dem till dig. Ibland går det också att välja hemleverans i kassan. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
+        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar på vanliga butiker. Skillnaden är att 35 % av det du handlar för går till vår förening.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nVarorna levereras samlat till laget när försäljningen är slut, och sedan lämnar jag dem till dig. Ibland går det också att välja hemleverans i kassan. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
       bodySmsFriends:
-        "Hej! Säljer Roots Schampoo/balsam (svensktillverkat, riktigt bra) för att finansiera vår laginsamling. Köp via min länk om du har lust: {shopUrl} /{displayName}",
+        "Hej! Säljer Roots Schampoo/balsam (riktigt bra) för att finansiera vår laginsamling. Köp via min länk om du har lust: {shopUrl} /{displayName}",
     },
     {
       title: "Ready-made texts to send",
@@ -1639,16 +1639,16 @@ export const fundraisingPages = {
       bodySmsShort:
         "Hi! I’m selling Roots Schampoo and conditioner for {campaignName} 🌱 Buy via my link and you’ll support me directly: {shopUrl} – Thanks! /{displayName}",
       bodyWaFamily:
-        "Hi! 💛\n\nWe're selling with {teamName} — Roots products to fund {campaignName}. It’s really good shampoo and conditioner, made in Sweden.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nThanks for your support! /{displayName}",
+        "Hi! 💛\n\nWe're selling with {teamName} — Roots products to fund {campaignName}. It’s really good shampoo and conditioner.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nThanks for your support! /{displayName}",
       bodyInstagram:
-        "We’re selling Roots ✨\nWorld-class shampoo and conditioner, made in Sweden.\nEvery purchase via my link supports {campaignName} – thank you! 🙏\n\n👉 {shopUrl}\n\n#roots #supportourteam #{hashtag} #madeinsweden",
+        "We’re selling Roots ✨\nWorld-class shampoo and conditioner.\nEvery purchase via my link supports {campaignName} – thank you! 🙏\n\n👉 {shopUrl}\n\n#roots #supportourteam #{hashtag}",
       bodyFacebook:
-        "Hi everyone! 👋\n\nAt {teamName} we've started our fundraising to fund {campaignName}. We’re selling Roots Schampoo and conditioner – made in Sweden, genuinely good products that are also good value.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nPlease share the post if you like it – every purchase makes a difference! 💚\n\n/{displayName}",
+        "Hi everyone! 👋\n\nAt {teamName} we've started our fundraising to fund {campaignName}. We’re selling Roots Schampoo and conditioner – genuinely good products that are also good value.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nPlease share the post if you like it – every purchase makes a difference! 💚\n\n/{displayName}",
       subjectEmail: "Would you like to support me? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hi!\n\nAt {teamName} we've started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThey’re Swedish-made products of really fine quality – roughly the same price range as regular shops. The difference is that 35% of what you spend goes to our club.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nThe items are delivered to the team in one batch when the sale has ended, and then I hand them over to you. Sometimes home delivery can also be chosen at checkout. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
+        "Hi!\n\nAt {teamName} we've started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThey’re products of really fine quality – roughly the same price range as regular shops. The difference is that 35% of what you spend goes to our club.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nThe items are delivered to the team in one batch when the sale has ended, and then I hand them over to you. Sometimes home delivery can also be chosen at checkout. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
       bodySmsFriends:
-        "Hi! Selling Roots Schampoo/conditioner (made in Sweden, really good) to fund our team fundraiser. Buy via my link if you’d like: {shopUrl} /{displayName}",
+        "Hi! Selling Roots Schampoo/conditioner (really good) to fund our team fundraiser. Buy via my link if you’d like: {shopUrl} /{displayName}",
     }
   ),
 
@@ -1697,6 +1697,8 @@ export const fundraisingPages = {
       directDelivery: "Direktleverans",
       close: "Stäng",
       markedShipped: "Ordern är markerad som skickad.",
+      markedShippedMail:
+        "Ordern är markerad som skickad. Köparen får ett mejl om tio minuter. Blev det fel, ångra innan dess.",
       markedDelivered: "Ordern är markerad som levererad.",
       forceCancelConfirm:
         "{error}\n\nVill du avboka ordern ändå? Den försvinner ur underlaget men det redan utbetalda beloppet ändras inte.",
@@ -1722,7 +1724,7 @@ export const fundraisingPages = {
       refundBack: "Tillbaka",
       refundWorking: "Återbetalar…",
       refundDone: "{amount} är återbetalt till kunden.",
-      refundNoMail: "Kunden får inget mejl från Roots. Hör av dig till kunden själv.",
+      refundMail: "Kunden får ett mejl om återbetalningen.",
       refundPayoutFlaggedUnder:
         "Lagets utbetalning är redan fakturerad eller betald och har inte ändrats. Efter återbetalningen har föreningen {amount} kvar att få. Den är flaggad under Utbetalningar för manuell hantering.",
       refundPayoutFlaggedBalanced:
@@ -1744,7 +1746,7 @@ export const fundraisingPages = {
       refundSync: "Hämta återbetalningar från Stripe",
       refundSyncing: "Hämtar…",
       refundSyncHint:
-        "Använd den om en återbetalning gjorts direkt i Stripe, eller om ett försök här blev avbrutet.",
+        "Använd den om en återbetalning gjorts direkt i Stripe, eller om ett försök här blev avbrutet. Kunden får ett mejl om återbetalningen är högst sju dagar gammal.",
       refundSyncNothing: "Stripe har inga återbetalningar som saknas här.",
       refundSyncDone: "Bokfört från Stripe: {amount} ({count} st).",
       refundSyncMissing:
@@ -1837,6 +1839,8 @@ export const fundraisingPages = {
       directDelivery: "Direct delivery",
       close: "Close",
       markedShipped: "Order marked as shipped.",
+      markedShippedMail:
+        "Order marked as shipped. The buyer gets an email in ten minutes. If it was a mistake, undo it before then.",
       markedDelivered: "Order marked as delivered.",
       forceCancelConfirm:
         "{error}\n\nCancel the order anyway? It will leave the payout base, but any amount already paid out will not change.",
@@ -1862,7 +1866,7 @@ export const fundraisingPages = {
       refundBack: "Back",
       refundWorking: "Refunding…",
       refundDone: "{amount} has been refunded to the customer.",
-      refundNoMail: "The customer gets no email from Roots. Contact the customer yourself.",
+      refundMail: "The customer gets an email about the refund.",
       refundPayoutFlaggedUnder:
         "The team's payout is already invoiced or paid and has not been changed. After the refund the club has {amount} left to receive. It is flagged under Payouts for manual handling.",
       refundPayoutFlaggedBalanced:
@@ -1884,7 +1888,7 @@ export const fundraisingPages = {
       refundSync: "Fetch refunds from Stripe",
       refundSyncing: "Fetching…",
       refundSyncHint:
-        "Use it if a refund was made directly in Stripe, or if an attempt here was interrupted.",
+        "Use it if a refund was made directly in Stripe, or if an attempt here was interrupted. The customer gets an email if the refund is no more than seven days old.",
       refundSyncNothing: "Stripe has no refunds that are missing here.",
       refundSyncDone: "Recorded from Stripe: {amount} ({count}).",
       refundSyncMissing:

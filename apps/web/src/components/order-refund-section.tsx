@@ -418,7 +418,7 @@ export function OrderRefundSection({
           <p className="text-muted-foreground">
             {t.reasonLabel}: {reason.trim()}
           </p>
-          <p className="text-pretty font-medium">{t.refundNoMail}</p>
+          <p className="text-pretty font-medium">{t.refundMail}</p>
         </div>
       )}
 

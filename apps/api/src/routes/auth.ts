@@ -32,6 +32,7 @@ import {
   associationRegisteredNoticeEmail,
   deletionRequestEmail,
   deletionCancelledEmail,
+  passwordChangedEmail,
   passwordResetEmail,
   withLocalePath,
 } from "../lib/email/templates";
@@ -109,6 +110,7 @@ import {
   isGuardianTokenShape,
   sendGuardianApprovalRequest,
 } from "../lib/guardian-approval";
+import { sendShopOpenNotice } from "../lib/customer-notices";
 import { shopSlug as makeShopSlug } from "../lib/slug";
 import {
   brandErrorKey,
@@ -180,6 +182,33 @@ async function passwordMatches(passwordHash: string, password: string): Promise<
 /** Inbjudna konton har en platshållare tills de valt ett eget lösenord. */
 function hasOwnPassword(passwordHash: string): boolean {
   return passwordHash.startsWith("$argon2");
+}
+
+/**
+ * Säger till kontots ägare att lösenordet är bytt. Svaret väntar inte på
+ * mejlet, och ett mejlfel får aldrig stoppa bytet som redan är gjort.
+ */
+function notifyPasswordChanged(
+  user: { id: string; email: string; contactName: string | null },
+  locale: UiLocale
+): void {
+  getEmailSender()
+    .sendEmail({
+      to: user.email,
+      ...passwordChangedEmail({
+        name: user.contactName?.split(" ")[0] || user.email.split("@")[0],
+        changedAt: new Date(),
+        locale,
+      }),
+    })
+    .then((result) => {
+      if (!result.success) {
+        log.error({ userId: user.id, error: result.error }, "password changed email not sent");
+      }
+    })
+    .catch((err: unknown) =>
+      log.error({ err, userId: user.id }, "password changed email failed")
+    );
 }
 
 /** Postgres-felet när e-postadressen hann bli registrerad av ett annat anrop. */
@@ -1130,6 +1159,7 @@ auth.post("/change-password", async (c) => {
         revokedOtherSessions: revokedCount,
       },
     });
+    notifyPasswordChanged(user, locale);
 
     return c.json({ ok: true, revokedOtherSessions: revokedCount });
   } catch (err) {
@@ -1306,6 +1336,8 @@ auth.post("/reset-password", async (c) => {
         revokedSessions: revokedCount,
       },
     });
+    // Den som väljer sitt första lösenord via en inbjudan har inte bytt något.
+    if (hasOwnPassword(user.passwordHash)) notifyPasswordChanged(user, locale);
 
     return c.json({ ok: true });
   } catch (err) {
@@ -2359,6 +2391,13 @@ auth.post("/guardian-approval/:token", async (c) => {
         approvalId: result.approvalId,
       },
     });
+    // Vårdnadshavaren ska inte vänta på mejlet. Går det inte iväg nu tar
+    // jobbet i customer-notices.ts om det.
+    if (result.status === "APPROVED") {
+      sendShopOpenNotice(result.approvalId, resolveUiLocale(c)).catch((err: unknown) =>
+        log.error({ err, approvalId: result.approvalId }, "shop open notice failed")
+      );
+    }
     return c.json({ status: result.status });
   } catch (err) {
     log.error({ err }, "guardian approval decision failed");

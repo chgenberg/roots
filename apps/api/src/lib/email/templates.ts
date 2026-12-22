@@ -1290,3 +1290,272 @@ export function associationRejectedEmail(params: {
     ),
   };
 }
+
+const paragraph = (text: string, margin = "0 0 16px") =>
+  `<p style="color:#444;line-height:1.6;margin:${margin}">${text}</p>`;
+
+const fineprint = (text: string) =>
+  `<p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">${text}</p>`;
+
+const heading = (text: string) =>
+  `<h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${text}</h2>`;
+
+const button = (href: string, label: string) =>
+  `<a href="${href}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">${label}</a>`;
+
+const helpLine = (locale: EmailLocale) =>
+  `${locale === "en" ? "Questions? Write to" : "Har du frågor? Skriv till"} <a href="mailto:hej@roots.nu" style="color:${BRAND_COLOR}">hej@roots.nu</a>.`;
+
+/** Köparens länk till ordersidan, med den signerade koden som öppnar den. */
+function orderPageUrl(
+  params: { shopSlug: string; orderId: string; viewToken: string },
+  locale: EmailLocale
+): string {
+  const path = withLocalePath(`/shop/${params.shopSlug}/order/${params.orderId}`, locale);
+  return `${siteUrl()}${path}?t=${encodeURIComponent(params.viewToken)}`;
+}
+
+/**
+ * Till köparen när Roots har betalat tillbaka hela eller en del av köpet.
+ * Skälet är en intern anteckning och står aldrig i mejlet.
+ */
+export function orderRefundedEmail(params: {
+  customerName: string;
+  orderId: string;
+  shopSlug: string;
+  viewToken: string;
+  /** Beloppet i den här återbetalningen. */
+  amountOre: number;
+  totalOre: number;
+  /** Allt som är återbetalt på ordern, den här återbetalningen inräknad. */
+  refundedOre: number;
+  /** Varorna har inte lämnats till lagret, så de kommer inte att skickas. */
+  willNotShip: boolean;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const orderShortId = params.orderId.slice(0, 8);
+  // En del av beloppet kan ha ören; hela kronor visas utan.
+  const money = (ore: number) =>
+    ore % 100 === 0 ? fmtMoney(ore, locale) : fmtMoneyExact(ore, locale);
+  const amount = money(params.amountOre);
+  const total = money(params.totalOre);
+  const everything = params.refundedOre >= params.totalOre;
+  const inOneGo = everything && params.amountOre >= params.totalOre;
+
+  const what = inOneGo
+    ? en
+      ? `We have refunded the full amount for your order, <strong>${amount}</strong>.`
+      : `Vi har betalat tillbaka hela beloppet för din beställning, <strong>${amount}</strong>.`
+    : everything
+      ? en
+        ? `We have refunded <strong>${amount}</strong>. Your whole order of ${total} has now been refunded.`
+        : `Vi har betalat tillbaka <strong>${amount}</strong>. Nu är hela din beställning på ${total} återbetald.`
+      : en
+        ? `We have refunded <strong>${amount}</strong> of the ${total} you paid. The rest of your order is unchanged.`
+        : `Vi har betalat tillbaka <strong>${amount}</strong> av de ${total} du betalade. Resten av beställningen gäller som vanligt.`;
+  const closed =
+    everything && params.willNotShip
+      ? paragraph(
+          en
+            ? "The order is closed and will not be shipped."
+            : "Beställningen är avslutad och skickas inte."
+        )
+      : "";
+
+  return {
+    subject: `${en ? "Your refund" : "Din återbetalning"} — ${orderShortId}`,
+    html: wrap(
+      `
+      ${heading(`${en ? "Hello" : "Hej"} ${esc(params.customerName)}!`)}
+      ${paragraph(what)}
+      ${closed}
+      ${paragraph(
+        en
+          ? "The money goes back to the card you paid with. It usually takes 5–10 banking days before it shows on your account."
+          : "Pengarna går tillbaka till kortet du betalade med. Det tar oftast 5–10 bankdagar innan de syns på kontot."
+      )}
+      ${paragraph(`${en ? "Order number" : "Ordernummer"}: <strong>${orderShortId}</strong>`, "0 0 24px")}
+      ${button(orderPageUrl(params, locale), en ? "View your order" : "Se din beställning")}
+      ${fineprint(helpLine(locale))}
+    `,
+      locale
+    ),
+  };
+}
+
+/** Till köparen när varan har lämnat lagret. */
+export function orderShippedEmail(params: {
+  customerName: string;
+  orderId: string;
+  shopSlug: string;
+  viewToken: string;
+  deliveryType: "BULK" | "DIRECT";
+  /** Adressen vid hemleverans. */
+  shippingAddress?: {
+    line1: string | null;
+    line2: string | null;
+    postalCode: string | null;
+    city: string | null;
+  } | null;
+  /** Säljarens förnamn och initial (`publicSellerName`), aldrig hela namnet. */
+  sellerName?: string | null;
+  teamName?: string | null;
+  /** Lagets leveransdag (ÅÅÅÅ-MM-DD), när den är satt och inte passerat. */
+  deliveryDate?: string | null;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const orderShortId = params.orderId.slice(0, 8);
+  const address = params.shippingAddress;
+  const addressText = address
+    ? [
+        address.line1,
+        address.line2,
+        [address.postalCode, address.city].filter(Boolean).join(" "),
+      ]
+        .filter((part): part is string => !!part && part.trim().length > 0)
+        .map((part) => esc(part.trim()))
+        .join(", ")
+    : "";
+  const team = params.teamName ? esc(params.teamName) : en ? "the team" : "laget";
+  const seller = params.sellerName ? esc(params.sellerName) : en ? "The seller" : "Säljaren";
+  const day = params.deliveryDate ? fmtCalendarDate(params.deliveryDate, locale) : null;
+
+  const what =
+    params.deliveryType === "DIRECT"
+      ? paragraph(
+          en
+            ? `Your order has been shipped and is on its way to you${addressText ? `: ${addressText}` : ""}.`
+            : `Din beställning är skickad och på väg hem till dig${addressText ? `: ${addressText}` : ""}.`
+        )
+      : `${paragraph(
+          en
+            ? `Your order has been shipped to ${team}. ${seller} hands it over to you once it has arrived.`
+            : `Din beställning är skickad till ${team}. ${seller} lämnar den till dig när den har kommit fram.`
+        )}${
+          day
+            ? paragraph(
+                en
+                  ? `Planned delivery to the team: <strong>${day}</strong>`
+                  : `Planerad leverans till laget: <strong>${day}</strong>`
+              )
+            : ""
+        }`;
+
+  return {
+    subject: `${en ? "Your order has been shipped" : "Din beställning är skickad"} — ${orderShortId}`,
+    html: wrap(
+      `
+      ${heading(`${en ? "Hello" : "Hej"} ${esc(params.customerName)}!`)}
+      ${what}
+      ${paragraph(`${en ? "Order number" : "Ordernummer"}: <strong>${orderShortId}</strong>`, "0 0 24px")}
+      ${button(orderPageUrl(params, locale), en ? "View your order" : "Se din beställning")}
+      ${fineprint(helpLine(locale))}
+    `,
+      locale
+    ),
+  };
+}
+
+/** Till en säljare under 18 år när vårdnadshavaren har godkänt och butiken är öppen. */
+export function sellerShopOpenEmail(params: {
+  sellerName: string;
+  teamName: string;
+  shopSlug: string;
+  /** Första säljdagen (ÅÅÅÅ-MM-DD) när den ligger framåt; annars är butiken öppen nu. */
+  opensOn?: string | null;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const day = params.opensOn ? fmtCalendarDate(params.opensOn, locale) : null;
+  const firstName = publicSellerName(params.sellerName).split(/\s+/)[0] || "";
+  const team = esc(params.teamName);
+  const shopUrl = `${siteUrl()}${withLocalePath(`/shop/${params.shopSlug}`, locale)}`;
+  const myShopUrl = `${siteUrl()}${withLocalePath("/min-shop", locale)}`;
+
+  const subject = day
+    ? en
+      ? `Your shop opens on ${day}`
+      : `Din butik öppnar ${day}`
+    : en
+      ? "Your shop is open"
+      : "Din butik är öppen";
+  const status = day
+    ? en
+      ? `Your guardian has approved. Your shop for ${team} opens on <strong>${day}</strong>.`
+      : `Din vårdnadshavare har godkänt. Din butik för ${team} öppnar <strong>${day}</strong>.`
+    : en
+      ? `Your guardian has approved, and your shop for ${team} is now open.`
+      : `Din vårdnadshavare har godkänt och din butik för ${team} är nu öppen.`;
+
+  return {
+    subject,
+    html: wrap(
+      `
+      ${heading(firstName ? `${en ? "Hello" : "Hej"} ${esc(firstName)}!` : en ? "Hello!" : "Hej!")}
+      ${paragraph(status)}
+      ${paragraph(
+        `${en ? "Share your link with family and friends" : "Dela din länk med familj och vänner"}:<br><a href="${shopUrl}" style="color:${BRAND_COLOR}">${shopUrl.replace(/^https?:\/\//, "")}</a>`,
+        "0 0 24px"
+      )}
+      ${button(myShopUrl, en ? "Go to My shop" : "Till Min shop")}
+      ${fineprint(helpLine(locale))}
+    `,
+      locale
+    ),
+  };
+}
+
+/**
+ * Till kontots ägare när lösenordet har bytts, så att ett byte någon annan
+ * gjort märks. Aldrig en länk som ändrar något direkt: knappen går till
+ * sidan där man begär ett nytt lösenord.
+ */
+export function passwordChangedEmail(params: {
+  name: string;
+  changedAt: Date;
+  locale?: EmailLocale;
+}): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const zone = { timeZone: "Europe/Stockholm" } as const;
+  const tag = en ? "en-GB" : "sv-SE";
+  const day = params.changedAt.toLocaleDateString(tag, { ...zone, day: "numeric", month: "long" });
+  const time = params.changedAt.toLocaleTimeString(tag, {
+    ...zone,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const resetUrl = `${siteUrl()}${withLocalePath("/glomt-losenord", locale)}`;
+
+  return {
+    subject: en ? "Your Roots password was changed" : "Ditt lösenord hos Roots är bytt",
+    html: wrap(
+      `
+      ${heading(en ? "Your password was changed" : "Ditt lösenord är bytt")}
+      ${paragraph(
+        en
+          ? `Hello ${esc(params.name)}! The password for your Roots account was changed on ${day} at ${time} (Swedish time).`
+          : `Hej ${esc(params.name)}! Lösenordet för ditt Roots-konto byttes ${day} kl. ${time}.`
+      )}
+      ${paragraph(
+        en
+          ? "If it was you, you do not need to do anything."
+          : "Var det du behöver du inte göra något."
+      )}
+      ${paragraph(
+        en
+          ? `If it was not you, choose a new password straight away and write to <a href="mailto:hej@roots.nu" style="color:${BRAND_COLOR}">hej@roots.nu</a>.`
+          : `Var det inte du? Välj ett nytt lösenord direkt och skriv till <a href="mailto:hej@roots.nu" style="color:${BRAND_COLOR}">hej@roots.nu</a>.`,
+        "0 0 24px"
+      )}
+      ${button(resetUrl, en ? "Choose a new password" : "Välj nytt lösenord")}
+    `,
+      locale
+    ),
+  };
+}
