@@ -28,6 +28,7 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
   const ids = { org: "", admin: "", internal: "" };
   const cookies = { admin: "", internal: "" };
   const sent: Array<{ to: string; subject: string; html: string }> = [];
+  let mailDown = false;
   const extraOrgs: string[] = [];
   const extraUsers: string[] = [];
 
@@ -102,6 +103,7 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
 
     vi.spyOn(email, "getEmailSender").mockReturnValue({
       sendEmail: async (msg: { to: string; subject: string; html: string }) => {
+        if (mailDown) return { success: false, error: "mejlen ligger nere" };
         sent.push({ to: msg.to, subject: msg.subject, html: msg.html });
         return { success: true, id: `test-${sent.length}` };
       },
@@ -178,14 +180,63 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("ligger mejlen nere vid godkännandet säger svaret vad som inte gick iväg", async () => {
+    const { createSession } = await import("../lib/session");
+    const [org] = await db
+      .insert(schema.organizations)
+      .values({ name: `E2E Mejlfel ${run}`, type: "association", verified: false })
+      .returning();
+    extraOrgs.push(org.id);
+    const [orgAdmin] = await db
+      .insert(schema.users)
+      .values({
+        email: `e2e-qs-mejlfel-${run}@roots-test.local`,
+        passwordHash: "not-used-in-this-test",
+        role: "ASSOCIATION_ADMIN",
+        orgId: org.id,
+        contactName: "Mia Testsson",
+      })
+      .returning();
+    extraUsers.push(orgAdmin.id);
+    const cookie = `rootsSessionId=${await createSession({
+      userId: orgAdmin.id,
+      role: "SELLER",
+      orgId: org.id,
+      createdAt: Date.now(),
+    })}`;
+    const qs = await call(
+      "/v1/association/quick-start",
+      { teams: [{ name: "P15", leaderEmail: `e2e-qs-mejlfel-ledare-${run}@roots-test.local` }] },
+      cookie
+    );
+    expect(qs.status).toBe(201);
+
+    mailDown = true;
+    try {
+      const res = await call(`/v1/admin/organizations/${org.id}/approve`, {}, cookies.internal);
+      expect(res.status).toBe(200);
+      expect(res.body.onboarding).toMatchObject({
+        campaignsActivated: 1,
+        invitesSent: 0,
+        invitesFailed: 1,
+        adminsNotified: 0,
+        adminsNotNotified: 1,
+      });
+    } finally {
+      mailDown = false;
+    }
+  });
+
   it("godkännandet startar kampanjen, mejlar lagledaren och ger föreningen besked", async () => {
     const res = await call(`/v1/admin/organizations/${ids.org}/approve`, {}, cookies.internal);
     expect(res.status).toBe(200);
     expect(res.body.onboarding).toEqual({
       campaignsActivated: 1,
       invitesSent: 1,
+      invitesFailed: 0,
       guardianRequestsSent: 0,
       adminsNotified: 1,
+      adminsNotNotified: 0,
     });
 
     const campaigns = await db
@@ -214,8 +265,10 @@ describe.skipIf(!HAS_DB)("snabbstart och godkännande (integration)", () => {
     expect(res.body.onboarding).toEqual({
       campaignsActivated: 0,
       invitesSent: 0,
+      invitesFailed: 0,
       guardianRequestsSent: 0,
       adminsNotified: 0,
+      adminsNotNotified: 0,
     });
     expect(sent).toHaveLength(0);
   });

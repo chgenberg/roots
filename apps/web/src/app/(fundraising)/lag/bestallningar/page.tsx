@@ -22,6 +22,9 @@ import { LoadError } from "@/components/load-error";
 import { Input } from "@/components/ui/input";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { downloadCustomerOrdersCsv } from "@/lib/orders-csv";
+import { OrderAmount } from "@/components/order-amount";
+import { ShowMore } from "@/components/show-more";
+import { PAGE_SIZE } from "@/lib/team-view";
 import { countsAsRevenue } from "@roots/contracts";
 import type { TeamDashboard, CustomerOrder, Seller } from "@/types/fundraising";
 
@@ -32,7 +35,7 @@ import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 
 const API_URL = getBrowserApiBase();
 
-type FilterStatus = "ALL" | "PAID" | "PENDING" | "DRAFT" | "FAILED" | "CANCELLED";
+type FilterStatus = "ALL" | "PAID" | "PENDING" | "CANCELLED" | "REFUNDED";
 
 function paymentMethodLabel(method: string, locale: "sv" | "en") {
   const labels = fundraisingPages.paymentMethod[locale];
@@ -64,6 +67,7 @@ export default function TeamOrdersPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   // Sprint E12: date range + free-text search + CSV.
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -146,7 +150,10 @@ export default function TeamOrdersPage() {
         return false;
       }
     }
-    if (filter !== "ALL" && o.status !== filter) return false;
+    // Betald är alla som räknas, även de som skickats eller levererats.
+    if (filter === "PAID" ? !countsAsRevenue(o.status) : filter !== "ALL" && o.status !== filter) {
+      return false;
+    }
     const ts = new Date(o.createdAt).getTime();
     if (fromTs !== null && ts < fromTs) return false;
     if (toTs !== null && ts > toTs) return false;
@@ -165,7 +172,15 @@ export default function TeamOrdersPage() {
       0
     );
 
-  const filterButtons: FilterStatus[] = ["ALL", "PAID", "PENDING", "CANCELLED"];
+  const paidCount = orders.filter((o) => countsAsRevenue(o.status)).length;
+  // Väntande och avbrutna finns bara bland äldre manuella ordrar.
+  const filterButtons: FilterStatus[] = [
+    "ALL",
+    "PAID",
+    ...(["REFUNDED", "PENDING", "CANCELLED"] as const).filter((s) =>
+      orders.some((o) => o.status === s)
+    ),
+  ];
 
   function exportCsv() {
     if (filteredOrders.length === 0) return;
@@ -177,7 +192,9 @@ export default function TeamOrdersPage() {
         customerName: o.customerName,
         customerEmail: o.customerEmail,
         sellerName: sellerMap.get(o.sellerId ?? "") ?? null,
-        status: orderStatusLabel(o.status, locale),
+        status: o.status,
+        goodsOre: o.goodsOre,
+        refundedOre: o.refundedOre,
         paymentMethod: o.paymentMethod,
         deliveryType: o.deliveryType,
         totalOre: o.totalOre,
@@ -230,7 +247,7 @@ export default function TeamOrdersPage() {
         <Card>
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground">{t.totalOrderCount}</p>
-            <p className="mt-1 text-2xl font-bold">{orders.length}</p>
+            <p className="mt-1 text-2xl font-bold">{paidCount}</p>
           </CardContent>
         </Card>
         <Card>
@@ -245,7 +262,11 @@ export default function TeamOrdersPage() {
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground">{t.directDeliveries}</p>
             <p className="mt-1 text-2xl font-bold">
-              {orders.filter((o: CustomerOrder) => o.deliveryType === "DIRECT").length}
+              {
+                orders.filter(
+                  (o: CustomerOrder) => o.deliveryType === "DIRECT" && countsAsRevenue(o.status)
+                ).length
+              }
             </p>
           </CardContent>
         </Card>
@@ -322,7 +343,7 @@ export default function TeamOrdersPage() {
             </p>
           ) : (
             <div className="space-y-2">
-              {filteredOrders.map((order: CustomerOrder) => (
+              {filteredOrders.slice(0, limit).map((order: CustomerOrder) => (
                 <button
                   key={order.id}
                   type="button"
@@ -390,15 +411,17 @@ export default function TeamOrdersPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-semibold">
-                      {formatKr(order.totalOre, locale)}
-                    </p>
+                    <OrderAmount order={order} />
                     <p className="text-xs text-muted-foreground">
                       {formatDate(order.createdAt, locale)}
                     </p>
                   </div>
                 </button>
               ))}
+              <ShowMore
+                hidden={filteredOrders.length - limit}
+                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              />
             </div>
           )}
         </CardContent>

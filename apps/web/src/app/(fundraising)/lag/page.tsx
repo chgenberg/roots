@@ -32,7 +32,8 @@ import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { ForestHero, forestHeroActionClassName } from "@/components/forest-hero";
-import { NotStartedCard, TeamInviteCard } from "@/components/team-invite-card";
+import { NotStartedCard, shareInvite, TeamInviteCard } from "@/components/team-invite-card";
+import { OrderAmount } from "@/components/order-amount";
 import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 
@@ -92,20 +93,23 @@ export default function TeamDashboard() {
     return () => clearInterval(id);
   }, [load, noTeam]);
 
-  function copyInviteLink() {
+  async function shareInviteLink() {
     if (!data?.team?.inviteToken) return;
     const url = absoluteLocaleUrl(
       getPublicSiteUrl(),
       `/registrera/saljare/${data.team.inviteToken}`,
       locale
     );
-    try {
-      navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast(c.copyLinkFailed, "error");
-    }
+    const campaign = data.campaign?.name || data.team.name || "";
+    await shareInvite(
+      tFill(t.inviteMessage, { campaign, url }),
+      () => {
+        toast(t.linkCopied, "success");
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => toast(c.copyLinkFailed, "error")
+    );
   }
 
   if (loading) {
@@ -151,7 +155,10 @@ export default function TeamDashboard() {
     );
   }
 
-  const sellers = data?.sellers || [];
+  // Raderade och nekade konton räknas inte; pausade står utanför rankingen.
+  const sellers = (data?.sellers || []).filter((s) => !s.accountClosed);
+  const waitingGuardian = sellers.filter((s) => s.guardianApproval === "PENDING").length;
+  const ended = data.salesStatus?.state === "ENDED";
   const totalSales = data?.stats?.totalSalesOre || 0;
   const teamEarnings = data?.stats?.teamEarningsOre || 0;
   const marginPercent = LOCKED_MARGIN_PERCENT;
@@ -164,14 +171,14 @@ export default function TeamDashboard() {
         locale
       )
     : null;
-  const sortedSellers = [...sellers].sort(
-    (a: Seller, b: Seller) => b.totalSalesOre - a.totalSalesOre
-  );
+  const sortedSellers = sellers
+    .filter((s) => s.status !== "INACTIVE")
+    .sort((a: Seller, b: Seller) => b.totalSalesOre - a.totalSalesOre);
 
   return (
     <div className="page-enter space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">
+        <h1 className="[overflow-wrap:anywhere] text-2xl font-bold">
           {data?.team?.name || t.titleFallback}
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -181,10 +188,6 @@ export default function TeamDashboard() {
 
       <SalesStatusNotice status={data.salesStatus} audience="team" />
 
-      {/* Påminnelserna ber säljarna dela butiken, vilket bara är rätt när den
-          tar emot beställningar. */}
-      {salesOpen(data.salesStatus) && <NotStartedCard sellers={sellers} />}
-
       <ForestHero
         label={t.teamEarnings}
         value={formatKr(teamEarnings, locale)}
@@ -193,10 +196,10 @@ export default function TeamDashboard() {
           gross: formatKr(totalSales, locale),
         })}
       >
-        {sellers.length === 0 && data.team?.inviteToken ? (
+        {sellers.length === 0 && data.team?.inviteToken && !ended ? (
           <button
             type="button"
-            onClick={copyInviteLink}
+            onClick={() => void shareInviteLink()}
             className={forestHeroActionClassName()}
           >
             {copied ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -210,7 +213,7 @@ export default function TeamDashboard() {
         )}
       </ForestHero>
 
-      {inviteUrl && (
+      {inviteUrl && !ended && (
         <TeamInviteCard
           teamId={data.team.id}
           inviteUrl={inviteUrl}
@@ -249,6 +252,19 @@ export default function TeamDashboard() {
         </Card>
       </div>
 
+      {waitingGuardian > 0 && (
+        <LocaleLink
+          href="/lag/saljare"
+          className="block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
+        >
+          {tFill(t.waitingGuardian, { n: waitingGuardian })}
+        </LocaleLink>
+      )}
+
+      {/* Påminnelserna ber säljarna dela butiken, vilket bara är rätt när den
+          tar emot beställningar. */}
+      {salesOpen(data.salesStatus) && <NotStartedCard sellers={sellers} />}
+
       {/* Seller leaderboard */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -262,17 +278,19 @@ export default function TeamDashboard() {
             </p>
           ) : (
             <div className="space-y-3">
-              {sortedSellers.map((seller: Seller, i: number) => (
+              {sortedSellers.map((seller: Seller, i: number) => {
+                const medal = i < 3 && seller.totalSalesOre > 0;
+                return (
                 <div
                   key={seller.id}
                   className="flex items-center gap-3 rounded-lg border p-3"
                 >
                   <span
                     className={`w-6 text-center shrink-0 text-sm font-bold ${
-                      i < 3 ? "text-brand-700" : "text-muted-foreground"
+                      medal ? "text-brand-700" : "text-muted-foreground"
                     }`}
                   >
-                    {i < 3 ? PODIUM_ICONS[i] : i + 1}
+                    {medal ? PODIUM_ICONS[i] : i + 1}
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -289,7 +307,8 @@ export default function TeamDashboard() {
                     {formatKr(seller.totalSalesOre, locale)}
                   </p>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -378,9 +397,7 @@ export default function TeamDashboard() {
                       )}
                     </div>
                   </div>
-                  <p className="text-sm font-semibold">
-                    {formatKr(order.totalOre, locale)}
-                  </p>
+                  <OrderAmount order={order} />
                 </button>
               ))}
             </div>

@@ -9,6 +9,7 @@ import {
 } from "@roots/contracts";
 import { HAIR_ANALYSIS_ENABLED } from "@/lib/feature-flags";
 import { LOCALE_HEADER } from "@/i18n/request-locale";
+import { defaultLocale } from "@/i18n/config";
 import {
   getLocaleFromPathname,
   stripLocalePrefix,
@@ -213,8 +214,21 @@ function withLocaleHeaders(
   );
 }
 
+/**
+ * API-anropen har inget språk i adressen. Webbläsaren skickar det i headern,
+ * och det värdet ska nå API:t orört. Kakan sätts inte: den följer sidan.
+ */
+function passApiRequest(request: NextRequest): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  const sent = requestHeaders.get(LOCALE_HEADER);
+  if (sent !== "sv" && sent !== "en") requestHeaders.set(LOCALE_HEADER, defaultLocale);
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (/^\/(?:api|trpc)(?:\/|$)/.test(pathname)) return passApiRequest(request);
+
   const barePath = stripLocalePrefix(pathname);
   const locale = getLocaleFromPathname(pathname);
 

@@ -6,6 +6,32 @@ export const auth = {
     en: { ariaHome: "Roots — home" },
   },
 
+  /** Text vid ett felaktigt fält när någon skapar konto, se lib/account-form.ts. */
+  fieldErrors: {
+    sv: {
+      orgName: "Skriv föreningens namn.",
+      name: "Skriv ditt namn, minst två tecken.",
+      nameTooLong: "Namnet är för långt. Korta ner det.",
+      email: "Kontrollera e-postadressen.",
+      password: "Välj ett lösenord på minst 12 tecken.",
+      passwordTooLong: "Lösenordet är för långt. Högst 128 tecken.",
+      birthYear: "Skriv ditt födelseår med fyra siffror.",
+      guardianName: "Skriv vårdnadshavarens namn.",
+      guardianEmail: "Kontrollera vårdnadshavarens e-postadress.",
+    },
+    en: {
+      orgName: "Enter the club name.",
+      name: "Enter your name, at least two characters.",
+      nameTooLong: "The name is too long. Please shorten it.",
+      email: "Check the email address.",
+      password: "Choose a password of at least 12 characters.",
+      passwordTooLong: "The password is too long. At most 128 characters.",
+      birthYear: "Enter your year of birth with four digits.",
+      guardianName: "Enter the guardian's name.",
+      guardianEmail: "Check the guardian's email address.",
+    },
+  },
+
   login: {
     sv: {
       metaTitle: "Logga in",
@@ -28,9 +54,14 @@ export const auth = {
       mfaTitle: "Tvåfaktor",
       mfaDescription: "Ange den sexsiffriga koden från din autentiseringsapp",
       mfaCodeLabel: "Kod",
-      mfaBackupHint:
-        "Har du inte appen tillgänglig? Använd en av dina reservkoder.",
-      mfaBackupRemaining: " Du har {count} kvar.",
+      mfaBackupDescription:
+        "Skriv en av reservkoderna du sparade när du slog på tvåfaktor",
+      mfaBackupLabel: "Reservkod",
+      mfaUseBackup: "Har du inte appen? Använd en reservkod",
+      mfaUseApp: "Använd koden från appen",
+      mfaBackupRemaining: "Du har {count} reservkoder kvar.",
+      signedOut:
+        "Du har blivit utloggad. Logga in igen så kommer du tillbaka till sidan.",
       mfaSubmit: "Fortsätt",
       mfaSubmitting: "Kontrollerar…",
       mfaCancel: "Avbryt",
@@ -56,9 +87,14 @@ export const auth = {
       mfaTitle: "Two-factor authentication",
       mfaDescription: "Enter the six-digit code from your authenticator app",
       mfaCodeLabel: "Code",
-      mfaBackupHint:
-        "Do not have your authenticator app handy? Use one of your backup codes.",
-      mfaBackupRemaining: " You have {count} left.",
+      mfaBackupDescription:
+        "Enter one of the backup codes you saved when you turned on two-factor",
+      mfaBackupLabel: "Backup code",
+      mfaUseBackup: "Do not have the app? Use a backup code",
+      mfaUseApp: "Use the code from the app",
+      mfaBackupRemaining: "You have {count} backup codes left.",
+      signedOut:
+        "You have been signed out. Sign in again and you will return to the page.",
       mfaSubmit: "Continue",
       mfaSubmitting: "Checking…",
       mfaCancel: "Cancel",
@@ -82,6 +118,8 @@ export const auth = {
         "Finns det ett konto på {email} har vi skickat en länk dit. Den fungerar i en timme.",
       noMailHint:
         "Hittar du inget mejl: titta i skräpposten, eller kontakta oss på",
+      invitedHint:
+        "Är du inbjuden men har inte valt lösenord än? Be den som bjöd in dig skicka en ny länk.",
       errorGeneric: "Något gick fel. Försök igen.",
       errorServer: "Kunde inte nå servern. Försök igen.",
     },
@@ -100,6 +138,8 @@ export const auth = {
         "If an account exists for {email}, we have sent a link there. It works for one hour.",
       noMailHint:
         "Cannot find the email? Check your junk folder, or contact us at",
+      invitedHint:
+        "Invited but have not chosen a password yet? Ask the person who invited you to send a new link.",
       errorGeneric: "Something went wrong. Please try again.",
       errorServer: "Could not reach the server. Please try again.",
     },
@@ -119,7 +159,12 @@ export const auth = {
       missingTitle: "Länken saknas",
       missingDescription:
         "Öppna länken från e-postmeddelandet, eller begär en ny.",
-      requestNewLink: "Begär ny länk",
+      requestNewLink: "Skicka en ny länk",
+      invalidTitle: "Länken gäller inte längre",
+      invalidDescription:
+        "Den har redan använts eller gått ut. Vi kan mejla dig en ny.",
+      inviteInvalidDescription:
+        "Den har redan använts eller gått ut. Har du redan valt lösenord kan du logga in. Annars ber du den som bjöd in dig skicka en ny länk.",
       doneTitle: "Lösenordet är bytt",
       doneDescription:
         "Du loggades ut från alla enheter. Vi skickar dig till inloggningen.",
@@ -150,7 +195,12 @@ export const auth = {
       backToLogin: "Back to sign in",
       missingTitle: "Missing or invalid link",
       missingDescription: "Open the link from the email, or request a new one.",
-      requestNewLink: "Request a new link",
+      requestNewLink: "Send a new link",
+      invalidTitle: "This link no longer works",
+      invalidDescription:
+        "It has already been used or has expired. We can email you a new one.",
+      inviteInvalidDescription:
+        "It has already been used or has expired. If you have chosen a password you can sign in. Otherwise, ask the person who invited you to send a new link.",
       doneTitle: "Password updated",
       doneDescription:
         "You've been signed out on all devices. Redirecting you to sign in…",
@@ -239,8 +289,6 @@ export const auth = {
       orgNumberHint: "Snabbar upp vår granskning av föreningen.",
       phoneOptional: "Mobil (valfritt)",
       moreDetails: "Fler uppgifter om föreningen (valfritt)",
-      missingRequired:
-        "Fyll i föreningens namn, ditt namn, e-post och ett lösenord på minst {minLength} tecken.",
     },
     en: {
       metaTitle: "Register",
@@ -309,8 +357,6 @@ export const auth = {
       orgNumberHint: "Speeds up our review of the club.",
       phoneOptional: "Mobile (optional)",
       moreDetails: "More details about the club (optional)",
-      missingRequired:
-        "Enter the club name, your name, email and a password of at least {minLength} characters.",
     },
   },
 
@@ -434,9 +480,12 @@ export const auth = {
       inviteFetchFailed:
         "Kunde inte hämta inbjudan. Försök igen om en stund.",
       goToLogin: "Till inloggning",
-      nameRequired: "Skriv ditt namn.",
-      invalidEmail: "Ogiltig e-postadress.",
-      passwordTooShort: "Lösenord måste vara minst 12 tecken.",
+      usedTitle: "Har du redan skapat kontot?",
+      usedBody:
+        "Länken är redan använd eller har gått ut. Logga in om du har ett konto. Annars ber du föreningen skicka en ny inbjudan.",
+      usedSignedInTitle: "Du har redan skapat kontot",
+      usedSignedInBody: "Du är inloggad och kan gå direkt till laget.",
+      goToTeam: "Gå till laget",
       errorGeneric: "Något gick fel. Försök igen.",
       errorServer: "Kunde inte nå servern. Försök igen.",
     },
@@ -467,9 +516,12 @@ export const auth = {
       inviteFetchFailed:
         "Could not load the invitation. Please try again shortly.",
       goToLogin: "Go to sign in",
-      nameRequired: "Please enter your name.",
-      invalidEmail: "Invalid email address.",
-      passwordTooShort: "Password must be at least 12 characters.",
+      usedTitle: "Have you already created your account?",
+      usedBody:
+        "The link has already been used or has expired. Sign in if you have an account. Otherwise, ask the club to send a new invitation.",
+      usedSignedInTitle: "You have already created your account",
+      usedSignedInBody: "You are signed in and can go straight to the team.",
+      goToTeam: "Go to the team",
       errorGeneric: "Something went wrong. Please try again.",
       errorServer: "Could not reach the server. Please try again.",
     },

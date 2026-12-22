@@ -34,7 +34,7 @@ const COLUMNS = [
 export interface Picklist {
   batchNumber: number;
   rows: Array<Record<(typeof COLUMNS)[number], string | number>>;
-  /** Summa per artikel, för den som plockar. */
+  /** Summa per artikel, för den som plockar. Bara det som ska skickas. */
   totals: Array<{ sku: string; productName: string; qty: number }>;
 }
 
@@ -76,8 +76,9 @@ export function buildPicklist(
     const ship = toShipmentOrder(order, bulkRecipients.get(order.teamId));
     // Listan byggs från ordern som den ser ut nu, så en order som
     // återbetalats efter att sändningen skapades syns här.
+    const doNotShip = order.status === "REFUNDED" || order.status === "CANCELLED";
     const remark = [
-      order.status === "REFUNDED" || order.status === "CANCELLED"
+      doNotShip
         ? "Återbetald eller avbokad. Skicka inte."
         : order.refundedOre > 0
           ? `Delvis återbetald ${(order.refundedOre / 100).toFixed(2).replace(".", ",")} kr. Kontrollera vad som ska skickas.`
@@ -112,6 +113,7 @@ export function buildPicklist(
         "Meddelande från kund": order.note ?? "",
         Anmärkning: remark,
       });
+      if (doNotShip) continue;
       const key = line.sku ?? line.productName;
       const total = totals.get(key) ?? { sku: line.sku ?? "", productName: line.productName, qty: 0 };
       total.qty += line.qty;

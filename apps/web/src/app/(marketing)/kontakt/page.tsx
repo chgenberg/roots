@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,8 @@ export default function KontaktPage() {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const demo = useSearchParams().get("intent") === "demo";
+  const defaultSubject = demo ? t.demoSubject : "";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -103,6 +106,8 @@ export default function KontaktPage() {
                   <Input
                     id="subject"
                     name="subject"
+                    key={defaultSubject}
+                    defaultValue={defaultSubject}
                     required
                     placeholder={t.form.subjectPlaceholder}
                   />
@@ -116,7 +121,7 @@ export default function KontaktPage() {
                     required
                     rows={5}
                     placeholder={t.form.messagePlaceholder}
-                    className="flex w-full rounded-xl border border-input bg-background px-4 py-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex w-full rounded-xl border border-input bg-background px-4 py-3 text-sm max-sm:text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
 

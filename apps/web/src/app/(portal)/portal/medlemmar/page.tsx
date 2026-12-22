@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { portalFetch } from "@/lib/portal-api";
+import { PortalDeniedError, portalFetch } from "@/lib/portal-api";
 import { LoadError } from "@/components/load-error";
 import {
   membersListResponseSchema,
@@ -41,11 +41,11 @@ interface MemberRow {
   email: string;
   role: string;
   joined: string;
+  pending: boolean;
 }
 
 function statusVariant(role: string) {
   if (role === "CLUB_MEMBER" || role === "CLUB_ADMIN") return "success" as const;
-  if (role === "PUBLIC") return "warning" as const;
   return "secondary" as const;
 }
 
@@ -104,6 +104,7 @@ function BjudInMedlemDialog({
         email: data.member.email,
         role: data.member.role,
         joined: isoDate(data.member.createdAt),
+        pending: data.member.pending ?? true,
       });
       onOpenChange(false);
     } catch (err) {
@@ -222,11 +223,12 @@ export default function MedlemmarPage() {
             email: m.email,
             role: m.role,
             joined: isoDate(m.createdAt),
+            pending: m.pending ?? false,
           }))
         );
       })
-      .catch(() => {
-        setListError(t.loadError);
+      .catch((err) => {
+        setListError(err instanceof PortalDeniedError ? err.message : t.loadError);
       })
       .finally(() => setLoading(false));
   }, [t.loadError]);
@@ -235,8 +237,8 @@ export default function MedlemmarPage() {
     load();
   }, [load]);
 
-  const activeCount = members.filter((m) => m.role === "CLUB_MEMBER").length;
-  const pendingInvites = members.filter((m) => m.role === "PUBLIC").length;
+  const pendingInvites = members.filter((m) => m.pending).length;
+  const activeCount = members.length - pendingInvites;
   const now = new Date();
   const y = now.getFullYear();
   const mo = now.getMonth();
@@ -253,6 +255,14 @@ export default function MedlemmarPage() {
 
   function roleLabel(role: string): string {
     return roleLabels[role as keyof typeof roleLabels] ?? role;
+  }
+
+  function statusBadge(m: MemberRow) {
+    return m.pending ? (
+      <Badge variant="warning">{t.invited}</Badge>
+    ) : (
+      <Badge variant={statusVariant(m.role)}>{roleLabel(m.role)}</Badge>
+    );
   }
 
   return (
@@ -287,7 +297,7 @@ export default function MedlemmarPage() {
             <div className="flex items-center gap-3">
               <Users className="h-5 w-5 shrink-0 text-brand-400" />
               <div>
-                <p className="text-2xl font-bold">{activeCount}</p>
+                <p className="text-2xl font-bold">{listError ? "–" : activeCount}</p>
                 <p className="text-xs text-muted-foreground">{t.activeMembers}</p>
               </div>
             </div>
@@ -298,7 +308,7 @@ export default function MedlemmarPage() {
             <div className="flex items-center gap-3">
               <Mail className="h-5 w-5 shrink-0 text-brand-400" />
               <div>
-                <p className="text-2xl font-bold">{pendingInvites}</p>
+                <p className="text-2xl font-bold">{listError ? "–" : pendingInvites}</p>
                 <p className="text-xs text-muted-foreground">{t.pendingInvites}</p>
               </div>
             </div>
@@ -309,7 +319,7 @@ export default function MedlemmarPage() {
             <div className="flex items-center gap-3">
               <UserPlus className="h-5 w-5 shrink-0 text-brand-400" />
               <div>
-                <p className="text-2xl font-bold">{newThisMonth}</p>
+                <p className="text-2xl font-bold">{listError ? "–" : newThisMonth}</p>
                 <p className="text-xs text-muted-foreground">{t.newThisMonth}</p>
               </div>
             </div>
@@ -337,26 +347,25 @@ export default function MedlemmarPage() {
               <TableRow>
                 <TableHead>{t.colName}</TableHead>
                 <TableHead>{t.colEmail}</TableHead>
-                <TableHead>{t.colStatus}</TableHead>
-                <TableHead className="text-right">{t.colJoined}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.colStatus}</TableHead>
+                <TableHead className="hidden text-right md:table-cell">{t.colJoined}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((m) => (
                 <TableRow key={m.id}>
-                  <TableCell className="font-medium">{m.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{m.email}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(m.role)}>
-                      {roleLabel(m.role)}
-                    </Badge>
+                  <TableCell className="font-medium">
+                    {m.name}
+                    <div className="mt-1 md:hidden">{statusBadge(m)}</div>
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground">
+                  <TableCell className="text-muted-foreground [overflow-wrap:anywhere]">{m.email}</TableCell>
+                  <TableCell className="hidden md:table-cell">{statusBadge(m)}</TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground md:table-cell">
                     {m.joined}
                   </TableCell>
                 </TableRow>
               ))}
-              {!loading && filtered.length === 0 && (
+              {!loading && !listError && filtered.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                     {members.length === 0 ? t.empty : t.noMatch}

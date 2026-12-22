@@ -42,6 +42,10 @@ import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
+import { downloadCustomerOrdersCsv } from "@/lib/orders-csv";
+import { OrderAmount } from "@/components/order-amount";
+import { ShowMore } from "@/components/show-more";
+import { PAGE_SIZE, stockholmDay } from "@/lib/team-view";
 
 const API_URL = getBrowserApiBase();
 
@@ -79,6 +83,7 @@ export default function SellerOrdersPage() {
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
   const { toast } = useToast();
+  const [limit, setLimit] = useState(PAGE_SIZE);
 
   // Order-detail dialog: the shared component owns the fetch — we
   // just track which order to look at.
@@ -116,15 +121,16 @@ export default function SellerOrdersPage() {
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
-      if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
-      if (fromDate) {
-        const day = o.createdAt.slice(0, 10);
-        if (day < fromDate) return false;
+      if (
+        statusFilter === "PAID"
+          ? !countsAsRevenue(o.status)
+          : statusFilter !== "ALL" && o.status !== statusFilter
+      ) {
+        return false;
       }
-      if (toDate) {
-        const day = o.createdAt.slice(0, 10);
-        if (day > toDate) return false;
-      }
+      const day = stockholmDay(o.createdAt);
+      if (fromDate && day < fromDate) return false;
+      if (toDate && day > toDate) return false;
       return true;
     });
   }, [orders, statusFilter, fromDate, toDate]);
@@ -148,24 +154,19 @@ export default function SellerOrdersPage() {
       toast(t.nothingToExport, "error");
       return;
     }
-    const header = `${t.csvHeader}\n`;
-    const rows = sortedFiltered
-      .map((o: SellerOrder) => {
-        const day = o.createdAt.slice(0, 10);
-        const safeName = (o.customerName || c.unknown).replace(/[;"\n\r]/g, " ");
-        const kr = (o.totalOre / 100).toFixed(2).replace(".", ",");
-        return `${day};${safeName};${o.status};${kr}`;
-      })
-      .join("\n");
-    const blob = new Blob([header + rows], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${t.csvFilename}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCustomerOrdersCsv(
+      t.csvFilename,
+      sortedFiltered.map((o: SellerOrder) => ({
+        id: o.id,
+        createdAt: o.createdAt,
+        customerName: o.customerName || c.unknown,
+        status: o.status,
+        totalOre: o.totalOre,
+        goodsOre: o.goodsOre,
+        refundedOre: o.refundedOre,
+      })),
+      locale
+    );
   }
 
   if (loading) {
@@ -236,8 +237,14 @@ export default function SellerOrdersPage() {
               >
                 <option value="ALL">{t.allStatuses}</option>
                 <option value="PAID">{fundraisingPages.orderStatus[locale].PAID}</option>
-                <option value="PENDING">{t.pendingShort}</option>
-                <option value="CANCELLED">{fundraisingPages.orderStatus[locale].CANCELLED}</option>
+                {/* Väntande och avbrutna finns bara bland äldre manuella ordrar. */}
+                {(["REFUNDED", "PENDING", "CANCELLED"] as const)
+                  .filter((s) => orders.some((o) => o.status === s))
+                  .map((s) => (
+                    <option key={s} value={s}>
+                      {orderStatusLabel(s, locale)}
+                    </option>
+                  ))}
               </select>
             </div>
             <div>
@@ -291,7 +298,7 @@ export default function SellerOrdersPage() {
         <Card>
           <CardContent className="p-0">
             <div className="divide-y">
-              {sortedFiltered.map((o) => {
+              {sortedFiltered.slice(0, limit).map((o) => {
                 const statusClass = orderStatusColor(o.status);
                 return (
                   <button
@@ -331,13 +338,17 @@ export default function SellerOrdersPage() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-sm font-semibold whitespace-nowrap">
-                      {formatSek(o.totalOre, locale)}
-                    </p>
+                    <OrderAmount order={o} />
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </button>
                 );
               })}
+            </div>
+            <div className="pb-3 empty:hidden">
+              <ShowMore
+                hidden={sortedFiltered.length - limit}
+                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              />
             </div>
           </CardContent>
         </Card>

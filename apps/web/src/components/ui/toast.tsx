@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={cn(
               "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-[var(--shadow-elevated)] animate-slide-down",
               t.variant === "success" && "border-brand-200 bg-brand-50 text-brand-800",
-              t.variant === "error" && "border-destructive/20 bg-destructive/5 text-destructive",
+              t.variant === "error" && "border-destructive/20 bg-[color-mix(in_srgb,var(--color-destructive)_5%,var(--color-background))] text-destructive",
               t.variant === "default" && "border-border bg-background text-foreground",
             )}
           >

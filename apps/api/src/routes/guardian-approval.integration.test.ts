@@ -223,12 +223,6 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
     });
     expect(JSON.stringify(shop.body)).not.toMatch(/Maja|Lindqvist/);
 
-    const trpc = await getJson(
-      `/trpc/sellers.getBySlug?input=${encodeURIComponent(JSON.stringify({ json: { slug: reg.shopSlug } }))}`
-    );
-    expect(trpc.status).toBe(200);
-    expect(JSON.stringify(trpc.body)).not.toMatch(/Maja|Lindqvist/);
-
     const order = await fx.json("/v1/checkout/create", "POST", {
       sellerSlug: reg.shopSlug,
       customerName: "Testkund",
@@ -339,6 +333,11 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
     expect(user.guardianConsentAt).toBeNull();
     expect((await getJson("/v1/dashboard/seller/guardian-approval", cookie)).status).toBe(401);
     expect((await getJson(`/v1/shop/by-slug/${reg.shopSlug}`)).status).toBe(404);
+    // Laget får inget mer om barnet.
+    const { cookie: leaderCookie } = await fx.asUser(fx.ids.leaderUser);
+    const teamView = await getJson(`/v1/dashboard/team/${fx.ids.team}`, leaderCookie);
+    expect(teamView.status).toBe(200);
+    expect(JSON.stringify(teamView.body)).not.toContain(reg.shopSlug);
     expect(await decide(token, "APPROVE")).toEqual({
       status: 409,
       body: { error: "alreadyDecided", status: "DECLINED" },
@@ -377,6 +376,8 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
     });
     expect(anonymized!.shopSlug).toMatch(/^borttagen-/);
     expect(JSON.stringify(anonymized)).not.toContain("Lindqvist");
+    const teamAfterPurge = await getJson(`/v1/dashboard/team/${fx.ids.team}`, leaderCookie);
+    expect(JSON.stringify(teamAfterPurge.body)).not.toContain("Borttagen säljare");
   });
 
   it("en ersatt eller utgången länk går inte att använda, en okänd ger 404", async () => {
@@ -409,6 +410,10 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
       .where(fx.eq(fx.schema.guardianApprovals.tokenHash, hashGuardianToken(second)));
     expect((await view(second)).body.status).toBe("EXPIRED");
     expect(await decide(second, "APPROVE")).toEqual({ status: 410, body: { error: "expired" } });
+    // Säljarens egen sida säger att länken gått ut, tills en ny har skickats.
+    const mine = async () =>
+      (await getJson("/v1/dashboard/seller/guardian-approval", cookie)).body.linkExpired;
+    expect(await mine()).toBe(true);
     expect((await userRow(reg.userId)).guardianConsentAt).toBeNull();
 
     expect(await view("x".repeat(43))).toEqual({ status: 404, body: { error: "notFound" } });
@@ -480,7 +485,17 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
 
     expect((await resend({})).status).toBe(200);
     expect((await resend({})).status).toBe(200);
+    expect((await resend({ guardianEmail: addr("vh-ratt") })).status).toBe(200);
     expect(await resend({})).toEqual({ status: 429, body: { error: "tooManyRequests" } });
+    // Slut på omskick för i dag, men en felskriven adress går ändå att rätta.
+    expect((await resend({ guardianEmail: addr("vh-ratt2") })).status).toBe(200);
+    expect((await userRow(reg.userId)).guardianEmail).toBe(addr("vh-ratt2"));
+    expect((await resend({ guardianEmail: addr("vh-ratt3") })).status).toBe(200);
+    expect(await resend({ guardianEmail: addr("vh-ratt4") })).toEqual({
+      status: 429,
+      body: { error: "tooManyAddressChanges" },
+    });
+    expect((await userRow(reg.userId)).guardianEmail).toBe(addr("vh-ratt3"));
 
     // Den som inte väntar på någon vårdnadshavare har inget att skicka.
     const { cookie: adult } = await fx.asUser(fx.ids.sellerUser);
@@ -492,6 +507,7 @@ describe.skipIf(!HAS_DB)("vårdnadshavarens godkännande (integration)", () => {
       guardianName: null,
       guardianEmailMasked: null,
       lastSentAt: null,
+      linkExpired: false,
       waitingForOrgApproval: false,
     });
   });

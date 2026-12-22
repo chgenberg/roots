@@ -31,6 +31,7 @@ import { MiniTrendCard } from "@/components/charts/mini-trend-card";
 import { ShareTemplates } from "@/components/share-templates";
 import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
 import { SellerGuardianNotice } from "@/components/seller-guardian-notice";
+import { OrderAmount } from "@/components/order-amount";
 import type {
   SellerDashboard as SellerDashboardData,
   Milestone,
@@ -219,6 +220,10 @@ export default function SellerDashboard() {
   const open = salesOpen(data.salesStatus);
   // Butiken är stängd tills vårdnadshavaren har godkänt: inget att dela än.
   const guardianPending = guardian?.status === "PENDING";
+  // Lagledaren har pausat: butiken tar inte emot köp, så inget ska delas.
+  const paused = data.seller.status === "INACTIVE";
+  // Läget, inte slutdatumet: en kampanj kan få ta emot köp även efter det.
+  const salesEnded = data.salesStatus?.state === "ENDED";
 
   return (
     <div className="page-enter space-y-6">
@@ -242,7 +247,17 @@ export default function SellerDashboard() {
 
       <SalesStatusNotice status={data.salesStatus} audience="seller" />
 
-      {!guardianPending && (
+      {paused && (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
+        >
+          <p className="font-semibold">{t.pausedTitle}</p>
+          <p className="mt-1 text-sm">{t.pausedBody}</p>
+        </div>
+      )}
+
+      {!guardianPending && !paused && !salesEnded && (
         <section className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-6 sm:p-8">
           {welcome ? (
             <div className="mb-5" role="status">
@@ -283,7 +298,7 @@ export default function SellerDashboard() {
                   )}
                 </Button>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Button onClick={share}>
                   <Share2 className="mr-2 h-4 w-4" />
                   {t.shareSocial}
@@ -415,7 +430,7 @@ export default function SellerDashboard() {
       {/* Sprint E12: ready-made share copy. Sellers told us the hardest
           part isn't sharing — it's writing the message. Bara när butiken tar
           emot beställningar. */}
-      {open && !guardianPending && (
+      {open && !guardianPending && !paused && (
         <ShareTemplates
           displayName={firstName}
           shopUrl={shopUrl}
@@ -441,7 +456,7 @@ export default function SellerDashboard() {
         <CardContent>
           {!data.orders || data.orders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {open && !guardianPending ? t.noOrdersHint : t.noOrdersYet}
+              {open && !guardianPending && !paused ? t.noOrdersHint : t.noOrdersYet}
             </p>
           ) : (
             <div className="space-y-2">
@@ -465,9 +480,7 @@ export default function SellerDashboard() {
                       {orderStatusLabel(order.status, locale)}
                     </Badge>
                   </div>
-                  <p className="text-sm font-semibold">
-                    {formatKr(order.totalOre, locale)}
-                  </p>
+                  <OrderAmount order={order} />
                 </button>
               ))}
             </div>

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Megaphone, Users } from "lucide-react";
+import { ArrowLeft, Loader2, Megaphone, Users } from "lucide-react";
 import { ChatThread, type ChatMessage } from "@/components/chat-thread";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
@@ -54,8 +54,13 @@ export default function LeaderChatPage() {
       const { ok, data } = await apiFetch<{ messages: ChatMessage[] }>(
         `/v1/chat/team/${tid}/seller/${sellerId}`
       );
+      // Ett sent svar för en annan tråd får aldrig visas under fel namn.
+      if (selectedRef.current !== sellerId) return;
       if (ok && data?.messages) setMessages(data.messages);
-      if (markRead) {
+      const unread = data?.messages?.some(
+        (m) => !m.fromMe && !m.isBroadcast && !m.readAt
+      );
+      if (markRead && unread) {
         await apiFetch(`/v1/chat/team/${tid}/read`, {
           method: "POST",
           body: { sellerId },
@@ -84,14 +89,22 @@ export default function LeaderChatPage() {
   // Poll threads + open thread.
   useEffect(() => {
     if (!teamId) return;
-    const id = setInterval(() => {
-      loadThreads(teamId);
-      if (selectedRef.current) loadMessages(teamId, selectedRef.current);
+    const id = setInterval(async () => {
+      // Den öppna tråden räknas som läst, så den hämtas före oläst-siffrorna.
+      if (selectedRef.current) {
+        await loadMessages(
+          teamId,
+          selectedRef.current,
+          document.visibilityState === "visible"
+        );
+      }
+      await loadThreads(teamId);
     }, 15000);
     return () => clearInterval(id);
   }, [teamId, loadThreads, loadMessages]);
 
   async function openThread(sellerId: string) {
+    selectedRef.current = sellerId;
     setSelected(sellerId);
     setMessages([]);
     if (teamId) {
@@ -102,34 +115,48 @@ export default function LeaderChatPage() {
     }
   }
 
-  async function send(body: string) {
-    if (!teamId || !selected) return;
-    const { ok, data } = await apiFetch<{ message: ChatMessage; error?: string }>(
-      `/v1/chat/team/${teamId}`,
-      { method: "POST", body: { body, recipientSellerId: selected } }
-    );
-    if (ok && data?.message) {
-      setMessages((prev) => [...prev, data.message]);
-    } else {
+  async function send(body: string): Promise<boolean> {
+    if (!teamId || !selected) return false;
+    const recipient = selected;
+    try {
+      const { ok, data } = await apiFetch<{ message: ChatMessage; error?: string }>(
+        `/v1/chat/team/${teamId}`,
+        { method: "POST", body: { body, recipientSellerId: recipient } }
+      );
+      if (ok && data?.message) {
+        if (selectedRef.current === recipient) {
+          setMessages((prev) => [...prev, data.message]);
+        }
+        return true;
+      }
       toast(data?.error || t.sendFailed, "error");
+    } catch {
+      toast(t.sendFailed, "error");
     }
+    return false;
   }
 
   async function sendBroadcast() {
     const body = broadcast.trim();
     if (!teamId || !body) return;
     setSendingBroadcast(true);
-    const { ok, data } = await apiFetch<{ error?: string }>(
-      `/v1/chat/team/${teamId}`,
-      { method: "POST", body: { body } }
-    );
-    setSendingBroadcast(false);
-    if (ok) {
-      toast(t.broadcastOk, "success");
-      setBroadcast("");
-      setBroadcastOpen(false);
-    } else {
-      toast(data?.error || t.sendFailed, "error");
+    try {
+      const { ok, data } = await apiFetch<{ error?: string }>(
+        `/v1/chat/team/${teamId}`,
+        { method: "POST", body: { body } }
+      );
+      if (ok) {
+        toast(t.broadcastOk, "success");
+        setBroadcast("");
+        setBroadcastOpen(false);
+        if (selectedRef.current) await loadMessages(teamId, selectedRef.current);
+      } else {
+        toast(data?.error || t.sendFailed, "error");
+      }
+    } catch {
+      toast(t.sendFailed, "error");
+    } finally {
+      setSendingBroadcast(false);
     }
   }
 
@@ -196,7 +223,8 @@ export default function LeaderChatPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-        <Card>
+        {/* På mindre skärmar visas antingen listan eller tråden. */}
+        <Card className={selected ? "hidden min-w-0 lg:block" : "min-w-0"}>
           <CardContent className="p-2">
             {threadsFailed && threads.length === 0 ? (
               <div className="p-2">
@@ -239,11 +267,24 @@ export default function LeaderChatPage() {
           </CardContent>
         </Card>
 
-        <div>
+        <div className={selected ? "min-w-0" : "hidden min-w-0 lg:block"}>
           {selected ? (
             <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mb-2 -ml-2 lg:hidden"
+                onClick={() => {
+                  selectedRef.current = null;
+                  setSelected(null);
+                }}
+              >
+                <ArrowLeft className="mr-1.5 h-4 w-4" />
+                {t.backToList}
+              </Button>
               <p className="mb-2 text-sm font-medium">{selectedName}</p>
               <ChatThread
+                key={selected}
                 messages={messages}
                 onSend={send}
                 emptyText={tFill(t.emptyThread, { name: selectedName ?? t.sellerFallback })}

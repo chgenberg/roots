@@ -78,6 +78,8 @@ interface PendingOrg {
   sportType: string | null;
   createdAt: string;
   contacts: Contact[];
+  /** Sant för demokontot, som inte får kontaktpersonerna. */
+  contactsHidden?: boolean;
   duplicates?: Duplicate[];
   /** Null för demokontot, och när inga uppgifter är inlagda. */
   payoutDetails?: PayoutDetails | null;
@@ -87,6 +89,12 @@ interface PendingOrg {
   deliveryAddressComplete?: boolean;
   /** Bara för avvisade föreningar. */
   rejection?: { reason: string; rejectedAt: string } | null;
+}
+
+/** Vad som hände med mejlen när föreningen godkändes. */
+interface Onboarding {
+  invitesFailed?: number;
+  adminsNotNotified?: number;
 }
 
 function formatDate(iso: string, dateLocale: string): string {
@@ -119,6 +127,9 @@ export default function GranskningPage() {
   const [rejecting, setRejecting] = useState<PendingOrg | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [editing, setEditing] = useState<PendingOrg | null>(null);
+  const [approving, setApproving] = useState<PendingOrg | null>(null);
+  /** Mejl som inte gick iväg vid godkännandet. Ligger kvar tills den stängs. */
+  const [mailWarning, setMailWarning] = useState<{ title: string; lines: string[] } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -167,28 +178,56 @@ export default function GranskningPage() {
     }
   }, [loading, orgs, rejectedOrgs, scrolledTo]);
 
-  async function approve(orgId: string, approved: boolean) {
-    setActingId(orgId);
+  async function approve(org: PendingOrg) {
+    setActingId(org.id);
+    setMailWarning(null);
     try {
-      const res = await apiFetch<{ error?: string; organization?: { name: string } }>(
-        `/v1/admin/organizations/${orgId}/approve`,
-        { method: "POST", body: { approved } }
+      const res = await apiFetch<{ error?: string; onboarding?: Onboarding | null }>(
+        `/v1/admin/organizations/${org.id}/approve`,
+        { method: "POST", body: { approved: true } }
       );
       if (!res.ok) {
         toast(res.data?.error || t.updateFail, "error");
         return;
       }
-      toast(
-        approved ? t.approvedToast : t.revokedToast,
-        "success"
-      );
-      setOrgs((prev) => prev.filter((o) => o.id !== orgId));
-      setRejectedOrgs((prev) => prev.filter((o) => o.id !== orgId));
+      toast(t.approvedToast, "success");
+      const lines = unsentMail(org, res.data.onboarding);
+      if (lines.length > 0) {
+        setMailWarning({ title: tFill(t.mailWarning, { name: org.name }), lines });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      setOrgs((prev) => prev.filter((o) => o.id !== org.id));
+      setRejectedOrgs((prev) => prev.filter((o) => o.id !== org.id));
+      // Varningarna på andra föreningar kan gälla den som nyss godkändes.
+      void load();
     } catch {
       toast(shared.networkError, "error");
+      void load();
     } finally {
+      setApproving(null);
       setActingId(null);
     }
+  }
+
+  function unsentMail(org: PendingOrg, onboarding: Onboarding | null | undefined): string[] {
+    const contact =
+      (org.contacts ?? []).map((c) => [c.email, c.phone].filter(Boolean).join(", ")).join("; ") ||
+      t.noContactKnown;
+    if (!onboarding) return [tFill(t.mailUnknown, { contact })];
+    return [
+      (onboarding.invitesFailed ?? 0) > 0
+        ? tFill(t.mailInvites, { count: onboarding.invitesFailed ?? 0 })
+        : null,
+      (onboarding.adminsNotNotified ?? 0) > 0 ? tFill(t.mailClub, { contact }) : null,
+    ].filter((line): line is string => line !== null);
+  }
+
+  /** Det som talar emot ett godkännande, i klartext. */
+  function approvalWarnings(org: PendingOrg): string[] {
+    return [
+      ...(org.duplicates ?? []).map(duplicateText),
+      !org.orgNumber ? t.approveNoNumber : org.orgNumberValid === false ? r.orgNumberInvalid : null,
+    ].filter((line): line is string => line !== null);
   }
 
   async function reject() {
@@ -251,12 +290,12 @@ export default function GranskningPage() {
       <Card key={org.id} id={`org-${org.id}`} className="scroll-mt-24">
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
+            <div className="flex min-w-0 items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50">
                 <Building2 className="h-5 w-5 text-brand-700" />
               </div>
-              <div>
-                <h2 className="font-semibold">{org.name}</h2>
+              <div className="min-w-0">
+                <h2 className="font-semibold [overflow-wrap:anywhere]">{org.name}</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {tFill(t.registered, {
                     date: formatDate(org.createdAt, shared.dateLocale),
@@ -292,7 +331,7 @@ export default function GranskningPage() {
                 type="button"
                 size="sm"
                 disabled={busy}
-                onClick={() => void approve(org.id, true)}
+                onClick={() => setApproving(org)}
               >
                 {busy ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -454,12 +493,16 @@ export default function GranskningPage() {
               </ul>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">{t.noContacts}</p>
+            <p className="text-sm text-muted-foreground">
+              {org.contactsHidden ? t.contactsHidden : t.noContacts}
+            </p>
           )}
         </CardContent>
       </Card>
     );
   }
+
+  const approveWarnings = approving ? approvalWarnings(approving) : [];
 
   return (
     <div className="page-enter space-y-6">
@@ -491,6 +534,28 @@ export default function GranskningPage() {
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{error}</p>
+        </div>
+      )}
+
+      {mailWarning && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-warning-edge bg-warning-surface/40 p-4 text-sm"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-warning-strong">{mailWarning.title}</p>
+            <ul className="mt-1 list-disc space-y-1 pl-4">
+              {mailWarning.lines.map((line) => (
+                <li key={line} className="text-pretty break-words">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setMailWarning(null)}>
+            {t.mailWarningClose}
+          </Button>
         </div>
       )}
 
@@ -530,6 +595,64 @@ export default function GranskningPage() {
           </div>
         </section>
       ) : null}
+
+      <Dialog
+        open={approving !== null}
+        onOpenChange={(open) => {
+          if (!open && actingId === null) setApproving(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="pr-6 leading-snug">
+              {tFill(t.approveTitle, { name: approving?.name ?? "" })}
+            </DialogTitle>
+            <DialogDescription>{t.approveBody}</DialogDescription>
+          </DialogHeader>
+          {approveWarnings.length > 0 ? (
+            <DialogBody>
+              <div
+                role="alert"
+                className="rounded-lg border border-warning-edge bg-warning-surface/40 px-4 py-3 text-sm"
+              >
+                <p className="flex items-center gap-2 font-semibold text-warning-strong">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {t.approveWarnings}
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {approveWarnings.map((line) => (
+                    <li key={line} className="text-pretty">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+                {(approving?.duplicates ?? []).length > 0 ? (
+                  <p className="mt-2 text-pretty">{t.approveDuplicate}</p>
+                ) : null}
+              </div>
+            </DialogBody>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={actingId !== null}
+              onClick={() => setApproving(null)}
+            >
+              {r.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant={approveWarnings.length > 0 ? "destructive" : "default"}
+              disabled={actingId !== null}
+              onClick={() => approving && void approve(approving)}
+            >
+              {actingId !== null && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {approveWarnings.length > 0 ? t.approveAnyway : t.approveConfirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={rejecting !== null}

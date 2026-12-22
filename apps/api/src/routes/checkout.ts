@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "@roots/db";
@@ -9,6 +9,7 @@ import {
   products,
   customerOrders,
   customerOrderLines,
+  organizations,
 } from "@roots/db/schema";
 import {
   createCheckoutSession,
@@ -43,7 +44,8 @@ import { getClientIp } from "../lib/client-ip";
 import { resolveCampaignCatalog } from "../lib/campaign-catalog";
 import { isOrgApprovedForPublicSales } from "../lib/org-approval";
 import { guardianApprovalPendingSql } from "../lib/guardian-approval";
-import { isWithinSalesPeriod } from "../lib/shop-availability";
+import { isWithinSalesPeriod, upcomingDeliveryDate } from "../lib/shop-availability";
+import { localizeDemoOrgName, localizeDemoTeamName } from "../lib/demo-i18n";
 import {
   VAT_RATE_BASIS_POINTS,
   vatOfGrossOre,
@@ -52,6 +54,12 @@ import {
   resolveCanonicalSiteUrl,
   shippingOreForOrder,
   publicSellerName,
+  CHECKOUT_FIELD_MAX,
+  isDeliverableAddress,
+  isSwedishPostalCode,
+  isTownName,
+  tooLongCheckoutField,
+  type CheckoutTextField,
 } from "@roots/contracts";
 import { getShippingSettings } from "../lib/platform-settings";
 import { stockholmDateIso } from "../lib/date";
@@ -60,6 +68,7 @@ import {
   resolveUiLocale,
   uiError,
   uiErrorFill,
+  type UiLocale,
 } from "../lib/ui-locale";
 
 const log = childLogger("checkout");
@@ -127,6 +136,78 @@ async function findOrderForStripeSession(
   return byOrder;
 }
 
+const FIELD_LABELS = {
+  customerName: "fieldName",
+  customerEmail: "fieldEmail",
+  customerPhone: "fieldPhone",
+  shippingAddressLine1: "fieldAddress",
+  shippingAddressLine2: "fieldAddress",
+  shippingCity: "fieldCity",
+  shippingPostalCode: "fieldPostalCode",
+} as const satisfies Record<CheckoutTextField, string>;
+
+type OrderRow = typeof customerOrders.$inferSelect;
+
+const SESSION_WAIT_STEPS = 20;
+const SESSION_WAIT_MS = 300;
+
+/**
+ * Två likadana köp på samma gång blir en order. Det andra kan komma fram
+ * innan Stripe har svarat på det första, och då finns ingen betalsida att
+ * lämna ut än. Väntar in den en kort stund.
+ */
+async function waitForStripeSession(order: OrderRow): Promise<OrderRow> {
+  let current = order;
+  for (
+    let step = 0;
+    step < SESSION_WAIT_STEPS && !current.stripeCheckoutSessionId && current.status === "DRAFT";
+    step += 1
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, SESSION_WAIT_MS));
+    const [fresh] = await db
+      .select()
+      .from(customerOrders)
+      .where(eq(customerOrders.id, order.id))
+      .limit(1);
+    if (!fresh) break;
+    current = fresh;
+  }
+  return current;
+}
+
+/** Svaret när samma köp redan har en order. */
+async function existingOrderResponse(
+  c: Context,
+  locale: UiLocale,
+  existing: OrderRow,
+  requestCustomerEmail: unknown
+) {
+  const requestEmail =
+    typeof requestCustomerEmail === "string"
+      ? requestCustomerEmail.toLowerCase().trim()
+      : "";
+  const storedEmail = (existing.customerEmail ?? "").toLowerCase();
+  if (storedEmail && requestEmail && storedEmail !== requestEmail) {
+    // Body+seller blir identiska för hash-fallback men kan teoretiskt
+    // kollidera vid header-key + samma seller. Bättre returnera
+    // 409 än att läcka en annan kunds viewToken/order.
+    return c.json({ error: uiError(locale, "idempotencyConflict") }, 409);
+  }
+  const order = await waitForStripeSession(existing);
+  if (!order.stripeCheckoutSessionId) {
+    return order.status === "DRAFT"
+      ? c.json({ error: uiError(locale, "checkoutInProgress") }, 409)
+      : c.json({ error: uiError(locale, "paymentInitFailed") }, 502);
+  }
+  return c.json({
+    orderId: order.id,
+    stripeSessionId: order.stripeCheckoutSessionId,
+    checkoutUrl: await getCheckoutUrl(order.stripeCheckoutSessionId),
+    viewToken: issueOrderViewToken(order.id),
+    idempotent: true,
+  });
+}
+
 checkout.post("/create", async (c) => {
   // P2.42 (audit 2026-05-26): rate-limit publika checkout-create.
   // Taket och skälet står vid checkoutCreateRateLimit.
@@ -191,33 +272,7 @@ checkout.post("/create", async (c) => {
       .where(eq(customerOrders.idempotencyKey, idempotencyKey))
       .limit(1);
     if (existingByKey) {
-      const requestEmail =
-        typeof body?.customerEmail === "string"
-          ? body.customerEmail.toLowerCase().trim()
-          : "";
-      const storedEmail = (existingByKey.customerEmail ?? "").toLowerCase();
-      if (storedEmail && requestEmail && storedEmail !== requestEmail) {
-        // Body+seller blir identiska för hash-fallback men kan teoretiskt
-        // kollidera vid header-key + samma seller. Bättre returnera
-        // 409 än att läcka en annan kunds viewToken/order.
-        return c.json(
-          {
-            error:
-              uiError(locale, "idempotencyConflict"),
-          },
-          409
-        );
-      }
-      const existingUrl = existingByKey.stripeCheckoutSessionId
-        ? await getCheckoutUrl(existingByKey.stripeCheckoutSessionId)
-        : null;
-      return c.json({
-        orderId: existingByKey.id,
-        stripeSessionId: existingByKey.stripeCheckoutSessionId,
-        checkoutUrl: existingUrl,
-        viewToken: issueOrderViewToken(existingByKey.id),
-        idempotent: true,
-      });
+      return await existingOrderResponse(c, locale, existingByKey, body?.customerEmail);
     }
 
     const {
@@ -256,6 +311,28 @@ checkout.post("/create", async (c) => {
       return c.json({ error: uiError(locale, "invalidEmail") }, 400);
     }
 
+    const tooLong = tooLongCheckoutField({
+      customerName,
+      customerEmail,
+      customerPhone,
+      shippingAddressLine1,
+      shippingAddressLine2,
+      shippingCity,
+      shippingPostalCode,
+    });
+    if (tooLong) {
+      return c.json(
+        {
+          error: uiErrorFill(locale, "checkoutFieldTooLong", {
+            field: uiError(locale, FIELD_LABELS[tooLong]),
+            max: String(CHECKOUT_FIELD_MAX[tooLong]),
+          }),
+          field: tooLong,
+        },
+        400
+      );
+    }
+
     // MASTERPLAN_01 KC4.3: vid DIRECT-leverans MÅSTE adress, postnummer
     // och ort finnas. Tidigare accepterades null på alla tre →
     // Stripe-sessionen skapades men varan kunde inte skickas. Vi blockerar
@@ -263,15 +340,13 @@ checkout.post("/create", async (c) => {
     if (deliveryType === "DIRECT") {
       const missingKeys: Array<"fieldAddress" | "fieldCity" | "fieldPostalCode"> =
         [];
-      if (!shippingAddressLine1 || String(shippingAddressLine1).trim().length < 2) {
+      if (!isDeliverableAddress(shippingAddressLine1)) {
         missingKeys.push("fieldAddress");
       }
-      if (!shippingCity || String(shippingCity).trim().length < 2) {
+      if (!isTownName(shippingCity)) {
         missingKeys.push("fieldCity");
       }
-      // Svenska postnummer: 5 siffror (med eller utan mellanslag)
-      const pc = String(shippingPostalCode || "").replace(/\s+/g, "");
-      if (!/^\d{5}$/.test(pc)) {
+      if (!isSwedishPostalCode(shippingPostalCode)) {
         missingKeys.push("fieldPostalCode");
       }
       if (missingKeys.length > 0) {
@@ -442,13 +517,7 @@ checkout.post("/create", async (c) => {
     for (const item of items) {
       const product = productMap.get(item.productId);
       if (!product) {
-        return c.json(
-          {
-            error:
-              uiError(locale, "productNotFoundPrefix") + item.productId,
-          },
-          400
-        );
+        return c.json({ error: uiError(locale, "productUnavailable") }, 400);
       }
 
       const qty = item.qty;
@@ -586,30 +655,7 @@ checkout.post("/create", async (c) => {
           .where(eq(customerOrders.idempotencyKey, idempotencyKey))
           .limit(1);
         if (winner) {
-          const reqEmail =
-            typeof body?.customerEmail === "string"
-              ? body.customerEmail.toLowerCase().trim()
-              : "";
-          const storedEmail = (winner.customerEmail ?? "").toLowerCase();
-          if (storedEmail && reqEmail && storedEmail !== reqEmail) {
-            return c.json(
-              {
-                error:
-                  uiError(locale, "idempotencyConflict"),
-              },
-              409
-            );
-          }
-          const winnerUrl = winner.stripeCheckoutSessionId
-            ? await getCheckoutUrl(winner.stripeCheckoutSessionId)
-            : null;
-          return c.json({
-            orderId: winner.id,
-            stripeSessionId: winner.stripeCheckoutSessionId,
-            checkoutUrl: winnerUrl,
-            viewToken: issueOrderViewToken(winner.id),
-            idempotent: true,
-          });
+          return await existingOrderResponse(c, locale, winner, body?.customerEmail);
         }
       }
       throw err;
@@ -968,6 +1014,18 @@ checkout.get("/order-status/:orderId", async (c) => {
           .limit(1)
       : [null];
 
+    const [supported] = await db
+      .select({
+        teamName: teams.name,
+        associationName: organizations.name,
+        deliveryDate: campaigns.deliveryDate,
+      })
+      .from(teams)
+      .innerJoin(organizations, eq(teams.orgId, organizations.id))
+      .innerJoin(campaigns, eq(campaigns.id, order.campaignId))
+      .where(eq(teams.id, order.teamId))
+      .limit(1);
+
     return c.json({
       orderId: order.id,
       status: order.status,
@@ -982,6 +1040,15 @@ checkout.get("/order-status/:orderId", async (c) => {
       createdAt: order.createdAt,
       sellerName: publicSellerName(seller?.displayName) || null,
       shopSlug: seller?.shopSlug || null,
+      teamName: supported ? localizeDemoTeamName(locale, supported.teamName) : null,
+      associationName: supported
+        ? localizeDemoOrgName(locale, supported.associationName)
+        : null,
+      // Lagets leveransdag, så länge den ligger framåt och varorna inte är ute.
+      deliveryDate:
+        order.deliveryType === "BULK" && !order.deliveredAt
+          ? upcomingDeliveryDate(supported?.deliveryDate, stockholmDateIso())
+          : null,
       items: lines.map((l) => ({
         name: localizedProductName(locale, {
           slug: l.slug,

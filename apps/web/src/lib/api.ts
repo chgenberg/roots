@@ -1,6 +1,38 @@
 import { getBrowserApiBase } from "./api-base";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { getBrowserLocale, localeHeaders } from "@/i18n/browser-locale";
+import { loginAfterSignOut } from "./signed-out";
+
+let signOutCheck: Promise<boolean> | null = null;
+
+/**
+ * Ett 401 på en inloggad sida: har sessionen tagit slut skickas personen till
+ * inloggningen och sedan tillbaka hit. Fel lösenord och fel kod svarar också
+ * 401, så sessionen kontrolleras först. Sant när personen är på väg bort.
+ */
+function leaveIfSignedOut(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  const login = loginAfterSignOut(window.location);
+  if (!login) return Promise.resolve(false);
+  signOutCheck ??= fetch(`${getBrowserApiBase()}/v1/auth/me`, {
+    credentials: "include",
+    cache: "no-store",
+  })
+    .then(async (res) => {
+      if (!res.ok) return false;
+      const { user } = (await res.json()) as { user?: unknown };
+      if (user !== null) return false;
+      window.location.assign(login);
+      return true;
+    })
+    .catch(() => false)
+    .then((left) => {
+      // Backar personen till en sparad sida lever modulen kvar.
+      window.setTimeout(() => (signOutCheck = null), left ? 5000 : 0);
+      return left;
+    });
+  return signOutCheck;
+}
 
 /**
  * Browser fetch to the Roots API with credentials + UI locale header.
@@ -16,6 +48,9 @@ export function rootsFetch(
     ...rest,
     credentials: credentials ?? "include",
     headers: localeHeaders(initHeaders),
+  }).then((res) => {
+    if (res.status === 401) void leaveIfSignedOut();
+    return res;
   });
 }
 
@@ -109,6 +144,14 @@ export async function apiFetch<T>(
 
   if (!res.ok && res.status === 403) {
     csrfToken = null;
+  }
+
+  if (res.status === 401 && (await leaveIfSignedOut())) {
+    return {
+      ok: false,
+      status: 401,
+      data: { ...data, error: appCommon[locale].signedOut },
+    };
   }
 
   return { ok: res.ok, status: res.status, data };

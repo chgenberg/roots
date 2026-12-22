@@ -52,7 +52,8 @@ type View =
   | { kind: "loading" }
   | { kind: "loadFailed" }
   | { kind: "notFound" }
-  | { kind: "loaded"; approval: Approval };
+  // alreadyDecided: svaret kom för sent, kontot var redan godkänt eller nekat.
+  | { kind: "loaded"; approval: Approval; alreadyDecided?: boolean };
 
 const STATUSES: readonly ApprovalStatus[] = [
   "PENDING",
@@ -65,6 +66,8 @@ const STATUSES: readonly ApprovalStatus[] = [
 function isStatus(value: unknown): value is ApprovalStatus {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);
 }
+
+const WANTED = { APPROVE: "APPROVED", DECLINE: "DECLINED" } as const;
 
 /** Svaret på ett beslut, översatt till det läge sidan ska visa. */
 function decisionOutcome(res: {
@@ -132,7 +135,11 @@ export default function GuardianApprovalPage() {
       if (next === "notFound") {
         setView({ kind: "notFound" });
       } else if (next) {
-        setView({ kind: "loaded", approval: { ...approval, status: next } });
+        setView({
+          kind: "loaded",
+          approval: { ...approval, status: next },
+          alreadyDecided: res.status === 409 && next !== WANTED[decision],
+        });
       } else {
         setError(t.errorGeneric);
       }
@@ -189,15 +196,19 @@ export default function GuardianApprovalPage() {
     return (
       <EndState
         icon={<CheckCircle2 className="h-8 w-8 text-success" aria-hidden />}
-        title={t.approvedTitle}
+        title={view.alreadyDecided ? t.alreadyApprovedTitle : t.approvedTitle}
         body={
-          firstName
-            ? tFill(t.approvedBody, { name: firstName })
-            : t.approvedBodyNoName
+          view.alreadyDecided
+            ? t.alreadyApproved
+            : firstName
+              ? tFill(t.approvedBody, { name: firstName })
+              : t.approvedBodyNoName
         }
         ariaHome={t.ariaHome}
         footer={
-          <p className="text-xs text-muted-foreground">{t.approvedChangeMind}</p>
+          view.alreadyDecided ? null : (
+            <p className="text-xs text-muted-foreground">{t.approvedChangeMind}</p>
+          )
         }
       />
     );
@@ -208,7 +219,7 @@ export default function GuardianApprovalPage() {
       <EndState
         icon={<XCircle className="h-8 w-8 text-muted-foreground" aria-hidden />}
         title={t.declinedTitle}
-        body={t.declinedBody}
+        body={view.alreadyDecided ? t.alreadyDeclined : t.declinedBody}
         ariaHome={t.ariaHome}
         footer={<p className="text-xs text-muted-foreground">{t.questions}</p>}
       />

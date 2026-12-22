@@ -134,6 +134,16 @@ describe.skipIf(!HAS_DB)("utbetalning markeras betald (integration)", () => {
     expect(paid.status).toBe(200);
     expect((await fx.getPayout()).status).toBe("PAID");
 
+    const referenceFor = async (cookie: string) => {
+      const res = await fx.request("/v1/payouts", { headers: { cookie } });
+      const { payouts } = (await res.json()) as {
+        payouts: Array<{ id: string; paymentReference: string | null }>;
+      };
+      return payouts.find((p) => p.id === payout.id)?.paymentReference;
+    };
+    expect(await referenceFor(internal.cookie)).toBe("BG 2026-12-12");
+    expect(await referenceFor(demoInternal.cookie)).toBeNull();
+
     const admin = `e2e-forening-${fx.run}@roots-test.local`;
     await vi.waitFor(() => expect(sent.some((m) => m.to === admin)).toBe(true));
     const mail = sent.find((m) => m.to === admin)!;

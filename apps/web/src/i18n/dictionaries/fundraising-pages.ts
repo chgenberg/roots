@@ -59,13 +59,15 @@ export const fundraisingPages = {
       draft: "Utkast",
       ended: "Avslutad",
       settled: "Avräknad",
-      deliveryBulk: "Samlat till klubben",
+      deliveryBulk: "Samlat till föreningen",
       deliveryDirect: "Hemleverans",
       deliveryBoth: "Båda",
       noTeamFound: "Inget lag hittades.",
       contactAdmin: "Inget lag hittades. Kontakta din föreningsadmin.",
       campaignFallback: "Kampanj",
       ourTeam: "vårt lag",
+      showMore: "Visa fler ({n} till)",
+      refundedNote: "{amount} återbetalt",
     },
     {
       retry: "Try again",
@@ -124,6 +126,8 @@ export const fundraisingPages = {
       contactAdmin: "No team found. Contact your club administrator.",
       campaignFallback: "Campaign",
       ourTeam: "our team",
+      showMore: "Show more ({n} more)",
+      refundedNote: "{amount} refunded",
     }
   ),
 
@@ -244,6 +248,8 @@ export const fundraisingPages = {
       sellerSubtitle:
         "Se hur din försäljning utvecklas och vilka produkter som går bäst.",
       sellerBreakdown: "Topplista — produkter",
+      clubGoalLabel: "Föreningens mål: {amount}",
+      partialRefundNote: "Topplistan visar sålda varor före delåterbetalningar.",
     },
     {
       loadFailed:
@@ -297,6 +303,8 @@ export const fundraisingPages = {
       sellerSubtitle:
         "See how your sales are going and which products sell best.",
       sellerBreakdown: "Leaderboard — products",
+      clubGoalLabel: "The club's goal: {amount}",
+      partialRefundNote: "The top list shows items sold before partial refunds.",
     }
   ),
 
@@ -312,6 +320,7 @@ export const fundraisingPages = {
       "50_packages": "50 paket sålda",
       goal_reached: "Mål uppnått!",
       packagesLeft: "{n} paket kvar",
+      packagesLeftOne: "{n} paket kvar",
       amountLeft: "{amount} kvar",
     },
     {
@@ -325,6 +334,7 @@ export const fundraisingPages = {
       "50_packages": "50 packages sold",
       goal_reached: "Goal reached!",
       packagesLeft: "{n} packages left",
+      packagesLeftOne: "{n} package left",
       amountLeft: "{amount} left",
     }
   ),
@@ -414,10 +424,10 @@ export const fundraisingPages = {
       startDate: "Startdatum",
       endDate: "Slutdatum",
       endDateHint: "Standard: 2 veckors säljperiod.",
-      deliveryToClub: "Leverans till klubben",
+      deliveryToClub: "Leverans till föreningen",
       deliveryDateHint: "När produkterna skickas till föreningen (valfritt).",
       deliveryType: "Leveranssätt",
-      deliveryBulkOption: "Samlat till föreningen (klubben tar frakt)",
+      deliveryBulkOption: "Samlat till föreningen",
       deliveryDirectOption: "Hemleverans (köparen tar frakt)",
       deliveryBothOption: "Båda (kunden väljer)",
       allowOutside: "Tillåt försäljning utanför perioden",
@@ -476,7 +486,7 @@ export const fundraisingPages = {
       deliveryToClub: "Delivery to the club",
       deliveryDateHint: "When products are sent to the club (optional).",
       deliveryType: "Delivery method",
-      deliveryBulkOption: "Collected for the club (club pays shipping)",
+      deliveryBulkOption: "Collected for the club",
       deliveryDirectOption: "Home delivery (buyer pays shipping)",
       deliveryBothOption: "Both (customer chooses)",
       allowOutside: "Allow sales outside the period",
@@ -498,7 +508,7 @@ export const fundraisingPages = {
       leaderEmailPlaceholder: "namn@exempel.se (valfritt)",
       addTeam: "Lägg till lag",
       removeTeam: "Ta bort {team}",
-      endsOn: "Försäljningen pågår till {date}.",
+      endsOn: "Försäljningen pågår till {date}. Butikerna tar emot köp tills ni avslutar kampanjen.",
       changeEnd: "Ändra",
       endDate: "Sista försäljningsdag",
       submit: "Starta försäljningen",
@@ -533,7 +543,7 @@ export const fundraisingPages = {
       leaderEmailPlaceholder: "name@example.com (optional)",
       addTeam: "Add team",
       removeTeam: "Remove {team}",
-      endsOn: "The sale runs until {date}.",
+      endsOn: "The sale runs until {date}. The shops accept orders until you end the campaign.",
       changeEnd: "Change",
       endDate: "Last day of the sale",
       submit: "Start the sale",
@@ -761,7 +771,7 @@ export const fundraisingPages = {
       noActiveCampaign: "Ingen aktiv kampanj — kan inte spara mål.",
       noActiveCampaignBody:
         "Starta en kampanj under Översikt innan du kan fördela mål mellan lag.",
-      goalPositive: "Målet måste vara ett positivt tal.",
+      goalWholePackages: "Skriv målet som ett helt antal paket.",
       saveFailed: "Kunde inte spara målet.",
       saved: "Målet är uppdaterat.",
       editGoal: "Ändra mål",
@@ -782,7 +792,7 @@ export const fundraisingPages = {
       noActiveCampaign: "No active campaign — cannot save goals.",
       noActiveCampaignBody:
         "Start a campaign under Overview before you can allocate goals between teams.",
-      goalPositive: "The goal must be a positive number.",
+      goalWholePackages: "Enter the goal as a whole number of packages.",
       saveFailed: "Could not save the goal.",
       saved: "Goal updated.",
       editGoal: "Edit goal",
@@ -799,13 +809,15 @@ export const fundraisingPages = {
       loadFailed: "Kunde inte hämta kalendern. Försök igen.",
       ongoing: "Pågår nu",
       salesPeriod: "Säljperiod",
-      deliveryToClub: "Leverans till klubben",
+      deliveryToClub: "Leverans till föreningen",
       deliveryType: "Leveranssätt",
-      markDelivered: "Markera levererat till klubben",
+      markDelivered: "Markera som skickade till föreningen",
+      waitingAtRoots:
+        "Beställningar som väntar hos Roots: {n}. Ni kan markera dem här när lådorna har skickats från lagret.",
       confirmShip:
-        'Markera alla betalda ordrar i "{name}" som skickade till klubben?',
-      shippedToast: "{n} ordrar markerade som skickade.",
-      shipFailed: "Kunde inte markera leverans.",
+        'Markera beställningarna i "{name}" som skickade till föreningen? Antal: {n}.',
+      shippedToast: "Markerade som skickade: {n}.",
+      shipFailed: "Kunde inte markera dem som skickade.",
     },
     {
       title: "Sales calendar",
@@ -816,11 +828,13 @@ export const fundraisingPages = {
       salesPeriod: "Sales period",
       deliveryToClub: "Delivery to the club",
       deliveryType: "Delivery method",
-      markDelivered: "Mark delivered to the club",
+      markDelivered: "Mark as shipped to the club",
+      waitingAtRoots:
+        "Orders waiting with Roots: {n}. You can mark them here once the boxes have left the warehouse.",
       confirmShip:
-        'Mark all paid orders in "{name}" as shipped to the club?',
-      shippedToast: "{n} orders marked as shipped.",
-      shipFailed: "Could not mark delivery.",
+        'Mark the orders in "{name}" as shipped to the club? Count: {n}.',
+      shippedToast: "Marked as shipped: {n}.",
+      shipFailed: "Could not mark them as shipped.",
     }
   ),
 
@@ -940,6 +954,9 @@ export const fundraisingPages = {
       inviteRotateConfirm: "Skapa ny länk",
       inviteRotateDone: "Ny inbjudningslänk skapad. Den gamla fungerar inte längre.",
       inviteRotateFailed: "Kunde inte skapa en ny länk. Försök igen.",
+      linkCopied: "Länken är kopierad.",
+      showAllIdle: "Visa alla ({n})",
+      waitingGuardian: "{n} väntar på vårdnadshavaren. Butiken öppnar när en vuxen godkänt via mejl.",
     },
     {
       titleFallback: "Team dashboard",
@@ -982,6 +999,9 @@ export const fundraisingPages = {
       inviteRotateConfirm: "Create new link",
       inviteRotateDone: "New invite link created. The old one no longer works.",
       inviteRotateFailed: "Could not create a new link. Try again.",
+      linkCopied: "Link copied.",
+      showAllIdle: "Show all ({n})",
+      waitingGuardian: "{n} waiting for a guardian. The shop opens once an adult approves by email.",
     }
   ),
 
@@ -1001,13 +1021,19 @@ export const fundraisingPages = {
       goalTooHigh: "Målbeloppet är orimligt högt.",
       pause: "Pausa",
       activate: "Aktivera",
-      paused: "{name} är pausad och syns inte i topplistan.",
+      paused: "{name} är pausad. Butiken tar inte emot köp.",
+      pauseTitle: "Pausa {name}?",
+      pauseBody:
+        "Butiken stängs för köp. Den som öppnar länken kan inte handla förrän du aktiverar säljaren igen.",
+      pauseConfirm: "Pausa och stäng butiken",
+      goalWholeKronor: "Skriv målet i hela kronor, utan ören.",
       activated: "{name} är aktiv igen.",
       statusFailed: "Kunde inte uppdatera status.",
       pausedSection: "Pausade säljare",
       pausedSectionCount: "Pausade säljare ({count})",
+      allPaused: "Alla säljare är pausade just nu.",
       pausedHint:
-        "Pausad — räknas inte i ranking eller måluppfyllelse.",
+        "Pausad — butiken är stängd för köp och står utanför rankingen.",
       goalProgressLabel: "Mål: {current} / {goal} kr",
       edit: "Ändra",
       copyShopLink: "Kopiera shop-länk",
@@ -1031,13 +1057,19 @@ export const fundraisingPages = {
       goalTooHigh: "The goal amount is unreasonably high.",
       pause: "Pause",
       activate: "Activate",
-      paused: "{name} is paused and does not appear on the leaderboard.",
+      paused: "{name} is paused. The shop does not accept orders.",
+      pauseTitle: "Pause {name}?",
+      pauseBody:
+        "The shop closes for orders. Anyone opening the link cannot buy until you activate the seller again.",
+      pauseConfirm: "Pause and close the shop",
+      goalWholeKronor: "Enter the goal in whole kronor, without decimals.",
       activated: "{name} is active again.",
       statusFailed: "Could not update status.",
       pausedSection: "Paused sellers",
       pausedSectionCount: "Paused sellers ({count})",
+      allPaused: "All sellers are paused right now.",
       pausedHint:
-        "Paused — not counted in ranking or goal progress.",
+        "Paused — the shop is closed for orders and left out of the ranking.",
       goalProgressLabel: "Goal: {current} / {goal} SEK",
       edit: "Edit",
       copyShopLink: "Copy shop link",
@@ -1106,6 +1138,7 @@ export const fundraisingPages = {
       placeholder: "Skriv till {name}…",
       sellerFallback: "säljaren",
       pickSeller: "Välj en säljare för att börja chatta.",
+      backToList: "Alla säljare",
     },
     {
       title: "Chat",
@@ -1124,6 +1157,7 @@ export const fundraisingPages = {
       placeholder: "Write to {name}…",
       sellerFallback: "the seller",
       pickSeller: "Select a seller to start chatting.",
+      backToList: "All sellers",
     }
   ),
 
@@ -1204,6 +1238,9 @@ export const fundraisingPages = {
       noOrdersYet: "Inga beställningar ännu.",
       shareTitle: "Köp av {name} - Roots",
       shareText: "Stöd oss genom att köpa Roots-produkter!",
+      pausedTitle: "Din butik är pausad",
+      pausedBody:
+        "Den tar inte emot köp just nu, så dela inte länken. Din lagledare kan öppna den igen.",
     },
     {
       title: "My shop",
@@ -1233,6 +1270,9 @@ export const fundraisingPages = {
       noOrdersYet: "No orders yet.",
       shareTitle: "Buy from {name} - Roots",
       shareText: "Support us by buying Roots products!",
+      pausedTitle: "Your shop is paused",
+      pausedBody:
+        "It does not accept orders right now, so do not share the link. Your team leader can open it again.",
     }
   ),
 
@@ -1259,7 +1299,11 @@ export const fundraisingPages = {
       savedWaiting:
         "Uppgifterna är sparade. Mejlet går ut när Roots har godkänt föreningen.",
       notPending: "Vårdnadshavaren har redan svarat.",
-      tooMany: "Du har skickat tre gånger i dag. Försök igen i morgon.",
+      linkExpired:
+        "Länken till {email} har gått ut. Tryck på Skicka igen så får din vårdnadshavare en ny.",
+      tooMany:
+        "Du har skickat tre gånger i dag. Försök igen i morgon. Är adressen fel kan du rätta den nu.",
+      tooManyChanges: "Du har bytt adress tre gånger i dag. Försök igen i morgon.",
       failed: "Det gick inte att skicka. Försök igen.",
       nameInvalid: "Skriv vårdnadshavarens namn.",
       emailInvalid: "Skriv en giltig e-postadress.",
@@ -1286,7 +1330,12 @@ export const fundraisingPages = {
       savedWaiting:
         "The details are saved. The email goes out once Roots has approved the club.",
       notPending: "Your guardian has already answered.",
-      tooMany: "You have sent it three times today. Try again tomorrow.",
+      linkExpired:
+        "The link to {email} has expired. Tap Send again and your guardian gets a new one.",
+      tooMany:
+        "You have sent it three times today. Try again tomorrow. If the address is wrong you can correct it now.",
+      tooManyChanges:
+        "You have changed the address three times today. Try again tomorrow.",
       failed: "Could not send. Please try again.",
       nameInvalid: "Enter the guardian's name.",
       emailInvalid: "Enter a valid email address.",
@@ -1333,7 +1382,6 @@ export const fundraisingPages = {
       filters: "Filter",
       status: "Status",
       allStatuses: "Alla statusar",
-      pendingShort: "Avvaktar",
       from: "Från datum",
       to: "Till datum",
       clearFilters: "Rensa filter",
@@ -1342,7 +1390,6 @@ export const fundraisingPages = {
       export: "Exportera CSV",
       nothingToExport: "Inga rader att exportera.",
       awaitingLeader: "Väntar på lagledaren",
-      csvHeader: "datum;kund;status;belopp_kr",
       csvFilename: "mina-bestallningar",
     },
     {
@@ -1355,7 +1402,6 @@ export const fundraisingPages = {
       filters: "Filters",
       status: "Status",
       allStatuses: "All statuses",
-      pendingShort: "Pending",
       from: "From date",
       to: "To date",
       clearFilters: "Clear filters",
@@ -1364,7 +1410,6 @@ export const fundraisingPages = {
       export: "Export CSV",
       nothingToExport: "No rows to export.",
       awaitingLeader: "Awaiting team leader",
-      csvHeader: "date;customer;status;amount_sek",
       csvFilename: "my-orders",
     }
   ),
@@ -1446,6 +1491,9 @@ export const fundraisingPages = {
       passwordSame: "Nytt lösenord får inte vara samma som det gamla.",
       passwordUpdated: "Lösenordet är uppdaterat.",
       passwordFailed: "Kunde inte byta lösenord. Försök igen.",
+      yourData: "Dina uppgifter",
+      yourDataBody:
+        "Vill du radera kontot eller få ut dina uppgifter? Mejla {email} från adressen du loggar in med, så hjälper vi dig.",
       notifications: "Notifikationer",
       notificationsDesc:
         "Nya beställningar och ändrad orderstatus visas under klockan när du är inloggad.",
@@ -1505,6 +1553,9 @@ export const fundraisingPages = {
       passwordSame: "New password must not be the same as the old one.",
       passwordUpdated: "Password updated.",
       passwordFailed: "Could not change password. Please try again.",
+      yourData: "Your data",
+      yourDataBody:
+        "Want to delete your account or get a copy of your data? Email {email} from the address you sign in with and we will help you.",
       notifications: "Notifications",
       notificationsDesc:
         "New orders and order status changes appear under the bell when you are signed in.",
@@ -1671,6 +1722,11 @@ export const fundraisingPages = {
       refundBack: "Tillbaka",
       refundWorking: "Återbetalar…",
       refundDone: "{amount} är återbetalt till kunden.",
+      refundNoMail: "Kunden får inget mejl från Roots. Hör av dig till kunden själv.",
+      refundPayoutFlaggedUnder:
+        "Lagets utbetalning är redan fakturerad eller betald och har inte ändrats. Efter återbetalningen har föreningen {amount} kvar att få. Den är flaggad under Utbetalningar för manuell hantering.",
+      refundPayoutFlaggedBalanced:
+        "Lagets utbetalning är redan fakturerad eller betald och har inte ändrats. Efter återbetalningen stämmer det föreningen fått. Kvittera flaggan under Utbetalningar.",
       refundPayoutRecalculated:
         "Lagets väntande utbetalning är omräknad: föreningens andel är nu {amount}.",
       refundPayoutFlagged:
@@ -1806,6 +1862,11 @@ export const fundraisingPages = {
       refundBack: "Back",
       refundWorking: "Refunding…",
       refundDone: "{amount} has been refunded to the customer.",
+      refundNoMail: "The customer gets no email from Roots. Contact the customer yourself.",
+      refundPayoutFlaggedUnder:
+        "The team's payout is already invoiced or paid and has not been changed. After the refund the club has {amount} left to receive. It is flagged under Payouts for manual handling.",
+      refundPayoutFlaggedBalanced:
+        "The team's payout is already invoiced or paid and has not been changed. After the refund the club has received the right amount. Mark the flag as handled under Payouts.",
       refundPayoutRecalculated:
         "The team's pending payout has been recalculated: the club's share is now {amount}.",
       refundPayoutFlagged:

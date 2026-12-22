@@ -26,6 +26,15 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { GradeBadge, GradeProgress } from "@/components/seller-grade";
 import { TeamInviteCard } from "@/components/team-invite-card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { parseGoalKr } from "@/lib/team-view";
 import type { TeamDashboard, Seller } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
@@ -72,6 +81,8 @@ export default function TeamSellersPage() {
   const [savingGoalId, setSavingGoalId] = useState<string | null>(null);
   // Sprint E12: pause/activate state.
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  // Att pausa stänger butiken, så det frågar vi om först.
+  const [pauseTarget, setPauseTarget] = useState<Seller | null>(null);
 
   async function toggleStatus(seller: Seller) {
     const next = seller.status === "INACTIVE" ? "ACTIVE" : "INACTIVE";
@@ -113,7 +124,7 @@ export default function TeamSellersPage() {
 
   function startEditGoal(seller: Seller) {
     setEditingGoalId(seller.id);
-    setEditGoalValue(String(seller.individualGoal ?? 0));
+    setEditGoalValue(seller.individualGoal ? String(seller.individualGoal) : "");
   }
 
   function cancelEditGoal() {
@@ -122,9 +133,9 @@ export default function TeamSellersPage() {
   }
 
   async function saveGoal(sellerId: string) {
-    const parsed = Number.parseInt(editGoalValue, 10);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      toast(t.goalPositive, "error");
+    const parsed = parseGoalKr(editGoalValue);
+    if (parsed === null) {
+      toast(t.goalWholeKronor, "error");
       return;
     }
     if (parsed > 10_000_000) {
@@ -232,7 +243,8 @@ export default function TeamSellersPage() {
     );
   }
 
-  const sellers: Seller[] = data.sellers || [];
+  // Raderade konton och de vårdnadshavaren nekat går inte att öppna igen.
+  const sellers: Seller[] = (data.sellers || []).filter((s) => !s.accountClosed);
   // Sprint E12: paused sellers must not appear in the topplistan/ranking
   // but are still listed below in a dedicated Paused sellers section
   // so the team leader can see and reactivate them.
@@ -242,7 +254,7 @@ export default function TeamSellersPage() {
     (a, b) => b.totalSalesOre - a.totalSalesOre
   );
 
-  const topThree = sortedSellers.slice(0, 3);
+  const topThree = sortedSellers.filter((s) => s.totalSalesOre > 0).slice(0, 3);
   const inviteUrl = data.team?.inviteToken
     ? absoluteLocaleUrl(
         getPublicSiteUrl(),
@@ -264,7 +276,7 @@ export default function TeamSellersPage() {
 
       {/* Säljarna skapar sina konton själva via lagets länk eller QR-kod.
           Under 18 år godkänner en vårdnadshavare via mejl. */}
-      {inviteUrl && (
+      {inviteUrl && data.salesStatus?.state !== "ENDED" && (
         <TeamInviteCard
           teamId={data.team.id}
           inviteUrl={inviteUrl}
@@ -334,7 +346,7 @@ export default function TeamSellersPage() {
         <CardContent>
           {sortedSellers.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">
-              {t.empty}
+              {pausedSellers.length > 0 ? t.allPaused : t.empty}
             </p>
           ) : (
             <div className="space-y-3">
@@ -346,10 +358,12 @@ export default function TeamSellersPage() {
                   <div className="flex items-center gap-3">
                     <span
                       className={`w-6 text-center shrink-0 text-sm font-bold ${
-                        i < 3 ? "text-brand-700" : "text-muted-foreground"
+                        i < 3 && seller.totalSalesOre > 0
+                          ? "text-brand-700"
+                          : "text-muted-foreground"
                       }`}
                     >
-                      {i < 3 ? PODIUM_ICONS[i] : i + 1}
+                      {i < 3 && seller.totalSalesOre > 0 ? PODIUM_ICONS[i] : i + 1}
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -378,10 +392,18 @@ export default function TeamSellersPage() {
                       give a brand-new seller a target. */}
                   <div className="ml-9">
                     {editingGoalId === seller.id ? (
-                      <div className="flex items-center gap-2">
+                      <form
+                        className="flex items-center gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void saveGoal(seller.id);
+                        }}
+                      >
                         <Input
-                          type="number"
-                          min={0}
+                          type="text"
+                          inputMode="numeric"
+                          aria-label={t.setGoal}
+                          onFocus={(e) => e.currentTarget.select()}
                           value={editGoalValue}
                           onChange={(e) => setEditGoalValue(e.target.value)}
                           className="h-8 max-w-[120px] text-xs"
@@ -391,9 +413,9 @@ export default function TeamSellersPage() {
                           {c.kr}
                         </span>
                         <Button
+                          type="submit"
                           size="sm"
                           className="h-7 text-xs"
-                          onClick={() => saveGoal(seller.id)}
                           disabled={savingGoalId === seller.id}
                         >
                           {savingGoalId === seller.id ? (
@@ -401,15 +423,17 @@ export default function TeamSellersPage() {
                           ) : (c.save)}
                         </Button>
                         <Button
+                          type="button"
                           size="sm"
                           variant="ghost"
                           className="h-7 w-7 p-0"
+                          aria-label={c.cancel}
                           onClick={cancelEditGoal}
                           disabled={savingGoalId === seller.id}
                         >
                           <X className="h-3 w-3" />
                         </Button>
-                      </div>
+                      </form>
                     ) : seller.individualGoal != null &&
                       seller.individualGoal > 0 ? (
                       <div>
@@ -507,7 +531,7 @@ export default function TeamSellersPage() {
                       size="sm"
                       variant="ghost"
                       className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                      onClick={() => void toggleStatus(seller)}
+                      onClick={() => setPauseTarget(seller)}
                       disabled={statusBusyId === seller.id}
                     >
                       {statusBusyId === seller.id ? (
@@ -576,6 +600,30 @@ export default function TeamSellersPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={pauseTarget !== null} onOpenChange={(open) => !open && setPauseTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {tFill(t.pauseTitle, { name: pauseTarget?.displayName ?? "" })}
+            </DialogTitle>
+            <DialogDescription className="pt-2 leading-relaxed">{t.pauseBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPauseTarget(null)}>
+              {c.cancel}
+            </Button>
+            <Button
+              onClick={() => {
+                if (pauseTarget) void toggleStatus(pauseTarget);
+                setPauseTarget(null);
+              }}
+            >
+              {t.pauseConfirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

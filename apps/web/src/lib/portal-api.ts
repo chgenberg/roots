@@ -13,6 +13,9 @@ interface ParseableSchema<T> {
     | { success: false; error: { issues: unknown } };
 }
 
+/** API:t nekade (403). Meddelandet är skrivet för användaren och kan visas. */
+export class PortalDeniedError extends Error {}
+
 /**
  * Typed fetch wrapper for `/v1/portal/*` endpoints.
  *
@@ -52,7 +55,9 @@ export async function portalFetch<T>(
   );
 
   if (!ok) {
-    throw new Error((data as { error?: string })?.error || `API error ${status}`);
+    const message = (data as { error?: string })?.error;
+    if (status === 403 && message) throw new PortalDeniedError(message);
+    throw new Error(message || `API error ${status}`);
   }
 
   if (schema) {

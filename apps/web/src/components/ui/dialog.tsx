@@ -7,7 +7,24 @@ import { cn } from "@/lib/utils";
 import { errors } from "@/i18n/dictionaries/errors";
 import { useLocale } from "@/i18n/locale-context";
 
-const Dialog = DialogPrimitive.Root;
+// De flesta rutor öppnas med egen state utan DialogTrigger, och då vet Radix
+// inte vart fokus ska tillbaka. Vi noterar det själva när rutan öppnas.
+const OpenerContext = React.createContext<React.RefObject<HTMLElement | null> | null>(null);
+
+function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const opener = React.useRef<HTMLElement | null>(null);
+  const wasOpen = React.useRef(false);
+  // Läses under renderingen: efter commit kan ett autoFocus-fält redan ha tagit fokus.
+  if (props.open && !wasOpen.current && typeof document !== "undefined") {
+    opener.current = document.activeElement as HTMLElement | null;
+  }
+  wasOpen.current = !!props.open;
+  return (
+    <OpenerContext.Provider value={opener}>
+      <DialogPrimitive.Root {...props} />
+    </OpenerContext.Provider>
+  );
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -32,11 +49,20 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     hideClose?: boolean;
   }
->(({ className, children, hideClose, ...props }, ref) => (
+>(({ className, children, hideClose, onCloseAutoFocus, ...props }, ref) => {
+  const opener = React.useContext(OpenerContext);
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onCloseAutoFocus={(event) => {
+        onCloseAutoFocus?.(event);
+        const target = opener?.current;
+        if (event.defaultPrevented || !target?.isConnected || target === document.body) return;
+        event.preventDefault();
+        target.focus();
+      }}
       className={cn(
         "fixed left-[50%] top-[50%] z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-0 overflow-y-auto rounded-xl border border-border bg-background p-0 shadow-[var(--shadow-dialog)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-xl",
         className
@@ -47,7 +73,8 @@ const DialogContent = React.forwardRef<
       {!hideClose && <DialogCloseLabel />}
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogCloseLabel() {
@@ -83,7 +110,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+    className={cn("[overflow-wrap:anywhere] text-lg font-semibold leading-none tracking-tight", className)}
     {...props}
   />
 ));
@@ -95,7 +122,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("[overflow-wrap:anywhere] text-sm text-muted-foreground", className)}
     {...props}
   />
 ));

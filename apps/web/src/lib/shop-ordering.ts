@@ -35,6 +35,34 @@ export function isGuardianPendingShop(data: unknown): data is GuardianPendingSho
 }
 
 /**
+ * Vad ett misslyckat anrop betyder för köparen. `status` är null när svaret
+ * aldrig kom fram. Allt utom ett tydligt besked räknas som tillfälligt, så
+ * att ett avbrott aldrig ser ut som att butiken eller köpet saknas.
+ */
+export type FetchFailure = "unauthorized" | "not-found" | "closed" | "temporary";
+
+export function fetchFailure(status: number | null): FetchFailure {
+  if (status === 401) return "unauthorized";
+  if (status === 404) return "not-found";
+  if (status === 410) return "closed";
+  return "temporary";
+}
+
+/** "P13, Lingonvikens IF": laget och föreningen köparen stöttar. */
+export function supportedClubLine(
+  teamName: string | null | undefined,
+  associationName: string | null | undefined
+): string | null {
+  const names = [teamName, associationName].filter((n): n is string => !!n);
+  return [...new Set(names)].join(", ") || null;
+}
+
+/** Dagens datum i Sverige som ÅÅÅÅ-MM-DD. */
+export function todayInSweden(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(now);
+}
+
+/**
  * Föreningens del av ett belopp, för texten "Cirka 140 kr går till …".
  * Procenten kommer från API:t. Bara för visning: avräkningen räknar själv.
  */
@@ -54,6 +82,15 @@ export function formatDayMonth(
     day: "numeric",
     month: "long",
   });
+}
+
+/** Leveransdagen i text, bara om den är i dag eller senare. */
+export function upcomingDeliveryDay(
+  isoDate: string | null | undefined,
+  locale: "sv" | "en",
+  today: string = todayInSweden()
+): string | null {
+  return isoDate && isoDate.slice(0, 10) >= today ? formatDayMonth(isoDate, locale) : null;
 }
 
 export function closedReasonText(

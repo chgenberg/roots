@@ -45,7 +45,8 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
   const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [rebinding, setRebinding] = useState(false);
+  // Vad som är öppet när tvåfaktorn är på: byta app eller stänga av.
+  const [changing, setChanging] = useState<"rebind" | "disable" | null>(null);
 
   const load = useCallback(async () => {
     const { ok, data } = await apiFetch<MfaStatus>("/v1/auth/mfa");
@@ -117,7 +118,26 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
     setSetupUri(null);
     setSetupSecret(null);
     setCode("");
-    setRebinding(false);
+    setChanging(null);
+    void load();
+  }
+
+  async function turnOff(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { ok, data } = await apiFetch<{ error?: string }>("/v1/auth/mfa/disable", {
+      method: "POST",
+      body: { password, code },
+    });
+    setBusy(false);
+    if (!ok) {
+      toast(data?.error ?? t.turnOffFail, "error");
+      return;
+    }
+    setPassword("");
+    setCode("");
+    setChanging(null);
+    toast(t.turnedOff, "success");
     void load();
   }
 
@@ -210,9 +230,14 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
           <p className="text-xs text-muted-foreground">{t.roleRequired}</p>
         )}
 
-        {rebinding ? (
-          <form onSubmit={startSetup} className="space-y-3 pt-1">
-            <p className="text-sm text-muted-foreground">{t.rebindIntro}</p>
+        {changing ? (
+          <form
+            onSubmit={changing === "rebind" ? startSetup : turnOff}
+            className="space-y-3 pt-1"
+          >
+            <p className="text-sm text-muted-foreground">
+              {changing === "rebind" ? t.rebindIntro : t.turnOffIntro}
+            </p>
             <div className="space-y-1.5">
               <Label htmlFor="mfa-rebind-password">{t.password}</Label>
               <Input
@@ -227,8 +252,10 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
               <Label htmlFor="mfa-rebind-code">{t.currentCode}</Label>
               <Input
                 id="mfa-rebind-code"
-                inputMode="numeric"
+                // Fältet tar även en reservkod, som har bokstäver.
                 autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
               />
@@ -236,14 +263,14 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
             <div className="flex flex-wrap gap-2">
               <Button type="submit" size="sm" disabled={busy || !password || !code}>
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t.continue}
+                {changing === "rebind" ? t.continue : t.turnOff}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  setRebinding(false);
+                  setChanging(null);
                   setPassword("");
                   setCode("");
                 }}
@@ -253,13 +280,16 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
             </div>
           </form>
         ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setRebinding(true)}
-          >
-            {t.switchApp}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setChanging("rebind")}>
+              {t.switchApp}
+            </Button>
+            {!status.required && (
+              <Button variant="ghost" size="sm" onClick={() => setChanging("disable")}>
+                {t.turnOff}
+              </Button>
+            )}
+          </div>
         )}
       </div>
     );

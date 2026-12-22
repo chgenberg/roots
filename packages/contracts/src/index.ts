@@ -16,3 +16,5 @@ export * from "./interest";
 export * from "./desks";
 export * from "./client-ip";
 export * from "./seller-name";
+export * from "./account-fields";
+export * from "./checkout-fields";

@@ -49,10 +49,9 @@ export function milestoneRemaining(
 
   const packages = text.match(/^(\d+)\s+paket kvar$/i);
   if (packages) {
-    return fundraisingPages.milestones.en.packagesLeft.replace(
-      "{n}",
-      packages[1]
-    );
+    const en = fundraisingPages.milestones.en;
+    const text = packages[1] === "1" ? en.packagesLeftOne : en.packagesLeft;
+    return text.replace("{n}", packages[1]);
   }
 
   const amount = text.match(/^(.+?)\s+kr kvar$/i);

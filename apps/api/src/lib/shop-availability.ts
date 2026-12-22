@@ -38,6 +38,17 @@ export function isWithinSalesPeriod(
   return campaign.startDate <= today && today <= campaign.endDate;
 }
 
+/**
+ * Kampanjens leveransdag när den är i dag eller senare, annars null. En dag
+ * som passerat ska inte lovas till en köpare.
+ */
+export function upcomingDeliveryDate(
+  deliveryDate: string | null | undefined,
+  today: string
+): string | null {
+  return deliveryDate && deliveryDate >= today ? deliveryDate : null;
+}
+
 export function shopOrderAvailability(input: {
   campaign: CampaignSalesFields | null;
   orgApproved: boolean;

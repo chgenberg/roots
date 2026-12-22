@@ -22,6 +22,9 @@ import { countsAsRevenue, LOCKED_MARGIN_PERCENT } from "@roots/contracts";
 import type { TeamDashboard, CustomerOrder } from "@/types/fundraising";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { SalesStatusNotice } from "@/components/sales-status-notice";
+import { OrderAmount } from "@/components/order-amount";
+import { ShowMore } from "@/components/show-more";
+import { PAGE_SIZE } from "@/lib/team-view";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
@@ -39,6 +42,7 @@ export default function TeamSettlementPage() {
   const [error, setError] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
 
   const load = useCallback(async () => {
     try {
@@ -261,7 +265,7 @@ export default function TeamSettlementPage() {
             </p>
           ) : (
             <div className="space-y-2">
-              {paidOrders.map((order: CustomerOrder) => (
+              {paidOrders.slice(0, limit).map((order: CustomerOrder) => (
                 <button
                   key={order.id}
                   type="button"
@@ -306,15 +310,17 @@ export default function TeamSettlementPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-semibold">
-                      {formatKr(order.totalOre, locale)}
-                    </p>
+                    <OrderAmount order={order} />
                     <p className="text-xs text-muted-foreground">
                       {formatDate(order.createdAt, locale)}
                     </p>
                   </div>
                 </button>
               ))}
+              <ShowMore
+                hidden={paidOrders.length - limit}
+                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              />
             </div>
           )}
         </CardContent>

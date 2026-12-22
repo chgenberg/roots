@@ -68,6 +68,7 @@ function ResetPasswordInner() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const [linkInvalid, setLinkInvalid] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -84,11 +85,15 @@ function ResetPasswordInner() {
 
     setLoading(true);
     try {
-      const { ok, data } = await apiFetch<{ error?: string }>(
+      const { ok, data } = await apiFetch<{ error?: string; code?: string }>(
         "/v1/auth/reset-password",
         { method: "POST", body: { token, newPassword: password } }
       );
       if (!ok) {
+        if (data.code === "linkInvalid") {
+          setLinkInvalid(true);
+          return;
+        }
         setError(data.error || t.errorGeneric);
         return;
       }
@@ -101,22 +106,34 @@ function ResetPasswordInner() {
     }
   }
 
-  if (!token) {
+  if (!token || linkInvalid) {
+    const title = token ? t.invalidTitle : t.missingTitle;
+    const description = token
+      ? invited
+        ? t.inviteInvalidDescription
+        : t.invalidDescription
+      : invited
+        ? t.inviteMissingDescription
+        : t.missingDescription;
     return (
       <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
         <CardHeader className="text-center">
           <GateWordmark href="/" ariaLabel={auth.layout[locale].ariaHome} />
-          <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">{t.missingTitle}</CardTitle>
-          <CardDescription>
-            {invited ? t.inviteMissingDescription : t.missingDescription}
-          </CardDescription>
+          <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">{title}</CardTitle>
+          <CardDescription role={token ? "alert" : undefined}>{description}</CardDescription>
         </CardHeader>
-        <CardFooter className="justify-center pt-2 text-sm">
+        <CardFooter className="flex-col gap-4 pt-2 text-sm">
+          {/* En inbjuden utan lösenord får inget återställningsmejl. */}
+          {!invited && (
+            <Button asChild className={GATE_PRIMARY_BTN}>
+              <LocaleLink href="/glomt-losenord">{t.requestNewLink}</LocaleLink>
+            </Button>
+          )}
           <LocaleLink
-            href="/glomt-losenord"
+            href="/login"
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
-            {t.requestNewLink}
+            {t.backToLogin}
           </LocaleLink>
         </CardFooter>
       </Card>

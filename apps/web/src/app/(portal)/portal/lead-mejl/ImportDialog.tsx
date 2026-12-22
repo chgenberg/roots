@@ -21,6 +21,7 @@ type ImportResult = {
   skippedNoEmail: number;
   skippedNoName: number;
   duplicatesInFile: number;
+  skippedDeclined: number;
 };
 
 const FIELDS: { id: Field; label: string; required?: boolean }[] = [
@@ -129,6 +130,7 @@ export function ImportDialog({
             <li>{result.created} nya föreningar</li>
             {result.updated > 0 && <li>{result.updated} fanns redan och uppdaterades</li>}
             {result.unchanged > 0 && <li>{result.unchanged} fanns redan och är skickade, så de lämnades orörda</li>}
+            {result.skippedDeclined > 0 && <li>{result.skippedDeclined} har tackat nej tidigare och togs inte med</li>}
           </ul>
           {(result.skippedNoEmail > 0 || result.skippedNoName > 0 || result.duplicatesInFile > 0) && (
             <ul className="space-y-1 text-muted-foreground">

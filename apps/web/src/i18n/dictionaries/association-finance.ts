@@ -123,8 +123,15 @@ export const associationFinance = {
       teamNoGoal: "Inget mål satt",
       setGoals: "Sätt mål per lag",
       pastEndTitle: "Säljperioden är slut",
-      pastEndBody:
-        "Avsluta kampanjen och starta avräkningen, så betalar Roots ut föreningens andel.",
+      pastEndOpenBody:
+        "Butikerna tar fortfarande emot köp. Avsluta kampanjen för att stänga dem, och starta sedan avräkningen.",
+      pastEndClosedBody:
+        "Butikerna tar inte längre emot köp. Avsluta kampanjen och starta avräkningen, så betalar Roots ut föreningens andel.",
+      confirmSecondCampaign:
+        '"{name}" pågår redan. Lagen, säljarna och försäljningen ligger kvar där och flyttas inte till den nya. Översikten fortsätter visa "{name}" tills den nya har fått lag. Vill ni ändå starta en till kampanj?',
+      datesPast: "Datumen kan inte ligga före i dag.",
+      dialogDescWaiting:
+        "Kampanjen startar när Roots har godkänt föreningen. Tills dess kan butikerna inte ta emot köp.",
       endedTitle: "Kampanjen är avslutad",
       endedBody: "Starta avräkningen, så betalar Roots ut föreningens andel.",
       toSettlement: "Till avräkningen",
@@ -146,8 +153,15 @@ export const associationFinance = {
       teamNoGoal: "No goal set",
       setGoals: "Set goals per team",
       pastEndTitle: "The sales period is over",
-      pastEndBody:
-        "End the campaign and create the payout statement, and Roots pays out the club share.",
+      pastEndOpenBody:
+        "The shops are still accepting orders. End the campaign to close them, then create the payout statement.",
+      pastEndClosedBody:
+        "The shops no longer accept orders. End the campaign and create the payout statement, and Roots pays out the club share.",
+      confirmSecondCampaign:
+        '"{name}" is already running. Its teams, sellers and sales stay there and are not moved to the new one. The overview keeps showing "{name}" until the new one has teams. Start another campaign anyway?',
+      datesPast: "The dates cannot be before today.",
+      dialogDescWaiting:
+        "The campaign starts once Roots has approved the club. Until then the shops cannot accept orders.",
       endedTitle: "The campaign has ended",
       endedBody: "Create the payout statement, and Roots pays out the club share.",
       toSettlement: "Go to payout statement",
@@ -168,6 +182,11 @@ export const associationFinance = {
         "Vi behöver veta vart föreningens andel ska betalas. Lägg in bankgiro, plusgiro eller bankkonto under Inställningar.",
       bankCta: "Lägg in nu",
       pastEndHint: "Slutdatumet har passerat. Avsluta kampanjen för att kunna starta avräkningen.",
+      pastEndOpenHint:
+        "Slutdatumet har passerat men butikerna tar fortfarande emot köp. Avsluta kampanjen för att stänga dem.",
+      payoutsFailed: "Utbetalningarna gick inte att hämta just nu.",
+      stillOwed: "Ni har {amount} kvar att få. Roots hör av sig.",
+      paidTooMuch: "{amount} har betalats ut för mycket. Roots hör av sig.",
       campaignSums: "{sales} sålt · er andel {share}",
       statement: "Avräkningsnota",
       statementPreliminary: "Preliminär nota",
@@ -181,6 +200,11 @@ export const associationFinance = {
       bankCta: "Add now",
       pastEndHint:
         "The end date has passed. End the campaign to be able to create the payout statement.",
+      pastEndOpenHint:
+        "The end date has passed but the shops are still accepting orders. End the campaign to close them.",
+      payoutsFailed: "The payouts could not be loaded right now.",
+      stillOwed: "You have {amount} left to receive. Roots will be in touch.",
+      paidTooMuch: "{amount} too much has been paid out. Roots will be in touch.",
       campaignSums: "{sales} sold · your share {share}",
       statement: "Payout statement",
       statementPreliminary: "Preliminary statement",
@@ -219,6 +243,8 @@ export const associationFinance = {
       clubSharePct: "Föreningens andel ({pct} %)",
       perTeam: "Per lag",
       orders: "Ordrar",
+      ordersWithRefunded: "{count}, samt {refunded} helt återbetalda",
+      ordersWithOneRefunded: "{count}, samt 1 helt återbetald",
       status: "Utbetalningens status",
       paidOut: "Utbetalt",
       paidAt: "Betald",
@@ -228,12 +254,15 @@ export const associationFinance = {
       INVOICED: "Fakturerad",
       PAID: "Utbetald",
       PARTLY_PAID: "Delvis utbetald",
+      NOTHING_DUE: "Inget att betala ut",
       basis:
         "Varuvärdet är det kunderna betalat för varor, utan frakt. Återbetalt är avdraget. Föreningens andel räknas per order.",
       differs:
         "Utbetalt belopp skiljer sig från underlaget eftersom en order återbetalats efter utbetalningen. Roots reglerar mellanskillnaden med föreningen.",
       differsLatePayment:
         "Utbetalt belopp är lägre än underlaget eftersom en order betalades efter utbetalningen. Roots betalar ut mellanskillnaden till föreningen.",
+      differenceSettled:
+        "{team}: utbetalt belopp skiljer sig från underlaget eftersom en order ändrats efter utbetalningen. Mellanskillnaden reglerades {date}.",
       unverified: "Manuella ordrar som inte är bekräftade ingår inte: {count} st, {amount}.",
       noOrders: "Inga betalda ordrar i kampanjen.",
       print: "Skriv ut eller spara som PDF",
@@ -273,6 +302,8 @@ export const associationFinance = {
       clubSharePct: "Club share ({pct}%)",
       perTeam: "Per team",
       orders: "Orders",
+      ordersWithRefunded: "{count}, plus {refunded} fully refunded",
+      ordersWithOneRefunded: "{count}, plus 1 fully refunded",
       status: "Payout status",
       paidOut: "Paid out",
       paidAt: "Paid",
@@ -282,12 +313,15 @@ export const associationFinance = {
       INVOICED: "Invoiced",
       PAID: "Paid out",
       PARTLY_PAID: "Partly paid out",
+      NOTHING_DUE: "Nothing to pay out",
       basis:
         "Goods value is what customers paid for goods, without shipping. Refunds are deducted. The club share is calculated per order.",
       differs:
         "The amount paid differs from this statement because an order was refunded after the payout. Roots settles the difference with the club.",
       differsLatePayment:
         "The amount paid is lower than this statement because an order was paid after the payout. Roots pays the difference to the club.",
+      differenceSettled:
+        "{team}: the amount paid differs from this statement because an order changed after the payout. The difference was settled on {date}.",
       unverified: "Manual orders that are not confirmed are not included: {count}, {amount}.",
       noOrders: "No paid orders in the campaign.",
       print: "Print or save as PDF",
@@ -306,6 +340,10 @@ export const associationFinance = {
       desc: "Här ser ni vilka lagledare som fått sin inbjudan och vilka som kommit in.",
       loadFailed: "Kunde inte hämta inbjudningarna.",
       SENT: "Skickad",
+      remove: "Ta bort inbjudan",
+      confirmRemove: "Ta bort inbjudan till {team}? Länken slutar fungera.",
+      removed: "Inbjudan är borttagen.",
+      removeFailed: "Kunde inte ta bort inbjudan.",
       WAITING_APPROVAL: "Väntar på godkännande",
       USED: "Använd",
       EXPIRED: "Utgången",
@@ -335,6 +373,10 @@ export const associationFinance = {
       title: "Invitations to team leaders",
       desc: "See which team leaders have received their invitation and which have joined.",
       loadFailed: "Could not load the invitations.",
+      remove: "Remove invite",
+      confirmRemove: "Remove the invite for {team}? The link stops working.",
+      removed: "The invite has been removed.",
+      removeFailed: "Could not remove the invite.",
       SENT: "Sent",
       WAITING_APPROVAL: "Waiting for approval",
       USED: "Used",
@@ -652,7 +694,9 @@ export const associationFinance = {
       purposePlaceholder: "T.ex. Cupresan till Gothia Cup",
       purposeHint: "Visas som kampanjens namn för säljare, lagledare och kunder.",
       endDate: "Slutdatum",
-      endDateHint: "Sista dagen säljarna säljer. Kan inte ligga före i dag.",
+      endDateHint: "Sista dagen i säljperioden. Kan inte ligga före i dag.",
+      deliveryDate: "Leverans till föreningen",
+      deliveryDateHint: "När lådorna väntas till föreningen. Valfritt.",
       goal: "Mål för föreningen",
       goalAmount: "Kronor",
       goalPackages: "Antal paket",
@@ -677,7 +721,9 @@ export const associationFinance = {
       purposePlaceholder: "E.g. The trip to Gothia Cup",
       purposeHint: "Shown as the campaign name to sellers, team leaders and customers.",
       endDate: "End date",
-      endDateHint: "The last day the sellers sell. Cannot be before today.",
+      endDateHint: "The last day of the sales period. Cannot be before today.",
+      deliveryDate: "Delivery to the club",
+      deliveryDateHint: "When the boxes are expected at the club. Optional.",
       goal: "Club goal",
       goalAmount: "SEK",
       goalPackages: "Number of packs",
@@ -732,10 +778,16 @@ export const associationFinance = {
     {
       title: "Lagen väntar på sina lagledare",
       body: "Ett lag syns här när lagledaren har skapat sitt konto via inbjudan. {n} väntar.",
+      rename: "Byt namn på {team}",
+      renamed: "Lagnamnet är ändrat.",
+      renameFailed: "Kunde inte byta lagnamn.",
     },
     {
       title: "The teams are waiting for their team leaders",
       body: "A team shows up here when its team leader has created an account from the invitation. {n} waiting.",
+      rename: "Rename {team}",
+      renamed: "The team name has been changed.",
+      renameFailed: "Could not rename the team.",
     }
   ),
 };

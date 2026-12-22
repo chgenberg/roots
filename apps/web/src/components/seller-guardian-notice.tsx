@@ -16,9 +16,8 @@ import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { apiFetch } from "@/lib/api";
+import { isValidEmail, nameProblem } from "@roots/contracts";
 import type { SellerGuardianApproval } from "@/types/fundraising";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** API:ts felmeningar visas; rena felkoder ersätts av vår egen text. */
 function readableError(error: unknown): string | null {
@@ -87,7 +86,10 @@ export function SellerGuardianNotice({
         else setMessage({ tone: "error", text: t.failed });
         onChanged();
       } else if (res.status === 429) {
-        setMessage({ tone: "error", text: t.tooMany });
+        setMessage({
+          tone: "error",
+          text: res.data?.error === "tooManyAddressChanges" ? t.tooManyChanges : t.tooMany,
+        });
       } else if (res.status === 409) {
         setEditing(false);
         setMessage({ tone: "ok", text: t.notPending });
@@ -108,9 +110,9 @@ export function SellerGuardianNotice({
     const nextName = name.trim();
     const nextEmail = email.trim();
     const errors: { name?: string; email?: string } = {};
-    if (nextName.length < 2) errors.name = t.nameInvalid;
+    if (nameProblem(nextName)) errors.name = t.nameInvalid;
     // Utan ny adress gäller den gamla. Saknas den helt måste en anges.
-    if (nextEmail ? !EMAIL_PATTERN.test(nextEmail) : !masked) {
+    if (nextEmail ? !isValidEmail(nextEmail) : !masked) {
       errors.email = t.emailInvalid;
     }
     setFieldError(errors);
@@ -134,9 +136,11 @@ export function SellerGuardianNotice({
               ? t.waitingForOrg
               : !lastSent
                 ? t.notSentYet
-                : masked
-                  ? tFill(t.mailedTo, { email: masked })
-                  : t.mailedFallback}
+                : approval.linkExpired
+                  ? tFill(t.linkExpired, { email: masked ?? guardian })
+                  : masked
+                    ? tFill(t.mailedTo, { email: masked })
+                    : t.mailedFallback}
           </p>
           {!waiting && lastSent ? (
             <p className="text-xs text-muted-foreground">

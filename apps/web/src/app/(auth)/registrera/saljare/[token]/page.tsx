@@ -16,7 +16,20 @@ import {
 import { Loader2, ShieldAlert, ShoppingBag } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
-import { GUARDIAN_CONSENT_AGE, needsGuardianApproval } from "@roots/contracts";
+import {
+  fieldErrorTexts,
+  focusField,
+  INVALID_FIELD,
+  isBirthYear,
+  MIN_PASSWORD_LENGTH,
+  sellerErrors,
+} from "@/lib/account-form";
+import {
+  GUARDIAN_CONSENT_AGE,
+  MAX_EMAIL_LENGTH,
+  MAX_NAME_LENGTH,
+  needsGuardianApproval,
+} from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN } from "@/components/gate-room";
 import { cn } from "@/lib/utils";
@@ -27,7 +40,6 @@ import { clubThemeVars, type OrgBrand } from "@/lib/club-brand/theme";
 import { ClubMark } from "@/components/club-brand/club-mark";
 
 const CURRENT_YEAR = new Date().getFullYear();
-const MIN_PASSWORD_LENGTH = 12;
 
 export default function SellerRegistrationPage() {
   const params = useParams();
@@ -45,6 +57,7 @@ export default function SellerRegistrationPage() {
   const [guardianEmail, setGuardianEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
   const [club, setClub] = useState<{
     teamName: string;
@@ -80,28 +93,36 @@ export default function SellerRegistrationPage() {
   }, [inviteToken]);
 
   const parsedBirthYear = Number(birthYear);
-  const validBirthYear =
-    /^\d{4}$/.test(birthYear) &&
-    parsedBirthYear <= CURRENT_YEAR &&
-    parsedBirthYear >= CURRENT_YEAR - 100;
-  const needsGuardian =
-    validBirthYear && needsGuardianApproval(parsedBirthYear, CURRENT_YEAR);
   // Inloggningen får vara vårdnadshavarens adress: yngre barn har ofta
   // ingen egen e-post.
-  const guardianComplete =
-    !needsGuardian ||
-    (guardianName.trim().length >= 2 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim()));
+  const needsGuardian =
+    isBirthYear(birthYear, CURRENT_YEAR) &&
+    needsGuardianApproval(parsedBirthYear, CURRENT_YEAR);
+
+  function clearFieldError(field: string) {
+    setFieldErrors(({ [field]: _removed, ...rest }) => rest);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
+    const errors = sellerErrors(
+      { displayName, email, password, birthYear, guardianName, guardianEmail },
+      CURRENT_YEAR
+    );
+    setFieldErrors(fieldErrorTexts(errors, auth.fieldErrors[locale]));
+    const [first] = Object.keys(errors);
+    if (first) {
+      focusField(first);
+      return;
+    }
     setLoading(true);
 
     try {
       // apiFetch attaches CSRF + cookies so the POST passes the API's
       // CSRF middleware in production.
-      const res = await apiFetch<{ shopSlug?: string; error?: string }>(
+      const res = await apiFetch<{ shopSlug?: string; error?: string; field?: string }>(
         "/v1/auth/register/seller",
         {
           method: "POST",
@@ -119,7 +140,10 @@ export default function SellerRegistrationPage() {
       );
 
       if (!res.ok) {
-        setError(res.data?.error || t.errorGeneric);
+        const message = res.data?.error || t.errorGeneric;
+        const field = res.data?.field;
+        if (field && focusField(field)) setFieldErrors({ [field]: message });
+        else setError(message);
         return;
       }
 
@@ -141,7 +165,7 @@ export default function SellerRegistrationPage() {
         <CardContent className="flex flex-col items-center gap-4 py-10">
           <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
           <p className="text-sm text-muted-foreground text-center">
-            {tFill(t.welcome, { firstName: displayName.split(" ")[0] })}
+            {tFill(t.welcome, { firstName: displayName.trim().split(" ")[0] })}
           </p>
         </CardContent>
       </Card>
@@ -212,27 +236,47 @@ export default function SellerRegistrationPage() {
               describedby vilket gjorde att skärmläsaren aldrig hörde
               hjälptexterna. */}
           <FormField
+            id="displayName"
+            error={fieldErrors.displayName}
             label={t.displayName}
             description={t.displayNameDescription}
             required
           >
             <Input
               placeholder={t.displayNamePlaceholder}
+              maxLength={MAX_NAME_LENGTH}
               autoComplete="name"
+              className={cn(fieldErrors.displayName && INVALID_FIELD)}
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
-          </FormField>
-          <FormField label={t.email} description={t.emailDescription} required>
-            <Input
-              type="email"
-              placeholder={t.emailPlaceholder}
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                clearFieldError("displayName");
+              }}
             />
           </FormField>
           <FormField
+            id="email"
+            error={fieldErrors.email}
+            label={t.email}
+            description={t.emailDescription}
+            required
+          >
+            <Input
+              type="email"
+              placeholder={t.emailPlaceholder}
+              maxLength={MAX_EMAIL_LENGTH}
+              autoComplete="email"
+              className={cn(fieldErrors.email && INVALID_FIELD)}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
+            />
+          </FormField>
+          <FormField
+            id="password"
+            error={fieldErrors.password}
             label={t.password}
             description={tFill(t.passwordDescription, {
               minLength: MIN_PASSWORD_LENGTH,
@@ -244,11 +288,17 @@ export default function SellerRegistrationPage() {
                 minLength: MIN_PASSWORD_LENGTH,
               })}
               autoComplete="new-password"
+              className={cn(fieldErrors.password && INVALID_FIELD)}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearFieldError("password");
+              }}
             />
           </FormField>
           <FormField
+            id="birthYear"
+            error={fieldErrors.birthYear}
             label={t.birthYear}
             description={tFill(t.birthYearDescription, {
               age: GUARDIAN_CONSENT_AGE,
@@ -261,10 +311,12 @@ export default function SellerRegistrationPage() {
               placeholder={t.birthYearPlaceholder}
               maxLength={4}
               autoComplete="bday-year"
+              className={cn(fieldErrors.birthYear && INVALID_FIELD)}
               value={birthYear}
-              onChange={(e) =>
-                setBirthYear(e.target.value.replace(/\D/g, "").slice(0, 4))
-              }
+              onChange={(e) => {
+                setBirthYear(e.target.value.replace(/\D/g, "").slice(0, 4));
+                clearFieldError("birthYear");
+              }}
             />
           </FormField>
 
@@ -276,29 +328,55 @@ export default function SellerRegistrationPage() {
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t.guardianBody}
               </p>
-              <FormField label={t.guardianName} required>
+              <FormField
+                id="guardianName"
+                error={fieldErrors.guardianName}
+                label={t.guardianName}
+                required
+              >
                 <Input
                   placeholder={t.guardianNamePlaceholder}
+                  maxLength={MAX_NAME_LENGTH}
+                  className={cn(fieldErrors.guardianName && INVALID_FIELD)}
                   value={guardianName}
-                  onChange={(e) => setGuardianName(e.target.value)}
+                  onChange={(e) => {
+                    setGuardianName(e.target.value);
+                    clearFieldError("guardianName");
+                  }}
                 />
               </FormField>
-              <FormField label={t.guardianEmail} required>
+              <FormField
+                id="guardianEmail"
+                error={fieldErrors.guardianEmail}
+                label={t.guardianEmail}
+                required
+              >
                 <Input
                   type="email"
                   placeholder={t.guardianEmailPlaceholder}
+                  maxLength={MAX_EMAIL_LENGTH}
+                  className={cn(fieldErrors.guardianEmail && INVALID_FIELD)}
                   value={guardianEmail}
-                  onChange={(e) => setGuardianEmail(e.target.value)}
+                  onChange={(e) => {
+                    setGuardianEmail(e.target.value);
+                    clearFieldError("guardianEmail");
+                  }}
                 />
               </FormField>
             </div>
           )}
-          <FormField label={t.phone} description={t.phoneDescription}>
+          <FormField
+            id="phone"
+            error={fieldErrors.phone}
+            label={t.phone}
+            description={t.phoneDescription}
+          >
             <Input
               type="tel"
               placeholder={t.phonePlaceholder}
               autoComplete="tel"
               inputMode="tel"
+              maxLength={50}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
@@ -316,14 +394,7 @@ export default function SellerRegistrationPage() {
           <Button
             type="submit"
             className={GATE_PRIMARY_BTN}
-            disabled={
-              loading ||
-              !displayName ||
-              !email ||
-              password.length < MIN_PASSWORD_LENGTH ||
-              !validBirthYear ||
-              !guardianComplete
-            }
+            disabled={loading}
           >
             {loading ? (
               <>

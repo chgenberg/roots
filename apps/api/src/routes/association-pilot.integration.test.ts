@@ -453,22 +453,6 @@ describe.skipIf(!HAS_DB)("föreningens pilotflöde (integration)", () => {
         const res = await fx.json(path(), "PATCH", { name: "Efteråt" }, cookies.association);
         expect(res.status).toBe(409);
 
-        // De äldre tRPC-vägarna når inte heller en avslutad kampanj: ändring
-        // eller start hade öppnat kassan igen efter avräkningen.
-        const update = await fx.json(
-          "/trpc/campaigns.update",
-          "POST",
-          { json: { id: fx.ids.campaign, deliveryType: "DIRECT" } },
-          cookies.association
-        );
-        expect(update.status, `update ${status}`).not.toBe(200);
-        const activate = await fx.json(
-          "/trpc/campaigns.activate",
-          "POST",
-          { json: { id: fx.ids.campaign } },
-          cookies.association
-        );
-        expect(activate.status, `activate ${status}`).not.toBe(200);
         const [row] = await fx.db
           .select({ status: fx.schema.campaigns.status, deliveryType: fx.schema.campaigns.deliveryType })
           .from(fx.schema.campaigns)
@@ -476,18 +460,6 @@ describe.skipIf(!HAS_DB)("föreningens pilotflöde (integration)", () => {
         expect(row).toMatchObject({ status });
         expect(row?.deliveryType).not.toBe("DIRECT");
       }
-      // Kontroll av själva anropet: ett utkast går fortfarande att ändra den vägen.
-      await fx.db
-        .update(fx.schema.campaigns)
-        .set({ status: "DRAFT" })
-        .where(fx.eq(fx.schema.campaigns.id, fx.ids.campaign));
-      const draft = await fx.json(
-        "/trpc/campaigns.update",
-        "POST",
-        { json: { id: fx.ids.campaign, goalValue: 210 } },
-        cookies.association
-      );
-      expect(draft.status).toBe(200);
       await fx.db
         .update(fx.schema.campaigns)
         .set({ status: "ACTIVE" })

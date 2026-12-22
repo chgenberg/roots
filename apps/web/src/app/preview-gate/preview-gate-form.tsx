@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Lock } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { safeInternalPath } from "@/lib/safe-next";
 import { InterestFlow } from "@/components/interest-flow";
 import { preview } from "@/i18n/dictionaries/preview";
 import { useLocale } from "@/i18n/locale-context";
@@ -31,16 +32,12 @@ const FIELD_CLASS =
  * sees it. The browser's own pathname is therefore the reliable signal, and
  * the param is only a fallback for someone opening /preview-gate directly.
  *
- * Only same-origin absolute paths are accepted; a protocol-relative "//evil"
- * would otherwise turn the unlock into an open redirect.
+ * Only same-origin paths are accepted, see `safeInternalPath`.
  */
 function resolveNextPath(param: string | null): string {
-  if (typeof window !== "undefined") {
-    const { pathname, search } = window.location;
-    if (!pathname.startsWith("/preview-gate")) return pathname + search;
-  }
-  if (param && param.startsWith("/") && !param.startsWith("//")) return param;
-  return "/";
+  const { pathname, search, origin } = window.location;
+  const wanted = pathname.startsWith("/preview-gate") ? param : pathname + search;
+  return safeInternalPath(wanted, origin) ?? "/";
 }
 
 export function PreviewGateForm() {

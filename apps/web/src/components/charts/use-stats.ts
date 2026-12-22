@@ -22,6 +22,12 @@ export interface StatsResponse {
     units?: number;
   }>;
   goalOre: number;
+  /** "campaign" betyder att laget saknar eget mål och föreningens visas. */
+  goalSource?: "team" | "campaign" | null;
+  /** Bara laget: målet när det är satt i antal paket. */
+  packageGoal?: { goal: number; current: number } | null;
+  /** Bara säljaren: topplistan visar sålt före delåterbetalningar. */
+  hasPartialRefunds?: boolean;
   currentOre: number;
   totals: { salesOre: number; orders: number; avgOrderOre: number };
   periodStart: string;

@@ -164,7 +164,9 @@ export default function NotificationBell() {
           id="notification-bell-popover"
           role="dialog"
           aria-label={c.notifications}
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border bg-background shadow-xl"
+          // På telefon fästs rutan mot skärmens kanter: klockan står inte längst
+          // till höger, så en ruta som utgår från den hamnar delvis utanför.
+          className="fixed inset-x-3 z-50 mt-2 origin-top-right rounded-xl border bg-background shadow-xl sm:absolute sm:left-auto sm:right-0 sm:w-80"
         >
           <div className="flex items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2">

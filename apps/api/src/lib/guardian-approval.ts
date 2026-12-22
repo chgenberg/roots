@@ -12,7 +12,7 @@ import {
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import { GUARDIAN_CONSENT_VERSION, resolveCanonicalSiteUrl } from "@roots/contracts";
+import { GUARDIAN_CONSENT_VERSION, isValidEmail, nameProblem, resolveCanonicalSiteUrl } from "@roots/contracts";
 import { db } from "@roots/db";
 import { guardianApprovals, organizations, sellers, teams, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
@@ -82,15 +82,8 @@ export function guardianInputError(input: {
   email?: string;
 }): "enterGuardianName" | "enterGuardianEmail" | null {
   const { name, email } = input;
-  if (name !== undefined && (name.length < 2 || name.length > 255)) {
-    return "enterGuardianName";
-  }
-  if (
-    email !== undefined &&
-    (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-  ) {
-    return "enterGuardianEmail";
-  }
+  if (name !== undefined && nameProblem(name)) return "enterGuardianName";
+  if (email !== undefined && !isValidEmail(email)) return "enterGuardianEmail";
   return null;
 }
 
@@ -488,6 +481,8 @@ export type SellerGuardianStatus = {
   guardianName: string | null;
   guardianEmailMasked: string | null;
   lastSentAt: string | null;
+  /** Den senast mejlade länken har gått ut, så säljaren måste skicka en ny. */
+  linkExpired: boolean;
   waitingForOrgApproval: boolean;
 };
 
@@ -512,11 +507,12 @@ export async function sellerGuardianStatus(userId: string): Promise<SellerGuardi
       guardianName: null,
       guardianEmailMasked: null,
       lastSentAt: null,
+      linkExpired: false,
       waitingForOrgApproval: false,
     };
   }
   const [latest] = await db
-    .select({ sentAt: guardianApprovals.sentAt })
+    .select({ sentAt: guardianApprovals.sentAt, expiresAt: guardianApprovals.expiresAt })
     .from(guardianApprovals)
     .where(and(eq(guardianApprovals.userId, userId), isNull(guardianApprovals.supersededAt)))
     .orderBy(desc(guardianApprovals.createdAt))
@@ -526,9 +522,22 @@ export async function sellerGuardianStatus(userId: string): Promise<SellerGuardi
     guardianName: user.guardianName,
     guardianEmailMasked: maskEmail(user.guardianEmail),
     lastSentAt: latest?.sentAt ? latest.sentAt.toISOString() : null,
+    linkExpired:
+      status === "PENDING" &&
+      Boolean(latest?.sentAt && latest.expiresAt && latest.expiresAt.getTime() <= Date.now()),
     waitingForOrgApproval:
       status === "PENDING" && !(await isOrgApprovedForPublicSales(user.orgId)),
   };
+}
+
+/** Är det här en annan adress än den vårdnadshavaren har nu? */
+export async function isNewGuardianEmail(userId: string, email: string): Promise<boolean> {
+  const [user] = await db
+    .select({ guardianEmail: users.guardianEmail })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return Boolean(user) && user!.guardianEmail !== email;
 }
 
 export type ResendResult = { ok: true; sent: boolean } | { ok: false; error: "notPending" };

@@ -126,10 +126,10 @@ export const portalShared = {
     revenue: "Intäkter",
     pipeline: "Pipeline",
     days: "dagar",
-    perUnit: "kr / st",
+    perUnit: "/ st",
     kr: "kr",
     networkError: "Nätverksfel. Försök igen.",
-    permissionDenied: "Behörighet saknas — kräver INTERNAL_ADMIN.",
+    permissionDenied: "Bara Roots administratörer har tillgång till det här.",
     networkServer: "Nätverksfel. Kunde inte kontakta servern.",
     demoData: "Demo-data",
     liveData: "Live",
@@ -262,10 +262,10 @@ export const portalShared = {
     revenue: "Revenue",
     pipeline: "Pipeline",
     days: "days",
-    perUnit: "SEK each",
+    perUnit: "each",
     kr: "SEK",
     networkError: "Network error. Please try again.",
-    permissionDenied: "Permission denied — INTERNAL_ADMIN required.",
+    permissionDenied: "Only Roots administrators have access to this.",
     networkServer: "Network error. Could not reach the server.",
     demoData: "Demo data",
     liveData: "Live",
@@ -285,7 +285,7 @@ export const portalPages = {
         "Kunde inte hämta översikten. Siffrorna nedan kan vara ofullständiga.",
       activeMembers: "Aktiva medlemmar",
       ordersThisMonth: "Beställningar denna månad",
-      revenueToClub: "Intäkter till klubben",
+      revenueToClub: "Intäkter till föreningen",
       nextDelivery: "Nästa leverans",
       recentActivity: "Senaste aktivitet",
       noActivity: "Ingen aktivitet ännu.",
@@ -368,6 +368,9 @@ export const portalPages = {
       approveConfirm: "Ja, godkänn",
       payoutPENDING: "Väntar",
       payoutINVOICED: "Fakturerad",
+      payoutOVERPAID: "för mycket utbetalt",
+      payoutUNDERPAID: "kvar att betala ut",
+      payoutBALANCED: "Tar ut varandra, kvittera",
       typeforening: "Förening",
       typelag: "Lag",
       typegrundskola: "Grundskola",
@@ -454,6 +457,9 @@ export const portalPages = {
       approveConfirm: "Yes, approve",
       payoutPENDING: "Waiting",
       payoutINVOICED: "Invoiced",
+      payoutOVERPAID: "paid too much",
+      payoutUNDERPAID: "left to pay out",
+      payoutBALANCED: "Cancels out, mark as handled",
       typeforening: "Club",
       typelag: "Team",
       typegrundskola: "Primary school",
@@ -635,6 +641,7 @@ export const portalPages = {
       loadError: "Kunde inte hämta medlemslistan.",
       activeMembers: "Aktiva medlemmar",
       pendingInvites: "Väntande inbjudningar",
+      invited: "Inbjuden",
       newThisMonth: "Nya denna månad",
       searchPlaceholder: "Sök medlem...",
       colName: "Namn",
@@ -667,6 +674,7 @@ export const portalPages = {
       loadError: "Could not load the member list.",
       activeMembers: "Active members",
       pendingInvites: "Pending invitations",
+      invited: "Invited",
       newThisMonth: "New this month",
       searchPlaceholder: "Search members...",
       colName: "Name",
@@ -789,7 +797,7 @@ export const portalPages = {
       fallbackError:
         "Något gick fel. Försök igen eller kontakta hej@roots.nu.",
       welcomeClub:
-        "Hej {name}! Jag kan hjälpa dig med beställningar, leveranser och hur föreningen får del av intäkten. Vad funderar du på?",
+        "Hej {name}! Jag kan hjälpa dig med föreningsförsäljningen, leveranser och hur föreningen får sin andel. Vad funderar du på?",
       welcomeSales:
         "Hej {name}! Jag kan hjälpa med pitch, invändningshantering och hur portalens pipeline-flöde fungerar. Vad vill du veta?",
       welcomeAssociation:
@@ -849,7 +857,7 @@ export const portalPages = {
       fallbackError:
         "Something went wrong. Please try again or contact hej@roots.nu.",
       welcomeClub:
-        "Hi {name}! I can help with orders, deliveries and how your club earns its share. What would you like to know?",
+        "Hi {name}! I can help with your club's fundraising sale, deliveries and how the club earns its share. What would you like to know?",
       welcomeSales:
         "Hi {name}! I can help with pitching, handling objections and how the portal pipeline works. What do you need?",
       welcomeAssociation:
@@ -908,6 +916,7 @@ export const portalPages = {
       roleClubDesc:
         "Föreningsmedlem med tillgång till klubbportalen.",
       roleSeller: "Säljare",
+      roleSalesAdmin: "Säljchef",
       roleSellerDesc:
         "Säljrepresentant med tillgång till säljportalen.",
       roleAdmin: "Admin",
@@ -915,7 +924,7 @@ export const portalPages = {
       notifications: "Aviseringar",
       emailNotices: "E-postaviseringar",
       emailNoticesBody:
-        "Vi mejlar din kontoadress när något gäller ditt konto, till exempel inbjudningar, byte av lösenord och utbetalningar. Det går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra något.",
+        "Vi mejlar din kontoadress när något gäller ditt konto, till exempel inbjudningar, glömt lösenord och utbetalningar. Det går inte att stänga av i dagsläget — mejla hej@roots.nu om du vill ändra något.",
       deliveryNotices: "Leveransnotiser",
       deliveryNoticesBody:
         "Köparen får ett kvitto med en länk till sin ordersida när betalningen har gått igenom. När en order skickas eller levereras går det inget mejl; läget syns på ordersidan.",
@@ -971,13 +980,14 @@ export const portalPages = {
       roleClub: "Club",
       roleClubDesc: "Club member with access to the club portal.",
       roleSeller: "Seller",
+      roleSalesAdmin: "Sales manager",
       roleSellerDesc: "Sales representative with access to the sales portal.",
       roleAdmin: "Admin",
       roleAdminDesc: "Internal administrator with full access.",
       notifications: "Notifications",
       emailNotices: "Email notifications",
       emailNoticesBody:
-        "We email your account address when something concerns your account, such as invitations, password changes and payouts. This cannot be turned off yet — email hej@roots.nu if you want to change anything.",
+        "We email your account address when something concerns your account, such as invitations, forgotten passwords and payouts. This cannot be turned off yet — email hej@roots.nu if you want to change anything.",
       deliveryNotices: "Delivery notices",
       deliveryNoticesBody:
         "The buyer gets a receipt with a link to their order page once the payment has gone through. No email is sent when an order ships or is delivered; the status shows on the order page.",
@@ -1224,6 +1234,13 @@ export const portalPages = {
       refundedPart: "Återbetalt {amount}",
       selectAll: "Markera alla",
       selectOk: "Markera alla som stämmer",
+      selectOkOldest: "Markera de {max} äldsta som stämmer",
+      shownOldest:
+        "Visar {shown} av {total} ordrar. Resten kommer fram när de här är hanterade. Du kan också välja dag eller försäljning.",
+      shownLatest:
+        "Visar de {shown} senaste av {total} ordrar. Sök, eller välj dag eller försäljning, för att hitta äldre.",
+      emptyFiltered: "Inga ordrar för den valda dagen eller försäljningen.",
+      showAll: "Visa alla",
       selectNone: "Avmarkera",
       selected: "{count} markerade",
       reconcile: "Stäm av mot Stripe",
@@ -1260,6 +1277,7 @@ export const portalPages = {
       shipDone: "{count} ordrar markerade som skickade.",
       shipSkipped: "{count} hoppades över (redan skickade, återbetalda eller ändrade).",
       shipFail: "Kunde inte markera som skickade.",
+      shipPartly: "Resten kunde inte markeras. Försök igen med dem som är kvar i listan.",
       rcNone: "Inte avstämd",
       rcOK: "Stämmer",
       rcPARTLY_REFUNDED: "Delvis återbetald",
@@ -1309,6 +1327,13 @@ export const portalPages = {
       refundedPart: "Refunded {amount}",
       selectAll: "Select all",
       selectOk: "Select all that reconcile",
+      selectOkOldest: "Select the {max} oldest that reconcile",
+      shownOldest:
+        "Showing {shown} of {total} orders. The rest appear once these are handled. You can also choose a day or a sale.",
+      shownLatest:
+        "Showing the latest {shown} of {total} orders. Search, or choose a day or a sale, to find older ones.",
+      emptyFiltered: "No orders for the chosen day or sale.",
+      showAll: "Show all",
       selectNone: "Clear",
       selected: "{count} selected",
       reconcile: "Reconcile against Stripe",
@@ -1345,6 +1370,7 @@ export const portalPages = {
       shipDone: "{count} orders marked as shipped.",
       shipSkipped: "{count} were skipped (already shipped, refunded or changed).",
       shipFail: "Could not mark as shipped.",
+      shipPartly: "The rest could not be marked. Try again with those left in the list.",
       rcNone: "Not reconciled",
       rcOK: "Reconciled",
       rcPARTLY_REFUNDED: "Partially refunded",
@@ -1499,6 +1525,11 @@ export const portalPages = {
       colStatus: "Status",
       colLastOrder: "Senaste order",
       colRevenue: "Försäljning",
+      colApproval: "Godkännande",
+      approval: { APPROVED: "Godkänd", PENDING: "Väntar", REJECTED: "Avvisad" },
+      orgNumber: "Org.nr",
+      showing: "Visar {shown} av {total}",
+      showMore: "Visa fler",
     },
     en: {
       title: "Clubs",
@@ -1520,6 +1551,11 @@ export const portalPages = {
       colStatus: "Status",
       colLastOrder: "Last order",
       colRevenue: "Sales",
+      colApproval: "Approval",
+      approval: { APPROVED: "Approved", PENDING: "Waiting", REJECTED: "Rejected" },
+      orgNumber: "Org. no.",
+      showing: "Showing {shown} of {total}",
+      showMore: "Show more",
     },
   },
 
@@ -1651,7 +1687,7 @@ export const portalPages = {
       last12: "Senaste 12 mån",
       revenueEmpty:
         "Ingen omsättningshistorik ännu. Diagrammet fylls i automatiskt när ni får era första betalda ordrar.",
-      topProducts: "Toppprodukter",
+      topProducts: "Topprodukter",
       topProductsEmpty:
         "Listan fylls på när ni har fått ordrar de senaste 90 dagarna.",
       soldUnits: "{count} sålda enheter",
@@ -1704,9 +1740,25 @@ export const portalPages = {
       contacts: "Kontaktpersoner",
       nameMissing: "Namn saknas",
       noContacts: "Ingen kontaktperson kopplad.",
+      contactsHidden: "Demokontot ser inte kontaktpersonerna.",
       approvedToast:
         "Föreningen är godkänd och kan ta emot betalningar.",
-      revokedToast: "Godkännandet har återkallats.",
+      approveTitle: "Godkänn {name}?",
+      approveBody:
+        "Föreningen kan då ta emot betalningar direkt. Kampanjen startar, och lagledarna och föreningen får mejl. Det går inte att ångra i portalen.",
+      approveWarnings: "Kontrollera det här först",
+      approveNoNumber: "Organisationsnummer saknas.",
+      approveDuplicate:
+        "Finns föreningen redan? Då kan den få två konton, två butiker och två utbetalningar. Hör av dig till föreningen om du är osäker.",
+      approveConfirm: "Ja, godkänn",
+      approveAnyway: "Godkänn ändå",
+      mailWarning: "{name} är godkänd, men alla mejl gick inte iväg:",
+      mailInvites: "Inbjudningar till lagledare: {count} st. Föreningen kan skicka dem igen under Hantera lag.",
+      mailClub: "Beskedet till föreningen om att den är godkänd. Hör av dig själv: {contact}.",
+      mailUnknown:
+        "Något gick fel efter godkännandet. Kontrollera att kampanjen har startat och hör av dig till föreningen: {contact}.",
+      mailWarningClose: "Stäng",
+      noContactKnown: "kontaktperson saknas",
       updateFail: "Kunde inte uppdatera föreningen.",
     },
     en: {
@@ -1724,9 +1776,25 @@ export const portalPages = {
       contacts: "Contacts",
       nameMissing: "Name missing",
       noContacts: "No contact linked.",
+      contactsHidden: "The demo account does not see the contacts.",
       approvedToast:
         "The club is approved and can accept payments.",
-      revokedToast: "Approval has been revoked.",
+      approveTitle: "Approve {name}?",
+      approveBody:
+        "The club can then accept payments at once. The campaign starts, and the team leaders and the club are emailed. This cannot be undone in the portal.",
+      approveWarnings: "Check this first",
+      approveNoNumber: "The company registration number is missing.",
+      approveDuplicate:
+        "Does the club already exist? Then it could end up with two accounts, two shops and two payouts. Contact the club if you are unsure.",
+      approveConfirm: "Yes, approve",
+      approveAnyway: "Approve anyway",
+      mailWarning: "{name} is approved, but not every email went out:",
+      mailInvites: "Invitations to team leaders: {count}. The club can send them again under Manage teams.",
+      mailClub: "The notice to the club that it is approved. Contact them yourself: {contact}.",
+      mailUnknown:
+        "Something went wrong after the approval. Check that the campaign has started and contact the club: {contact}.",
+      mailWarningClose: "Close",
+      noContactKnown: "no contact person",
       updateFail: "Could not update the club.",
     },
   },
@@ -1750,8 +1818,18 @@ export const portalPages = {
       paymentRef: "Betalningsreferens",
       paymentRefPlaceholder: "t.ex. SEB 2026-08-07 / OCR",
       markPaid: "Markera utbetald",
-      confirmPaid:
-        "Markera utbetalningen som betald? Det går inte att ångra härifrån.",
+      confirmPaid: "Markera utbetalningen som betald?",
+      confirmClub: "Förening",
+      confirmTeam: "Lag",
+      confirmAmount: "Belopp",
+      confirmFinal: "Det går inte att ångra härifrån.",
+      alreadyPaid:
+        "Utbetalningen till {club} ({team}, {amount}) var redan markerad som betald {date}, med referensen ”{reference}”. Betala inte en gång till. Har du redan fört över pengarna: kontrollera med banken att de inte gått iväg två gånger. Din referens sparades inte.",
+      noAnswer:
+        "Vi fick inget svar från servern och vet inte om det sparades. Kontrollera läget i listan innan du försöker igen.",
+      nothingToPay: "Inget att betala ({count})",
+      nothingToPayHint: "Lagets ordrar är återbetalda, så det finns inga pengar att föra över.",
+      paidShown: "Visar {shown} av {total}: de som behöver hanteras och de senast betalda.",
       refRequired: "Ange betalningsreferens först.",
       markFail: "Kunde inte markera som utbetald.",
       markOk: "Utbetalningen är markerad som betald.",
@@ -1759,10 +1837,14 @@ export const portalPages = {
       reviewTitle: "Återbetalning efter utbetalning",
       reviewBody:
         "En order har återbetalats eller avbokats efter att utbetalningen fakturerades eller betalades. Utbetalningen har inte ändrats.",
+      reviewPaid: "Utbetalt belopp {paid}.",
+      reviewSettled: "Inklusive det som redan är hanterat: {baseline}.",
       reviewNumbers:
-        "Låst belopp {paid}. Rätt belopp i dag {correct}. Mellanskillnad {over}.",
-      reviewOutstanding:
-        "Varav {settled} redan är hanterat. Kvar att reglera: {outstanding}.",
+        "Rätt belopp i dag {correct}. Föreningen har fått {amount} för mycket.",
+      reviewBalancedTitle: "Ändringar efter utbetalning",
+      reviewBalancedBody:
+        "Ordrar har ändrats efter utbetalningen, men ändringarna tar ut varandra. Ingenting behöver betalas.",
+      reviewBalancedNumbers: "Rätt belopp i dag {correct}. Inget kvar att reglera.",
       reviewNoteLabel: "Hur har det reglerats?",
       reviewNotePlaceholder: "T.ex. dras av på nästa utbetalning, avstämt med kassören",
       reviewResolve: "Markera som hanterad",
@@ -1776,16 +1858,14 @@ export const portalPages = {
       reviewLateBody:
         "En order betalades efter att utbetalningen fakturerades eller betalades. Utbetalningen har inte ändrats.",
       reviewLateNumbers:
-        "Utbetalt belopp {paid}. Rätt belopp i dag {correct}. Föreningen har {under} kvar att få.",
-      reviewLateOutstanding:
-        "Varav {settled} redan är hanterat. Kvar att betala ut: {outstanding}.",
+        "Rätt belopp i dag {correct}. Föreningen har {amount} kvar att få.",
       markPaidNoBank:
         "Föreningen har inga bankuppgifter. Lägg in dem här ovanför, eller be föreningen göra det under Inställningar, innan utbetalningen markeras som betald.",
       markPaidBankUnknown:
         "Bankuppgifterna gick inte att hämta. Ladda om sidan innan du markerar utbetalningen som betald.",
       bankLoadFailed: "Bankuppgifterna gick inte att hämta. Ladda om sidan.",
       campaignsRedacted:
-        "{count} kampanjer väntar på avslut eller avräkning. Demokontot ser inte föreningar eller belopp.",
+        "{count} kampanjer väntar på avslut eller avräkning. Demokontot ser inte vilka kampanjer det gäller, och inte föreningarnas bankuppgifter.",
     },
     en: {
       title: "Payouts",
@@ -1805,8 +1885,18 @@ export const portalPages = {
       paymentRef: "Payment reference",
       paymentRefPlaceholder: "e.g. SEB 2026-08-07 / OCR",
       markPaid: "Mark as paid out",
-      confirmPaid:
-        "Mark this payout as paid? This cannot be undone from here.",
+      confirmPaid: "Mark this payout as paid?",
+      confirmClub: "Club",
+      confirmTeam: "Team",
+      confirmAmount: "Amount",
+      confirmFinal: "This cannot be undone from here.",
+      alreadyPaid:
+        "The payout to {club} ({team}, {amount}) was already marked as paid on {date}, with the reference “{reference}”. Do not pay it again. If you have already transferred the money, check with the bank that it has not gone out twice. Your reference was not saved.",
+      noAnswer:
+        "We got no answer from the server and do not know whether it was saved. Check the list before trying again.",
+      nothingToPay: "Nothing to pay ({count})",
+      nothingToPayHint: "The team's orders are refunded, so there is no money to transfer.",
+      paidShown: "Showing {shown} of {total}: those that need handling and the most recently paid.",
       refRequired: "Enter a payment reference first.",
       markFail: "Could not mark as paid out.",
       markOk: "Payout marked as paid.",
@@ -1814,10 +1904,14 @@ export const portalPages = {
       reviewTitle: "Refund after payout",
       reviewBody:
         "An order was refunded or cancelled after the payout was invoiced or paid. The payout has not been changed.",
+      reviewPaid: "Amount paid out {paid}.",
+      reviewSettled: "Including what is already handled: {baseline}.",
       reviewNumbers:
-        "Locked amount {paid}. Correct amount today {correct}. Difference {over}.",
-      reviewOutstanding:
-        "Of which {settled} is already handled. Left to settle: {outstanding}.",
+        "Correct amount today {correct}. The club has received {amount} too much.",
+      reviewBalancedTitle: "Changes after payout",
+      reviewBalancedBody:
+        "Orders changed after the payout, but the changes cancel each other out. Nothing needs to be paid.",
+      reviewBalancedNumbers: "Correct amount today {correct}. Nothing left to settle.",
       reviewNoteLabel: "How was it settled?",
       reviewNotePlaceholder: "E.g. deducted from the next payout, agreed with the treasurer",
       reviewResolve: "Mark as handled",
@@ -1831,16 +1925,14 @@ export const portalPages = {
       reviewLateBody:
         "An order was paid after the payout was invoiced or paid. The payout has not been changed.",
       reviewLateNumbers:
-        "Amount paid out {paid}. Correct amount today {correct}. The club has {under} left to receive.",
-      reviewLateOutstanding:
-        "Of which {settled} is already handled. Left to pay out: {outstanding}.",
+        "Correct amount today {correct}. The club has {amount} left to receive.",
       markPaidNoBank:
         "The club has no bank details. Add them above, or ask the club to do it under Settings, before the payout is marked as paid.",
       markPaidBankUnknown:
         "The bank details could not be loaded. Reload the page before marking the payout as paid.",
       bankLoadFailed: "The bank details could not be loaded. Reload the page.",
       campaignsRedacted:
-        "{count} campaigns are waiting to be ended or settled. The demo account does not see clubs or amounts.",
+        "{count} campaigns are waiting to be ended or settled. The demo account does not see which campaigns they are, or the clubs' bank details.",
     },
   },
 
@@ -1953,7 +2045,7 @@ export const portalPages = {
         "Ringen, kartan och tavlan. Agenten är dirigent — du utbildar de anställda.",
       loadError: "Kunde inte hämta tavlan.",
       loading: "Hämtar tavlan…",
-      permissionDenied: "Behörighet saknas — kräver INTERNAL_ADMIN.",
+      permissionDenied: "Bara Roots administratörer har tillgång till det här.",
       lastPulse: "Senaste puls",
       neverRun: "Ingen puls ännu",
       memory: "Minne",
@@ -1984,7 +2076,7 @@ export const portalPages = {
         "Ring, map and board. The agent conducts — you train the desks.",
       loadError: "Could not load the board.",
       loading: "Loading the board…",
-      permissionDenied: "Permission denied — INTERNAL_ADMIN required.",
+      permissionDenied: "Only Roots administrators have access to this.",
       lastPulse: "Last pulse",
       neverRun: "No pulse yet",
       memory: "Memory",
@@ -2015,7 +2107,7 @@ export const portalPages = {
     sv: {
       title: "Audit-log",
       subtitle:
-        "Read-only händelsehistorik för ISAE/SOC-uppföljning. Endast INTERNAL_ADMIN har åtkomst.",
+        "Read-only händelsehistorik för ISAE/SOC-uppföljning. Bara Roots administratörer har tillgång.",
       eventsCount: "{count} händelser",
       filter: "Filter",
       activeFilters: "{count} aktiva",
@@ -2038,7 +2130,7 @@ export const portalPages = {
     en: {
       title: "Audit log",
       subtitle:
-        "Read-only event history for ISAE/SOC follow-up. INTERNAL_ADMIN access only.",
+        "Read-only event history for ISAE/SOC follow-up. Only Roots administrators have access.",
       eventsCount: "{count} events",
       filter: "Filter",
       activeFilters: "{count} active",
@@ -2131,10 +2223,10 @@ export const portalPages = {
       loadingProducts: "Hämtar produktkatalog…",
       decreaseAria: "Minska {name}",
       increaseAria: "Öka {name}",
-      sendNow: "Skicka direkt (annars sparas som utkast)",
+      sendNow: "Markera som skickad. Offerten mejlas inte härifrån, skicka den själv.",
       totalSum: "Totalsumma",
       creating: "Skapar…",
-      sendQuote: "Skicka offert",
+      sendQuote: "Spara som skickad",
       saveDraft: "Spara utkast",
     },
     en: {
@@ -2153,10 +2245,10 @@ export const portalPages = {
       loadingProducts: "Loading product catalogue…",
       decreaseAria: "Decrease {name}",
       increaseAria: "Increase {name}",
-      sendNow: "Send now (otherwise saved as draft)",
+      sendNow: "Mark as sent. The quote is not emailed from here, send it yourself.",
       totalSum: "Total",
       creating: "Creating…",
-      sendQuote: "Send quote",
+      sendQuote: "Save as sent",
       saveDraft: "Save draft",
     },
   },
@@ -2177,6 +2269,10 @@ export const portalPages = {
       created: "Skapad",
       validUntil: "Giltig t.o.m.",
       owner: "Ansvarig",
+      ownerSelect: "Ansvarig säljare",
+      ownerNone: "Ingen än",
+      ownerHint: "Den valda säljaren ser leadet i sin pipeline.",
+      ownerSaveFail: "Kunde inte spara ansvarig säljare.",
       demoReadonly:
         "Demokontot visar affärerna men kan inte ändra dem.",
       moveToStage: "Flytta till steg",
@@ -2224,6 +2320,10 @@ export const portalPages = {
       created: "Created",
       validUntil: "Valid until",
       owner: "Owner",
+      ownerSelect: "Responsible sales person",
+      ownerNone: "No one yet",
+      ownerHint: "The chosen sales person sees the lead in their pipeline.",
+      ownerSaveFail: "Could not save the responsible sales person.",
       demoReadonly:
         "The demo account shows deals but cannot change them.",
       moveToStage: "Move to stage",
@@ -2284,6 +2384,11 @@ export const portalPages = {
       continue: "Fortsätt",
       cancel: "Avbryt",
       switchApp: "Byt till en ny app",
+      turnOff: "Stäng av tvåfaktor",
+      turnOffIntro:
+        "Ange ditt lösenord och en kod från appen. Sedan räcker det med e-post och lösenord för att logga in.",
+      turnedOff: "Tvåfaktor är avstängd.",
+      turnOffFail: "Kunde inte stänga av tvåfaktor.",
       scanIntro:
         "Skanna koden med Google Authenticator, 1Password, Authy eller en annan app. Ange sedan den sexsiffriga koden appen visar.",
       qrAlt: "QR-kod för att registrera tvåfaktor",
@@ -2324,6 +2429,11 @@ export const portalPages = {
       continue: "Continue",
       cancel: "Cancel",
       switchApp: "Switch to a new app",
+      turnOff: "Turn off two-factor",
+      turnOffIntro:
+        "Enter your password and a code from the app. After that your email and password are enough to sign in.",
+      turnedOff: "Two-factor is turned off.",
+      turnOffFail: "Could not turn off two-factor.",
       scanIntro:
         "Scan the code with Google Authenticator, 1Password, Authy or another app. Then enter the six-digit code the app shows.",
       qrAlt: "QR code to register two-factor authentication",

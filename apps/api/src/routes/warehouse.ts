@@ -21,7 +21,7 @@ import type { Context } from "hono";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "@roots/db";
-import { campaigns, customerOrders, warehouseBatches } from "@roots/db/schema";
+import { campaigns, customerOrders, organizations, warehouseBatches } from "@roots/db/schema";
 import { isDemoSession } from "../lib/session";
 import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
@@ -59,6 +59,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * delas upp av klienten.
  */
 const MAX_ORDERS_PER_REQUEST = 100;
+/** Så många rader visas i listan. Svaret säger hur många som finns. */
+const LIST_LIMIT = 500;
 
 /** Betald och ännu inte skickad från lagret. */
 const OPEN_STATUSES: Array<"PAID" | "CONFIRMED"> = ["PAID", "CONFIRMED"];
@@ -166,13 +168,14 @@ warehouseAdmin.get("/orders", async (c) => {
     }
 
     const orders = await loadWarehouseOrders(and(...filters), {
-      limit: 500,
+      limit: LIST_LIMIT,
       orderBy:
         view === "queue"
           ? // Säljperiodens ordrar först, sedan äldst betald först.
             [desc(customerOrders.countsTowardStats), asc(paidMoment)]
           : view === "sent"
-            ? [desc(customerOrders.sentToWarehouseAt)]
+            ? // Äldst först: räcker inte listan till är det de som legat längst som syns.
+              [asc(customerOrders.sentToWarehouseAt), asc(paidMoment)]
             : [desc(customerOrders.createdAt)],
     });
 
@@ -183,17 +186,28 @@ warehouseAdmin.get("/orders", async (c) => {
         sent: sql<number>`COUNT(*) FILTER (WHERE ${atWarehouse})`,
       })
       .from(customerOrders);
+    const [matching] =
+      orders.length < LIST_LIMIT
+        ? [{ total: orders.length }]
+        : await db
+            .select({ total: sql<number>`COUNT(*)` })
+            .from(customerOrders)
+            .where(and(...filters));
+    // Föreningens namn följer med: försäljningarna heter ofta likadant.
+    const orgName = sql<string>`COALESCE(${organizations.displayName}, ${organizations.name})`;
     const campaignRows = await db
       .select({
         id: campaigns.id,
         name: campaigns.name,
+        orgName,
         orders: sql<number>`COUNT(*)`,
       })
       .from(customerOrders)
       .innerJoin(campaigns, eq(customerOrders.campaignId, campaigns.id))
+      .innerJoin(organizations, eq(campaigns.orgId, organizations.id))
       .where(view === "sent" ? atWarehouse : view === "all" ? undefined : inQueue)
-      .groupBy(campaigns.id, campaigns.name)
-      .orderBy(campaigns.name);
+      .groupBy(campaigns.id, campaigns.name, organizations.displayName, organizations.name)
+      .orderBy(orgName, campaigns.name);
 
     // Saknas adressen syns det redan i listan, så att föreningens
     // leveransadress kan läggas in innan plocklistan skickas.
@@ -208,6 +222,8 @@ warehouseAdmin.get("/orders", async (c) => {
     return c.json({
       view,
       orders: withAddressState,
+      /** Alla ordrar som matchar, även de som inte ryms i listan. */
+      total: Number(matching?.total ?? 0),
       counts: { queue: Number(counts?.queue ?? 0), sent: Number(counts?.sent ?? 0) },
       campaigns: campaignRows.map((r) => ({ ...r, orders: Number(r.orders) })),
     });

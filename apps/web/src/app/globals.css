@@ -59,10 +59,10 @@
   --color-brand-300: #D5CABF;   /* brandbook sand-light */
   --color-brand-400: #C1BF99;   /* brandbook olive (was warm grey) */
   --color-brand-500: #B2A491;   /* brandbook sand-medium */
-  --color-brand-600: #8B7E69;   /* mid sand-dark transition */
+  --color-brand-600: #7A6E5A;   /* mid sand-dark transition */
   --color-brand-700: #6D614D;   /* Roots-brun — primär accent */
   --color-brand-800: #5E5341;
-  --color-brand-900: #4A4134;
+  --color-brand-900: #3A3226;
   --color-brand-accent: #6D614D;
 
   /* ── Sekundärfärger (new tokens — additive) ──────────────────── */
@@ -77,7 +77,7 @@
   --color-background:           #FFFFFF;
   --color-foreground:           #5E5341;
   --color-muted:                #FAF6EF;
-  --color-muted-foreground:     #7F715B;
+  --color-muted-foreground:     #756853;
   --color-border:               #E5DDD2;
   --color-ring:                 #6D614D;
   --color-primary:              #6D614D;
@@ -86,9 +86,9 @@
   --color-secondary-foreground: #5E5341;
   --color-accent:               #F1EBE2;
   --color-accent-foreground:    #5E5341;
-  --color-destructive:          #C76A50;     /* terracotta-dark for AA contrast on white */
+  --color-destructive:          #A8503A;     /* terracotta-dark, AA även på sandytor */
   --color-destructive-foreground: #FFFFFF;
-  --color-success:              #6B794F;     /* forest */
+  --color-success:              #5F6D45;     /* forest, ett steg mörkare för liten text */
   --color-success-foreground:   #FFFFFF;
   --color-warning:              #ECD488;     /* sun */
   --color-warning-foreground:   #1D1D1B;
@@ -116,7 +116,7 @@
   --color-bg-primary:      #FFFFFF;
   --color-bg-subtle:       #FAF6EF;
   --color-signal:          #6B794F;
-  --color-error:           #C76A50;
+  --color-error:           #A8503A;
   --color-border-default:  #E5DDD2;
   --color-border-strong:   #D5CABF;
 

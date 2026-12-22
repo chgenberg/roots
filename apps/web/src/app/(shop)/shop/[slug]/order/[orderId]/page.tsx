@@ -14,7 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 
-import { publicSellerName } from "@roots/contracts";
+import { publicSellerName, vatOfGrossOre } from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
@@ -23,6 +23,12 @@ import { formatKrExact } from "@/lib/association-overview";
 import { shop } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
+import {
+  fetchFailure,
+  formatDayMonth,
+  supportedClubLine,
+  type FetchFailure,
+} from "@/lib/shop-ordering";
 
 const API_URL = getBrowserApiBase();
 
@@ -38,6 +44,10 @@ interface OrderData {
   createdAt: string;
   sellerName: string | null;
   shopSlug: string | null;
+  teamName?: string | null;
+  associationName?: string | null;
+  /** Lagets leveransdag vid samleverans, så länge den ligger framåt. */
+  deliveryDate?: string | null;
   items: Array<{ name: string; qty: number; unitPriceOre: number }>;
 }
 
@@ -85,7 +95,8 @@ function OrderStatusPageInner() {
 
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<"missing-token" | "other" | null>(null);
+  const [error, setError] = useState<FetchFailure | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,9 +105,20 @@ function OrderStatusPageInner() {
     // tills den slår om, i stället för att visa en fastfrusen status.
     const MAX_ATTEMPTS = 12;
     let attempts = 0;
+    let orderShown = false;
+    function pollAgain() {
+      if (attempts >= MAX_ATTEMPTS) return;
+      attempts += 1;
+      timer = setTimeout(load, 3000);
+    }
+    /** En order som redan visas får stå kvar om en senare kontroll missar. */
+    function failed(status: number | null) {
+      if (orderShown) pollAgain();
+      else setError(fetchFailure(status));
+    }
     async function load() {
       if (!viewToken) {
-        setError("missing-token");
+        setError("unauthorized");
         setLoading(false);
         return;
       }
@@ -107,17 +129,13 @@ function OrderStatusPageInner() {
           const data = await res.json();
           if (cancelled) return;
           setOrder(data);
-          const pending =
-            data.status === "PENDING" || data.status === "DRAFT";
-          if (pending && attempts < MAX_ATTEMPTS) {
-            attempts += 1;
-            timer = setTimeout(load, 3000);
-          }
+          orderShown = true;
+          if (data.status === "PENDING" || data.status === "DRAFT") pollAgain();
         } else {
-          setError(res.status === 401 ? "missing-token" : "other");
+          failed(res.status);
         }
       } catch {
-        if (!cancelled) setError("other");
+        if (!cancelled) failed(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -127,7 +145,13 @@ function OrderStatusPageInner() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [orderId, viewToken]);
+  }, [orderId, viewToken, round]);
+
+  function tryAgain() {
+    setError(null);
+    setLoading(true);
+    setRound((n) => n + 1);
+  }
 
   if (loading) {
     return (
@@ -138,24 +162,34 @@ function OrderStatusPageInner() {
   }
 
   if (error || !order) {
-    const isMissingToken = error === "missing-token";
+    const copy =
+      error === "unauthorized"
+        ? { title: t.invalidLinkTitle, body: t.invalidLinkBody }
+        : error === "not-found"
+          ? { title: t.notFoundTitle, body: t.notFoundBody }
+          : { title: t.loadFailedTitle, body: t.loadFailedBody };
     return (
       <div className="min-h-screen bg-brand-50/30">
         <main className="mx-auto flex max-w-lg flex-col items-center px-4 py-16">
           <Card className="w-full shadow-lg">
             <CardContent className="flex flex-col items-center gap-5 py-10">
               <AlertCircle className="h-14 w-14 text-destructive" />
-              <h1 className="text-2xl font-semibold">
-                {isMissingToken ? t.invalidLinkTitle : t.notFoundTitle}
+              <h1 className="text-balance text-center text-2xl font-semibold">
+                {copy.title}
               </h1>
               <p className="text-sm text-muted-foreground text-center">
-                {isMissingToken ? t.invalidLinkBody : t.notFoundBody}
+                {copy.body}
               </p>
-              <LocaleLink href={`/shop/${slug}`} className="w-full">
-                <Button variant="outline" className="w-full">
-                  {t.backToShop}
+              <div className="flex w-full flex-col gap-2">
+                {error !== "unauthorized" && error !== "not-found" && (
+                  <Button className="w-full" onClick={tryAgain}>
+                    {t.retry}
+                  </Button>
+                )}
+                <Button variant="outline" className="w-full" asChild>
+                  <LocaleLink href={`/shop/${slug}`}>{t.backToShop}</LocaleLink>
                 </Button>
-              </LocaleLink>
+              </div>
             </CardContent>
           </Card>
         </main>
@@ -170,6 +204,8 @@ function OrderStatusPageInner() {
   const isPending = order.status === "PENDING" || order.status === "DRAFT";
   const currentStep = getStepIndex(order.status);
   const refundedOre = order.refundedOre ?? 0;
+  const clubLine = supportedClubLine(order.teamName, order.associationName);
+  const deliveryDay = isFailed ? null : formatDayMonth(order.deliveryDate, locale);
 
   return (
     <div className="min-h-screen bg-brand-50/30">
@@ -217,7 +253,7 @@ function OrderStatusPageInner() {
                     return (
                       <div
                         key={step.key}
-                        className="flex flex-col items-center gap-1.5 relative z-10"
+                        className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-1.5"
                       >
                         <div
                           className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
@@ -229,7 +265,7 @@ function OrderStatusPageInner() {
                           <StepIcon className="h-4 w-4" />
                         </div>
                         <span
-                          className={`text-xs ${
+                          className={`text-center text-[10px] leading-tight min-[360px]:text-xs ${
                             isActive
                               ? "font-medium text-foreground"
                               : "text-muted-foreground"
@@ -263,6 +299,24 @@ function OrderStatusPageInner() {
                   ? t.deliveryDirect
                   : t.deliveryBulk}
               </p>
+              {deliveryDay && (
+                <>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {t.deliveryDay}
+                  </p>
+                  <p className="text-sm font-medium">{deliveryDay}</p>
+                </>
+              )}
+              {clubLine && (
+                <>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {t.supporting}
+                  </p>
+                  <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                    {clubLine}
+                  </p>
+                </>
+              )}
               {order.sellerName && (
                 <>
                   <p className="text-xs text-muted-foreground mt-2">
@@ -313,6 +367,14 @@ function OrderStatusPageInner() {
                   {formatKr(order.totalOre, locale)}
                 </span>
               </div>
+              {refundedOre === 0 && (
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <span>{t.vatIncluded}</span>
+                  <span className="tabular-nums">
+                    {formatKrExact(vatOfGrossOre(order.totalOre), locale)}
+                  </span>
+                </div>
+              )}
               {refundedOre > 0 && (
                 <>
                   <div className="flex items-center justify-between text-sm">

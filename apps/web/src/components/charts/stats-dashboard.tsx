@@ -35,7 +35,12 @@ interface StatsDashboardProps {
    * sidor skickar in kampanjens mål härifrån så att statistiken visar samma
    * mål som översikten. Medan värdet laddas (undefined) visas inget mål.
    */
-  goalOverride?: { goalOre: number; currentOre: number } | null;
+  goalOverride?: {
+    goalOre: number;
+    currentOre: number;
+    /** Mål i antal paket. Gäller mätaren, inte försäljningsgrafen. */
+    packages?: { goal: number; current: number };
+  } | null;
 }
 
 export function StatsDashboard({
@@ -101,10 +106,13 @@ export function StatsDashboard({
   const trend = mode === "daily" ? axis.sales : axis.cumulative;
   const hasSales = data.totals.salesOre > 0;
   const payments = paymentSlices(data.payments, locale);
-  const goalPct =
-    data.goalOre > 0
-      ? Math.round((data.currentOre / data.goalOre) * 100)
-      : null;
+  const packages = goalOverride ? goalOverride.packages : data.packageGoal;
+  const gauge = packages ?? { goal: data.goalOre, current: data.currentOre };
+  const formatGauge = (value: number) =>
+    packages
+      ? `${value.toLocaleString(dateLocale)} ${fundraisingPages.common[locale].packages}`
+      : formatKr(value, locale);
+  const goalPct = gauge.goal > 0 ? Math.round((gauge.current / gauge.goal) * 100) : null;
 
   const rankedItems = data.breakdown.slice(0, 8).map((b) => ({
     id: b.id,
@@ -133,6 +141,7 @@ export function StatsDashboard({
   }));
 
   const formatMoney = (ore: number) => formatKr(ore, locale);
+  const goalText = data.goalSource === "campaign" ? t.clubGoalLabel : t.goalLabel;
 
   return (
     <div className="page-enter space-y-6">
@@ -164,8 +173,8 @@ export function StatsDashboard({
           value={goalPct !== null ? `${goalPct}%` : "—"}
           icon={Target}
           hint={
-            data.goalOre > 0
-              ? tFill(t.goalLabel, { amount: formatMoney(data.goalOre) })
+            gauge.goal > 0
+              ? tFill(goalText, { amount: formatGauge(gauge.goal) })
               : t.noGoalYet
           }
         />
@@ -209,7 +218,7 @@ export function StatsDashboard({
             mode === "cumulative" && data.goalOre > 0
               ? {
                   value: data.goalOre,
-                  label: tFill(t.goalRef, {
+                  label: tFill(data.goalSource === "campaign" ? t.clubGoalLabel : t.goalRef, {
                     amount: formatMoney(data.goalOre),
                   }),
                 }
@@ -223,14 +232,15 @@ export function StatsDashboard({
           title={t.towardsGoal}
           subtitle={t.goalShare}
           className="lg:col-span-1"
-          empty={data.goalOre <= 0 && !hasSales}
+          empty={gauge.goal <= 0 && (Boolean(goalOverride) || !hasSales)}
           emptyLabel={t.setGoalHint}
         >
           <div className="flex justify-center pt-2">
             <GoalGauge
-              currentOre={data.currentOre}
-              goalOre={data.goalOre}
-              format={formatMoney}
+              currentOre={gauge.current}
+              goalOre={gauge.goal}
+              format={formatGauge}
+              goalLabel={goalText}
             />
           </div>
         </ChartCard>
@@ -257,6 +267,9 @@ export function StatsDashboard({
           empty={rankedItems.length === 0}
         >
           <RankedBars items={rankedItems} format={formatMoney} />
+          {data.hasPartialRefunds && (
+            <p className="mt-3 text-xs text-muted-foreground">{t.partialRefundNote}</p>
+          )}
         </ChartCard>
 
         <ChartCard

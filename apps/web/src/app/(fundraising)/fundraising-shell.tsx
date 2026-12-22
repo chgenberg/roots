@@ -27,6 +27,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
+import { LoadError } from "@/components/load-error";
 import NotificationBell from "@/components/notification-bell";
 import { RootsLogo } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -102,6 +103,7 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
   const c = appCommon[locale];
   const [user, setUser] = useState<FundraisingUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const barePath = stripLocalePrefix(pathname || "/");
@@ -121,6 +123,10 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
     async function load() {
       try {
         const res = await rootsFetch(`${API_URL}/v1/auth/me`);
+        if (res.status >= 500) {
+          setUnavailable(true);
+          return;
+        }
         if (!res.ok) {
           router.push(href("/login"));
           return;
@@ -132,7 +138,8 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
         }
         setUser(data.user);
       } catch {
-        router.push(href("/login"));
+        // Ett avbrott är ingen utloggning.
+        setUnavailable(true);
       } finally {
         setLoading(false);
       }
@@ -173,7 +180,9 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) return null;
+  if (!user) {
+    return unavailable ? <LoadError message={c.serviceUnavailable} /> : null;
+  }
 
   const isAssociation = user.role === "ASSOCIATION_ADMIN";
   const isTeamLeader = user.role === "TEAM_LEADER";

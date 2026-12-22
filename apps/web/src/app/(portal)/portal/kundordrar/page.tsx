@@ -35,6 +35,8 @@ import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { formatKr } from "@/lib/format";
+import { formatKrExact } from "@/lib/association-overview";
+import { MAX_ORDERS_PER_BATCH, inBatches, oldestForBatch } from "@/lib/warehouse-selection";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
@@ -71,8 +73,10 @@ interface WarehouseOrder {
 
 interface ListResponse {
   orders?: WarehouseOrder[];
+  /** Alla ordrar som matchar, även de som inte ryms i listan. */
+  total?: number;
   counts?: { queue: number; sent: number };
-  campaigns?: Array<{ id: string; name: string; orders: number }>;
+  campaigns?: Array<{ id: string; name: string; orgName?: string; orders: number }>;
   error?: string;
 }
 
@@ -89,8 +93,6 @@ interface Problem {
   note: string | null;
 }
 
-/** Servern tar högst så här många ordrar per anrop (ett Stripe-anrop per order). */
-const MAX_ORDERS_PER_BATCH = 100;
 const RECONCILE_CHUNK = 50;
 
 /**
@@ -121,6 +123,7 @@ export default function KundordrarPage() {
   const [query, setQuery] = useState("");
 
   const [orders, setOrders] = useState<WarehouseOrder[]>([]);
+  const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ queue: 0, sent: 0 });
   const [campaignOptions, setCampaignOptions] = useState<ListResponse["campaigns"]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -163,6 +166,7 @@ export default function KundordrarPage() {
       const list = res.data.orders ?? [];
       const options = res.data.campaigns ?? [];
       setOrders(list);
+      setTotal(res.data.total ?? list.length);
       setCounts(res.data.counts ?? { queue: 0, sent: 0 });
       setCampaignOptions(options);
       // Markeringar på ordrar som inte längre visas ska inte följa med.
@@ -186,7 +190,10 @@ export default function KundordrarPage() {
   }, [load]);
 
   function switchView(next: View) {
+    if (next === view) return;
     setView(next);
+    // Förra flikens ordrar får inte stå kvar under den nya flikens knappar.
+    setOrders([]);
     setSelected(new Set());
     setNotice(null);
   }
@@ -211,13 +218,13 @@ export default function KundordrarPage() {
     try {
       // Ett Stripe-anrop per order: listan delas upp så att varje anrop
       // hinner svara inom proxyns tidsgräns.
-      for (let i = 0; i < ids.length; i += RECONCILE_CHUNK) {
+      for (const orderIds of inBatches(ids, RECONCILE_CHUNK)) {
         const res = await apiFetch<{
           summary?: { ok: number; deviations: number };
           error?: string;
         }>("/v1/admin/warehouse/reconcile", {
           method: "POST",
-          body: { orderIds: ids.slice(i, i + RECONCILE_CHUNK), locale },
+          body: { orderIds, locale },
         });
         if (!res.ok || !res.data.summary) {
           toast(res.data?.error || t.reconcileFail, "error");
@@ -305,33 +312,43 @@ export default function KundordrarPage() {
     if (!window.confirm(tFill(t.shipConfirm, { count: selectedIds.length }))) return;
     setWorking("ship");
     setNotice(null);
+    setError(null);
+    const total = { shipped: 0, skipped: 0 };
+    let failed: string | null = null;
     try {
-      const res = await apiFetch<{
-        shipped?: number;
-        skipped?: Array<{ orderId: string }>;
-        error?: string;
-      }>("/v1/admin/warehouse/ship", { method: "POST", body: { orderIds: selectedIds, locale } });
-      if (!res.ok) {
-        toast(res.data?.error || t.shipFail, "error");
-        return;
+      for (const orderIds of inBatches(selectedIds)) {
+        const res = await apiFetch<{
+          shipped?: number;
+          skipped?: Array<{ orderId: string }>;
+          error?: string;
+        }>("/v1/admin/warehouse/ship", { method: "POST", body: { orderIds, locale } });
+        if (!res.ok) {
+          failed = res.data?.error || t.shipFail;
+          break;
+        }
+        total.shipped += res.data.shipped ?? 0;
+        total.skipped += res.data.skipped?.length ?? 0;
       }
-      const skipped = res.data.skipped?.length ?? 0;
+    } catch {
+      failed = t.actionFailed;
+    }
+    // Varje omgång sparas för sig, så det som hann märkas ska synas även om
+    // en senare omgång föll.
+    if (total.shipped + total.skipped > 0) {
       setNotice(
         [
-          tFill(t.shipDone, { count: res.data.shipped ?? 0 }),
-          skipped > 0 ? tFill(t.shipSkipped, { count: skipped }) : "",
+          tFill(t.shipDone, { count: total.shipped }),
+          total.skipped > 0 ? tFill(t.shipSkipped, { count: total.skipped }) : "",
+          failed ? t.shipPartly : "",
         ]
           .filter(Boolean)
           .join(" ")
       );
-      setSelected(new Set());
-      await load();
-    } catch {
-      await load().catch(() => {});
-      toast(t.actionFailed, "error");
-    } finally {
-      setWorking(null);
     }
+    if (failed) toast(failed, "error");
+    else setSelected(new Set());
+    await load();
+    setWorking(null);
   }
 
   async function download(batch: { id: string }, format: "xlsx" | "csv") {
@@ -388,7 +405,13 @@ export default function KundordrarPage() {
   }
 
   const selectable = view !== "all";
-  const okIds = orders.filter((o) => o.reconcile.status === "OK").map((o) => o.id);
+  const okOrders = orders.filter((o) => o.reconcile.status === "OK");
+  const filtered = !!date || !!campaignId;
+
+  function clearFilters() {
+    setDate("");
+    setCampaignId("");
+  }
 
   return (
     <div className="page-enter space-y-6">
@@ -466,12 +489,12 @@ export default function KundordrarPage() {
               id="wh-campaign"
               value={campaignId}
               onChange={(e) => setCampaignId(e.target.value)}
-              className="flex h-10 min-w-[220px] rounded-lg border border-border bg-background px-3 text-sm"
+              className="flex h-10 w-full min-w-[220px] max-w-md rounded-lg border border-border bg-background px-3 text-sm"
             >
               <option value="">{t.campaignAll}</option>
               {(campaignOptions ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.orders})
+                  {[c.orgName, c.name].filter(Boolean).join(" · ")} ({c.orders})
                 </option>
               ))}
             </select>
@@ -565,10 +588,12 @@ export default function KundordrarPage() {
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={working !== null || okIds.length === 0}
-                onClick={() => setSelected(new Set(okIds))}
+                disabled={working !== null || okOrders.length === 0}
+                onClick={() => setSelected(new Set(oldestForBatch(okOrders)))}
               >
-                {t.selectOk}
+                {okOrders.length > MAX_ORDERS_PER_BATCH
+                  ? tFill(t.selectOkOldest, { max: MAX_ORDERS_PER_BATCH })
+                  : t.selectOk}
               </Button>
               <Button
                 type="button"
@@ -627,6 +652,15 @@ export default function KundordrarPage() {
         </div>
       )}
 
+      {total > orders.length && orders.length > 0 && (
+        <p className="text-pretty text-sm text-muted-foreground">
+          {tFill(view === "all" ? t.shownLatest : t.shownOldest, {
+            shown: orders.length,
+            total,
+          })}
+        </p>
+      )}
+
       {loading && orders.length === 0 ? (
         <div className="flex items-center justify-center py-16 text-muted-foreground">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
@@ -634,8 +668,19 @@ export default function KundordrarPage() {
         </div>
       ) : orders.length === 0 && !error ? (
         <Card>
-          <CardContent className="p-10 text-center text-sm text-muted-foreground">
-            {view === "queue" ? t.emptyQueue : view === "sent" ? t.emptySent : t.emptyAll}
+          <CardContent className="flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
+            {filtered && !(view === "all" && query)
+              ? t.emptyFiltered
+              : view === "queue"
+                ? t.emptyQueue
+                : view === "sent"
+                  ? t.emptySent
+                  : t.emptyAll}
+            {filtered && (
+              <Button type="button" size="sm" variant="outline" onClick={clearFilters}>
+                {t.showAll}
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : orders.length > 0 ? (
@@ -734,7 +779,7 @@ export default function KundordrarPage() {
                         {formatKr(o.totalOre, locale)}
                         {o.refundedOre > 0 && (
                           <p className="text-xs text-destructive">
-                            {tFill(t.refundedPart, { amount: formatKr(o.refundedOre, locale) })}
+                            {tFill(t.refundedPart, { amount: formatKrExact(o.refundedOre, locale) })}
                           </p>
                         )}
                       </td>

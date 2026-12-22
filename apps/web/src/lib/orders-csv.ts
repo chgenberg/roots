@@ -11,10 +11,14 @@
 import type { Locale } from "@/i18n/config";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { paymentLabel } from "@/components/charts/theme";
+import { rowAmountOre, stockholmDay } from "@/lib/team-view";
 
 function escapeCell(value: unknown): string {
   if (value == null) return "";
-  const s = String(value);
+  let s = String(value);
+  // Excel tolkar text som börjar med =, +, - eller @ som en formel. Samma
+  // regel som i lagrets plocklista; telefonnummer lämnas som de är.
+  if (!/^[+-][\d\s()-]*$/.test(s) && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   // Wrap fields containing the separator, quotes, or newlines in double
   // quotes; embedded quotes get doubled (RFC 4180-ish, Excel-friendly).
   if (s.includes(";") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
@@ -23,7 +27,7 @@ function escapeCell(value: unknown): string {
   return s;
 }
 
-function buildCsv(headers: string[], rows: string[][]): string {
+export function buildCsv(headers: string[], rows: string[][]): string {
   const lines = [headers.map(escapeCell).join(";")];
   for (const row of rows) lines.push(row.map(escapeCell).join(";"));
   // Excel sniffs UTF-8 BOM to render åäö correctly.
@@ -42,12 +46,18 @@ function triggerDownload(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function formatDateForFilename(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 function dateLocale(locale: Locale): string {
   return locale === "en" ? "en-GB" : "sv-SE";
+}
+
+function csvDate(value: string | Date, locale: Locale): string {
+  return new Date(value).toLocaleDateString(dateLocale(locale), {
+    timeZone: "Europe/Stockholm",
+  });
+}
+
+function csvAmount(ore: number): string {
+  return ore % 100 === 0 ? String(ore / 100) : (ore / 100).toFixed(2).replace(".", ",");
 }
 
 function orderStatusCsvLabel(status: string, locale: Locale): string {
@@ -82,6 +92,8 @@ export interface CustomerOrderCsvRow {
   paymentMethod?: string | null;
   deliveryType?: string | null;
   totalOre: number;
+  goodsOre?: number;
+  refundedOre?: number;
 }
 
 const CUSTOMER_HEADERS: Record<Locale, string[]> = {
@@ -95,6 +107,7 @@ const CUSTOMER_HEADERS: Record<Locale, string[]> = {
     "Betalsätt",
     "Leverans",
     "Belopp (kr)",
+    "Återbetalt (kr)",
   ],
   en: [
     "Order ID",
@@ -106,38 +119,42 @@ const CUSTOMER_HEADERS: Record<Locale, string[]> = {
     "Payment method",
     "Delivery",
     "Amount (SEK)",
+    "Refunded (SEK)",
   ],
 };
 
-const CUSTOMER_EMAIL_COLUMN = 3;
+// E-post, säljare, betalsätt och leverans.
+const OPTIONAL_COLUMNS = [3, 4, 6, 7];
+
+/** Lagets och säljarens gemensamma export. Beloppet är varorna efter återbetalning. */
+export function customerOrdersCsv(rows: CustomerOrderCsvRow[], locale: Locale = "sv"): string {
+  const body = rows.map((o) => [
+    o.id,
+    csvDate(o.createdAt, locale),
+    o.customerName,
+    o.customerEmail ?? "",
+    o.sellerName ?? "",
+    orderStatusCsvLabel(o.status, locale),
+    o.paymentMethod ? paymentLabel(o.paymentMethod, locale) : "",
+    deliveryTypeCsvLabel(o.deliveryType, locale),
+    csvAmount(rowAmountOre(o)),
+    csvAmount(o.refundedOre ?? 0),
+  ]);
+  // En kolumn utan något innehåll utgår: lagledaren får till exempel inte
+  // köparnas e-postadresser från API:t.
+  const empty = new Set(OPTIONAL_COLUMNS.filter((i) => body.every((row) => !row[i])));
+  const keep = (cells: string[]) => cells.filter((_, i) => !empty.has(i));
+  return buildCsv(keep(CUSTOMER_HEADERS[locale]), body.map(keep));
+}
 
 export function downloadCustomerOrdersCsv(
   filenamePrefix: string,
   rows: CustomerOrderCsvRow[],
   locale: Locale = "sv"
 ) {
-  // Lagledaren får inte köparnas e-postadresser från API:t. Då utgår hela
-  // kolumnen i stället för att stå tom.
-  const withEmail = rows.some((o) => !!o.customerEmail);
-  const keep = <T>(cells: T[]): T[] =>
-    withEmail ? cells : cells.filter((_, i) => i !== CUSTOMER_EMAIL_COLUMN);
-  const body = rows.map((o) =>
-    keep([
-      o.id,
-      new Date(o.createdAt).toLocaleDateString(dateLocale(locale)),
-      o.customerName,
-      o.customerEmail ?? "",
-      o.sellerName ?? "",
-      orderStatusCsvLabel(o.status, locale),
-      o.paymentMethod ? paymentLabel(o.paymentMethod, locale) : "",
-      deliveryTypeCsvLabel(o.deliveryType, locale),
-      String(Math.round(o.totalOre / 100)),
-    ])
-  );
-  const csv = buildCsv(keep(CUSTOMER_HEADERS[locale]), body);
   triggerDownload(
-    `${filenamePrefix}-${formatDateForFilename(new Date())}.csv`,
-    csv
+    `${filenamePrefix}-${stockholmDay(new Date())}.csv`,
+    customerOrdersCsv(rows, locale)
   );
 }
 
@@ -179,7 +196,7 @@ export function downloadPortalOrdersCsv(
 ) {
   const body = rows.map((o) => [
     o.id,
-    new Date(o.createdAt).toLocaleDateString(dateLocale(locale)),
+    csvDate(o.createdAt, locale),
     o.orgName ?? "",
     orderStatusCsvLabel(o.status, locale),
     o.invoiceStatus ?? "",
@@ -187,8 +204,5 @@ export function downloadPortalOrdersCsv(
     String(Math.round(o.totalOre / 100)),
   ]);
   const csv = buildCsv(PORTAL_HEADERS[locale], body);
-  triggerDownload(
-    `${filenamePrefix}-${formatDateForFilename(new Date())}.csv`,
-    csv
-  );
+  triggerDownload(`${filenamePrefix}-${stockholmDay(new Date())}.csv`, csv);
 }

@@ -275,7 +275,17 @@ export function LeadDrawer({
                 {statusLabels[s]}
               </button>
             ))}
-          {!lead.sentAt && (
+          {!lead.sentAt && (editable || lead.status === "declined") && (
+            <button
+              type="button"
+              className={btn.ghost}
+              disabled={busy}
+              onClick={() => void patch({ status: lead.status === "declined" ? "draft" : "declined" })}
+            >
+              {lead.status === "declined" ? "Ångra nejet" : (statusLabels.declined ?? "Inte intresserad")}
+            </button>
+          )}
+          {!lead.sentAt && lead.status !== "declined" && (
             <button type="button" className={cn(btn.danger, "ml-auto")} onClick={() => void remove()}>
               <Trash2 className="h-4 w-4" /> Ta bort
             </button>

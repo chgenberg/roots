@@ -26,7 +26,9 @@ export default function LeadMailPage() {
   const [senderId, setSenderId] = useState<string | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [total, setTotal] = useState(0);
-  const [filter, setFilter] = useState<LeadStatus | "all">("all");
+  const [filter, setFilter] = useState<LeadStatus | "all" | "opened">("all");
+  const [opened, setOpened] = useState(0);
+  const [denied, setDenied] = useState("");
   const [q, setQ] = useState("");
   const [qDebounced, setQDebounced] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -56,15 +58,18 @@ export default function LeadMailPage() {
   const loadLeads = useCallback(async () => {
     if (!senderId) return;
     const p = new URLSearchParams();
-    if (filter !== "all") p.set("status", filter);
+    if (filter === "opened") p.set("opened", "1");
+    else if (filter !== "all") p.set("status", filter);
     if (qDebounced) p.set("q", qDebounced);
-    const { ok, data } = await apiFetch<{ leads: Lead[]; total: number }>(
+    const { ok, status, data } = await apiFetch<{ leads: Lead[]; total: number; opened: number; error?: string }>(
       `/v1/outreach/senders/${senderId}/leads?${p.toString()}`
     );
     if (ok) {
       setLeads(data.leads);
       setTotal(data.total);
+      setOpened(data.opened);
     }
+    setDenied(status === 403 ? (data.error ?? "Behörighet saknas.") : "");
     setLoading(false);
   }, [senderId, filter, qDebounced]);
 
@@ -91,7 +96,6 @@ export default function LeadMailPage() {
   const allCount = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
   const approvedCount = counts.approved ?? 0;
   const remainingToday = sender ? Math.max(0, sender.dailyCap - sender.sentToday) : 0;
-  const opened = leads.filter((l) => l.proposalOpenCount > 0).length;
 
   const selectable = useMemo(
     () => leads.filter((l) => (l.status === "draft" || l.status === "failed") && l.missing.length === 0),
@@ -178,9 +182,11 @@ export default function LeadMailPage() {
             <button type="button" className={btn.ghost} onClick={() => setDialog("import")}>
               <Upload className="h-4 w-4" /> Importera Excel
             </button>
-            <a href={`/api/v1/outreach/senders/${sender.id}/export`} className={btn.ghost}>
-              <Download className="h-4 w-4" /> Ladda ner Excel
-            </a>
+            {!denied && (
+              <a href={`/api/v1/outreach/senders/${sender.id}/export`} className={btn.ghost}>
+                <Download className="h-4 w-4" /> Ladda ner Excel
+              </a>
+            )}
           </div>
         )}
       </header>
@@ -254,7 +260,7 @@ export default function LeadMailPage() {
             {[
               { label: "Föreningar i listan", value: allCount },
               { label: "Godkända, väntar på utskick", value: approvedCount },
-              { label: "Skickade", value: (counts.sent ?? 0) + (counts.replied ?? 0) + (counts.meeting ?? 0) + (counts.declined ?? 0) },
+              { label: "Skickade", value: sender.sentTotal ?? 0 },
               { label: "Möte bokat", value: counts.meeting ?? 0 },
             ].map((s) => (
               <div key={s.label} className="rounded-2xl bg-background p-4 ring-1 ring-inset ring-border">
@@ -285,6 +291,21 @@ export default function LeadMailPage() {
                 </button>
               );
             })}
+            {opened > 0 && (
+              <button
+                type="button"
+                aria-pressed={filter === "opened"}
+                onClick={() => setFilter("opened")}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors",
+                  filter === "opened"
+                    ? "bg-inverse-surface text-inverse-on-surface"
+                    : "bg-background text-foreground ring-1 ring-inset ring-border hover:bg-muted"
+                )}
+              >
+                Har öppnat förslaget · {opened.toLocaleString("sv-SE")}
+              </button>
+            )}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -336,6 +357,12 @@ export default function LeadMailPage() {
             </div>
           )}
 
+          {denied && (
+            <p className="mt-3 text-sm text-foreground" role="status">
+              {denied}
+            </p>
+          )}
+
           {notice && (
             <p className="mt-3 text-sm text-foreground" role="status">
               {notice}
@@ -345,9 +372,7 @@ export default function LeadMailPage() {
           <p className="mt-4 text-[13px] text-muted-foreground">
             {loading
               ? "Laddar…"
-              : `${total.toLocaleString("sv-SE")} föreningar${total > leads.length ? ` · visar ${leads.length}, de med medlemsantal först. Sök för att hitta fler` : ""}${
-                  opened ? ` · ${opened} har öppnat förslaget` : ""
-                }`}
+              : `${total.toLocaleString("sv-SE")} föreningar${total > leads.length ? ` · visar ${leads.length}, ${filter === "opened" ? "de senast öppnade" : "de med medlemsantal"} först. Sök för att hitta fler` : ""}`}
           </p>
 
           <div className="mt-2 overflow-x-auto rounded-2xl bg-background ring-1 ring-inset ring-border">

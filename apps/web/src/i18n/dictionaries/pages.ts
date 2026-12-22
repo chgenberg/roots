@@ -104,7 +104,7 @@ export const pages = {
         {
           step: "03",
           title: "Leverans",
-          description: "Vi skickar samlat till klubben. Hemleverans kan erbjudas som tillval.",
+          description: "Vi skickar samlat till föreningen. Hemleverans kan erbjudas som tillval.",
         },
         {
           step: "04",
@@ -250,7 +250,7 @@ export const pages = {
       calcTryBelow: "Prova själv nedan",
       leadTitle: "Vill ni se det för er förening?",
       leadBody:
-        "Lämna mejl så skickar vi en sammanfattning och hjälper er igång. Inget åtagande.",
+        "Lämna er e-post så hör vi av oss. Inget åtagande.",
       leadEmailLabel: "E-post *",
       leadEmailPlaceholder: "namn@forening.se",
       leadNameLabel: "Namn (valfritt)",
@@ -260,11 +260,11 @@ export const pages = {
       leadConsent:
         "Ja, ni får mejla mig om Roots för föreningar. Vi hanterar uppgifterna enligt vår integritetspolicy.",
       leadConsentPrivacyLink: "integritetspolicy",
-      leadSubmit: "Skicka till mig",
+      leadSubmit: "Kontakta mig",
       leadSubmitting: "Skickar…",
       leadThanksTitle: "Tack!",
       leadThanksBody:
-        "Vi hör av oss med en sammanfattning och hjälper er igång. Under tiden kan du fortsätta räkna ovan.",
+        "Vi hör av oss inom 1–2 arbetsdagar. Under tiden kan du fortsätta räkna ovan.",
       leadErrorInvalidEmail: "Ange en giltig e-postadress.",
       leadErrorGeneric: "Något gick fel. Försök igen.",
     },
@@ -341,7 +341,7 @@ export const pages = {
       calcTryBelow: "Try it yourself below",
       leadTitle: "Want to see it for your club?",
       leadBody:
-        "Leave your email and we’ll send a summary and help you get started. No commitment.",
+        "Leave your email and we will get in touch. No commitment.",
       leadEmailLabel: "Email *",
       leadEmailPlaceholder: "name@club.se",
       leadNameLabel: "Name (optional)",
@@ -351,11 +351,11 @@ export const pages = {
       leadConsent:
         "Yes, you may email me about Roots for clubs. We handle the data according to our privacy policy.",
       leadConsentPrivacyLink: "privacy policy",
-      leadSubmit: "Email me the summary",
+      leadSubmit: "Contact me",
       leadSubmitting: "Sending…",
       leadThanksTitle: "Thank you!",
       leadThanksBody:
-        "We'll be in touch with a summary and help you get started. In the meantime you can keep calculating above.",
+        "We will be in touch within 1–2 business days. In the meantime you can keep calculating above.",
       leadErrorInvalidEmail: "Enter a valid email address.",
       leadErrorGeneric: "Something went wrong. Please try again.",
     },
@@ -474,6 +474,7 @@ export const pages = {
         submit: "Skicka meddelande",
         submitting: "Skickar...",
       },
+      demoSubject: "Boka demo",
       successTitle: "Tack för ditt meddelande",
       successBody:
         "Vi har fått ditt meddelande och återkommer vanligtvis inom 1–2 arbetsdagar.",
@@ -507,6 +508,7 @@ export const pages = {
         submit: "Send message",
         submitting: "Sending...",
       },
+      demoSubject: "Book a demo",
       successTitle: "Thank you for your message",
       successBody:
         "We've got your message and will reply within 1–2 business days.",
@@ -529,14 +531,14 @@ export const pages = {
       badge: "Hjälp & support",
       heroTitle: "Frågor, efter roll.",
       heroBody:
-        "Vanliga svar först. Hittar du inte ditt? Formuläret längst ned — vi svarar inom 24 timmar.",
+        "Vanliga svar först. Hittar du inte ditt? Formuläret längst ned — vi svarar inom 1–2 arbetsdagar.",
       loggedInAs: "Inloggad som",
       roleLabel: "roll",
       backToPortal: "Tillbaka till portalen",
       questionsCount: "{n} frågor",
       yourRoleBadge: "Din roll",
       contactTitle: "Kontakta support",
-      contactSubtitle: "Vi svarar normalt inom en arbetsdag.",
+      contactSubtitle: "Vi svarar inom 1–2 arbetsdagar.",
       contactSuccessTitle: "Meddelandet har skickats",
       contactSuccessBody: "Vi återkommer till {email}.",
       contactForm: {
@@ -555,7 +557,7 @@ export const pages = {
       emailLabel: "E-post",
       email: "hej@roots.nu",
       phoneLabel: "Telefon",
-      phoneHours: "Vardagar 09–17 (via formulär ovan)",
+      phoneHours: "Vardagar 09–17",
       sections: [
         {
           id: "seller",
@@ -571,7 +573,7 @@ export const pages = {
             },
             {
               q: "Hur byter jag lösenord?",
-              a: "Inställningar → Byt lösenord. Demo-konton kan inte byta lösenord.",
+              a: "Gå till Inställningar och Byt lösenord. Har du glömt det gamla väljer du ”Glömt lösenordet?” på inloggningssidan.",
             },
             {
               q: "Får jag pengarna direkt?",
@@ -593,7 +595,7 @@ export const pages = {
             },
             {
               q: "Hur ser jag lagets totala försäljning?",
-              a: "Översikten visar lagets samlade resultat, antal aktiva säljare och nuvarande genomsnitt per säljare.",
+              a: "Översikten visar lagets försäljning, förtjänst, beställningar och säljare.",
             },
           ],
         },
@@ -611,13 +613,13 @@ export const pages = {
             },
             {
               q: "Hur hanterar jag flera kampanjer samtidigt?",
-              a: "Du kan ha en kampanj per lag aktiv. Skapa en kampanj per säsong; historiken behålls automatiskt.",
+              a: "En kampanj gäller alla lag i föreningen. Skapa en per säljperiod.",
             },
           ],
         },
         {
           id: "club",
-          title: "Klubb & abonnemang",
+          title: "Klubb",
           items: [
             {
               q: "Var hittar jag mina fakturor?",
@@ -626,10 +628,6 @@ export const pages = {
             {
               q: "Hur lägger jag till medlemmar?",
               a: "Portal → Medlemmar → Bjud in. Inbjudningar går via e-post och giltighetstid är 7 dagar.",
-            },
-            {
-              q: "Hur ändrar jag mitt abonnemang?",
-              a: "Kontakta din kontoansvariga säljare eller skicka in formuläret längst ned på denna sida.",
             },
           ],
         },
@@ -642,12 +640,8 @@ export const pages = {
               a: "Portal → Pipeline → Nytt lead. Ange klubbnamn, källa och potential så hamnar leadet på dig direkt.",
             },
             {
-              q: "Hur stänger jag en deal?",
-              a: "Flytta leadet i Pipeline-vyn från QUALIFIED → WON. Då skapas automatiskt en organisation och första-kontakts-faktura.",
-            },
-            {
-              q: "Hur ser jag min provision?",
-              a: "Portal → Översikt visar dina aktuella deals, deras värde och förväntad provision.",
+              q: "Hur stänger jag en affär?",
+              a: "Flytta offerten till Accepterad i Pipeline. Klubben blir då kund.",
             },
           ],
         },
@@ -661,11 +655,7 @@ export const pages = {
             },
             {
               q: "Hur ser jag systemhälsa?",
-              a: "Portal → System visar API-uppetid, Sentry-event och senaste deployer.",
-            },
-            {
-              q: "Hur återställs ett demokonto?",
-              a: "Demo-konton återställs automatiskt varje natt via cron-jobbet seed-demo:nightly.",
+              a: "Portal → System visar driftstatus och hur mycket chatten används.",
             },
           ],
         },
@@ -679,15 +669,15 @@ export const pages = {
             },
             {
               q: "Hur startar vi en kampanj?",
-              a: "Besök kontakt-sidan eller boka demo. En av våra ASM:er kontaktar er inom 24 timmar.",
+              a: "Registrera föreningen på roots.nu eller skriv till oss via kontaktsidan. Vi svarar inom 1–2 arbetsdagar.",
             },
             {
               q: "Vad kostar det?",
-              a: "Roots tar inga uppstartsavgifter — vi finansieras via marginalen på sålda produkter. Kontakta sälj för aktuell prislista.",
+              a: "Paketen kostar 299, 399 och 499 kr. Roots tar ingen startavgift.",
             },
             {
               q: "Är det GDPR-säkert?",
-              a: "Ja. All data lagras inom EU, betalningar hanteras av Stripe, och vi loggar alla användaråtgärder för spårbarhet.",
+              a: "Vi följer GDPR. Betalningar hanteras av Stripe. Vilka leverantörer vi använder och var uppgifterna behandlas står i integritetspolicyn.",
             },
             {
               q: "Vad är en personlig shop?",
@@ -714,14 +704,14 @@ export const pages = {
       badge: "Help & support",
       heroTitle: "Questions, by role.",
       heroBody:
-        "Common answers first. Can't find yours? The form at the bottom — we reply within 24 hours.",
+        "Common answers first. Can't find yours? The form at the bottom — we reply within 1–2 business days.",
       loggedInAs: "Signed in as",
       roleLabel: "role",
       backToPortal: "Back to the portal",
       questionsCount: "{n} questions",
       yourRoleBadge: "Your role",
       contactTitle: "Contact support",
-      contactSubtitle: "We normally reply within one business day.",
+      contactSubtitle: "We reply within 1–2 business days.",
       contactSuccessTitle: "Message sent",
       contactSuccessBody: "We'll get back to you at {email}.",
       contactForm: {
@@ -740,7 +730,7 @@ export const pages = {
       emailLabel: "Email",
       email: "hej@roots.nu",
       phoneLabel: "Phone",
-      phoneHours: "Weekdays 09–17 (via the form above)",
+      phoneHours: "Weekdays 09–17",
       sections: [
         {
           id: "seller",
@@ -756,7 +746,7 @@ export const pages = {
             },
             {
               q: "How do I change my password?",
-              a: "Settings → Change password. Demo accounts cannot change password.",
+              a: "Go to Settings and Change password. If you have forgotten the old one, choose “Forgot your password?” on the sign-in page.",
             },
             {
               q: "Do I receive the money straight away?",
@@ -778,7 +768,7 @@ export const pages = {
             },
             {
               q: "How do I see the team's total sales?",
-              a: "The overview shows the team's combined results, number of active sellers and current average per seller.",
+              a: "The overview shows the team's sales, earnings, orders and sellers.",
             },
           ],
         },
@@ -796,13 +786,13 @@ export const pages = {
             },
             {
               q: "How do I manage several campaigns at once?",
-              a: "You can have one active campaign per team. Create one campaign per season; history is kept automatically.",
+              a: "A campaign covers all teams in the club. Create one per sales period.",
             },
           ],
         },
         {
           id: "club",
-          title: "Club & subscriptions",
+          title: "Club",
           items: [
             {
               q: "Where do I find my invoices?",
@@ -811,10 +801,6 @@ export const pages = {
             {
               q: "How do I add members?",
               a: "Portal → Members → Invite. Invitations go by email and are valid for 7 days.",
-            },
-            {
-              q: "How do I change my subscription?",
-              a: "Contact your account manager or submit the form at the bottom of this page.",
             },
           ],
         },
@@ -828,11 +814,7 @@ export const pages = {
             },
             {
               q: "How do I close a deal?",
-              a: "Move the lead in Pipeline from Qualified → Won. A club record and an opening invoice are created automatically.",
-            },
-            {
-              q: "How do I see my commission?",
-              a: "Portal → Overview shows your current deals, their value and expected commission.",
+              a: "Move the quote to Accepted in Pipeline. The club then becomes a customer.",
             },
           ],
         },
@@ -846,11 +828,7 @@ export const pages = {
             },
             {
               q: "How do I see system health?",
-              a: "Portal → System shows API uptime, Sentry events and recent deploys.",
-            },
-            {
-              q: "How is a demo account reset?",
-              a: "Demo accounts are reset automatically every night via the seed-demo:nightly cron job.",
+              a: "Portal → System shows operational status and how much the chat is used.",
             },
           ],
         },
@@ -864,15 +842,15 @@ export const pages = {
             },
             {
               q: "How do we start a campaign?",
-              a: "Visit the contact page or book a demo. One of our ASMs will contact you within 24 hours.",
+              a: "Register your club on roots.nu or write to us via the contact page. We reply within 1–2 business days.",
             },
             {
               q: "What does it cost?",
-              a: "Roots charges no start-up fees — we are funded through the margin on products sold. Contact sales for the current price list.",
+              a: "The packs cost SEK 299, 399 and 499. Roots charges no start-up fee.",
             },
             {
               q: "Is it GDPR compliant?",
-              a: "Yes. All data is stored within the EU, payments are handled by Stripe, and we log all user actions for traceability.",
+              a: "We follow the GDPR. Payments are handled by Stripe. Our privacy policy says which providers we use and where data is processed.",
             },
             {
               q: "What is a personal shop?",
@@ -1676,9 +1654,9 @@ export const pages = {
       badge: "Förtjänst-kalkyl för {name}",
       title: "Se hur mycket {name} kan tjäna",
       body: "Dra i reglagen och se direkt vad försäljningen kan ge er förening. Justera antalet säljare och hur mycket var och en säljer för.",
-      leadTitle: "Vill ni komma igång eller få en sammanfattning?",
+      leadTitle: "Vill ni komma igång?",
       leadBody:
-        "Lämna er mejl så skickar vi en sammanfattning och hjälper er igång. Inga förpliktelser.",
+        "Lämna er e-post så hör vi av oss. Inga förpliktelser.",
       emailLabel: "E-post *",
       emailPlaceholder: "namn@forening.se",
       nameLabel: "Namn (valfritt)",
@@ -1689,11 +1667,11 @@ export const pages = {
         "Ja, ni får mejla mig om Roots för föreningar. Vi hanterar uppgifterna enligt vår ",
       privacyLink: "integritetspolicy",
       consentAfter: ".",
-      submit: "Skicka till mig",
+      submit: "Kontakta mig",
       submitting: "Skickar…",
       thanksTitle: "Tack!",
       thanksBody:
-        "Vi hör av oss med en sammanfattning och nästa steg. Under tiden kan du fortsätta räkna ovan.",
+        "Vi hör av oss inom 1–2 arbetsdagar. Under tiden kan du fortsätta räkna ovan.",
       errorInvalidEmail: "Ange en giltig e-postadress.",
       errorGeneric: "Något gick fel. Försök igen.",
     },
@@ -1711,9 +1689,9 @@ export const pages = {
       badge: "Earnings calculator for {name}",
       title: "See how much {name} could earn",
       body: "Drag the sliders and see instantly what sales could bring your club. Adjust the number of sellers and how much each one sells.",
-      leadTitle: "Want to get started or receive a summary?",
+      leadTitle: "Want to get started?",
       leadBody:
-        "Enter your email and we will send a summary and help you get started. No commitment.",
+        "Leave your email and we will get in touch. No commitment.",
       emailLabel: "Email *",
       emailPlaceholder: "name@club.se",
       nameLabel: "Name (optional)",
@@ -1724,11 +1702,11 @@ export const pages = {
         "Yes, you may email me about Roots for clubs. We handle the data according to our ",
       privacyLink: "privacy policy",
       consentAfter: ".",
-      submit: "Email me the summary",
+      submit: "Contact me",
       submitting: "Sending…",
       thanksTitle: "Thank you!",
       thanksBody:
-        "We will be in touch with a summary and next steps. In the meantime you can keep calculating above.",
+        "We will be in touch within 1–2 business days. In the meantime you can keep calculating above.",
       errorInvalidEmail: "Enter a valid email address.",
       errorGeneric: "Something went wrong. Please try again.",
     },

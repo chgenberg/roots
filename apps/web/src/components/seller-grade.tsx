@@ -12,7 +12,7 @@ const GRADE_CONFIG: Record<
 > = {
   starter: {
     icon: "🌱",
-    color: "text-brand-500",
+    color: "text-brand-700",
     bg: "bg-brand-50",
     border: "border-brand-200",
   },
@@ -24,7 +24,7 @@ const GRADE_CONFIG: Record<
   },
   silver: {
     icon: "🥈",
-    color: "text-brand-400",
+    color: "text-brand-700",
     bg: "bg-brand-50",
     border: "border-brand-200",
   },

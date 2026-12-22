@@ -117,6 +117,18 @@ export function AreaTrend({
           />
         )}
 
+        {/* Ett enda värde ger ingen linje. En punkt ritad som ett nollångt
+            streck förblir rund när diagrammet sträcks ut. */}
+        {n === 1 && points[0] && (
+          <path
+            d={`M${x(0)},${y(points[0].value)} h0.01`}
+            stroke={color}
+            strokeWidth="10"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+
         {/* referenslinje (mål) */}
         {reference && (
           <line
@@ -158,7 +170,11 @@ export function AreaTrend({
       </svg>
 
       {/* x-axel-etiketter */}
-      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+      <div
+        className={`mt-1 flex text-[10px] text-muted-foreground ${
+          n === 1 ? "justify-center" : "justify-between"
+        }`}
+      >
         {points.map((p, i) =>
           i % tickEvery === 0 || i === n - 1 ? (
             <span key={i}>{p.label}</span>

@@ -43,6 +43,8 @@ import {
   currentCampaign,
   fetchAssociationOverview,
   goalProgress,
+  runningCampaign,
+  teamGoal,
   teamsInCampaign,
   type AssociationOverview,
 } from "@/lib/association-overview";
@@ -59,7 +61,8 @@ const API_URL = getBrowserApiBase();
 function isoDate(offsetDays = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function AssociationDashboardInner() {
@@ -127,6 +130,30 @@ function AssociationDashboardInner() {
   // skulle kassan avvisa varje köp i kampanjen.
   const [homeDeliveryAvailable, setHomeDeliveryAvailable] = useState(false);
 
+  const [ending, setEnding] = useState(false);
+
+  async function endCampaign(campaignId: string, name: string) {
+    const s = fundraisingPages.settlement[locale];
+    if (!window.confirm(tFill(s.confirmEnd, { name }))) return;
+    setEnding(true);
+    try {
+      const res = await apiFetch<{ error?: string }>(
+        `/v1/association/campaigns/${campaignId}/end`,
+        { method: "POST", body: {} }
+      );
+      if (!res.ok) {
+        toast(res.data?.error || s.endFailed, "error");
+        return;
+      }
+      toast(s.endedToast, "success");
+      await load(true);
+    } catch {
+      toast(c.networkError, "error");
+    } finally {
+      setEnding(false);
+    }
+  }
+
   async function load(silent = false) {
     try {
       const [res, nextOverview] = await Promise.all([
@@ -188,6 +215,14 @@ function AssociationDashboardInner() {
     }
     if (newEndDate < newStartDate) {
       toast(t.endAfterStart, "error");
+      return;
+    }
+    if (newStartDate < isoDate(0)) {
+      toast(o.datesPast, "error");
+      return;
+    }
+    const running = runningCampaign(overview);
+    if (running && !window.confirm(tFill(o.confirmSecondCampaign, { name: running.name }))) {
       return;
     }
     setSubmitting(true);
@@ -269,7 +304,10 @@ function AssociationDashboardInner() {
     activeCampaign?.deliveryType !== "DIRECT";
   const goal = activeCampaign?.goal ?? null;
   const progress = goal
-    ? goalProgress(goal, { salesOre: totalSales, orderCount: totalOrders })
+    ? goalProgress(goal, {
+        salesOre: totalSales,
+        packageCount: activeCampaign?.totals.packageCount ?? 0,
+      })
     : null;
   const formatGoal = (type: "AMOUNT" | "PACKAGES", value: number) =>
     type === "PACKAGES" ? `${value.toLocaleString(dateLocale)} ${c.packages}` : formatKr(value * 100, locale);
@@ -309,7 +347,7 @@ function AssociationDashboardInner() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{onboarding?.orgName || t.title}</h1>
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-bold">{onboarding?.orgName || t.title}</h1>
           <p className="text-sm text-muted-foreground">
             {activeCampaign
               ? tFill(t.campaignLabel, { name: activeCampaign.name })
@@ -364,15 +402,30 @@ function AssociationDashboardInner() {
                 {phase === "PAST_END" ? o.pastEndTitle : o.endedTitle}
               </p>
               <p className="mt-1 text-pretty text-sm text-muted-foreground">
-                {phase === "PAST_END" ? o.pastEndBody : o.endedBody}
+                {phase !== "PAST_END"
+                  ? o.endedBody
+                  : activeCampaign?.allowSalesOutsidePeriod === false
+                    ? o.pastEndClosedBody
+                    : o.pastEndOpenBody}
               </p>
             </div>
-            <Button size="sm" asChild>
-              <LocaleLink href="/forening/avrakning">
-                {o.toSettlement}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </LocaleLink>
-            </Button>
+            {phase === "PAST_END" && activeCampaign ? (
+              <Button
+                size="sm"
+                disabled={ending}
+                onClick={() => void endCampaign(activeCampaign.id, activeCampaign.name)}
+              >
+                {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {fundraisingPages.settlement[locale].endCampaign}
+              </Button>
+            ) : (
+              <Button size="sm" asChild>
+                <LocaleLink href="/forening/avrakning">
+                  {o.toSettlement}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </LocaleLink>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : null}
@@ -522,7 +575,7 @@ function AssociationDashboardInner() {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               {tFill(o.goalOf, { pct: progress, goal: formatGoal(goal.type, goal.value) })}
-              {goal.source === "TEAMS" ? ` ${o.goalFromTeams}` : ""}
+              {goal.source === "TEAMS" ? `. ${o.goalFromTeams}` : ""}
             </p>
           </CardContent>
         </Card>
@@ -544,11 +597,8 @@ function AssociationDashboardInner() {
           ) : (
             <div className="space-y-3">
               {teams.map((team, i) => {
-                const teamGoalType = team.goalType ?? goal?.type ?? "AMOUNT";
-                const teamProgress = goalProgress(
-                  { type: teamGoalType, value: team.goalValue },
-                  team
-                );
+                const ownGoal = teamGoal(team, goal?.type);
+                const teamProgress = goalProgress(ownGoal, team);
                 return (
                   <div key={team.id} className="rounded-lg border p-3">
                     <div className="flex items-center gap-3">
@@ -578,7 +628,7 @@ function AssociationDashboardInner() {
                           ? o.teamNoGoal
                           : tFill(o.teamGoalOf, {
                               pct: teamProgress,
-                              goal: formatGoal(teamGoalType, team.goalValue),
+                              goal: formatGoal(ownGoal.type, ownGoal.value),
                             })}
                       </p>
                     </div>
@@ -648,7 +698,7 @@ function AssociationDashboardInner() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.dialogTitle}</DialogTitle>
-            <DialogDescription>{t.dialogDesc}</DialogDescription>
+            <DialogDescription>{overview && !overview.organization.approved ? o.dialogDescWaiting : t.dialogDesc}</DialogDescription>
           </DialogHeader>
           {/* Scout fix 2026-05-26 (UX dialog-overflow): wrappa form-fält
               i px-6 pb-2 så inputs inte glider in i dialog-kanten. */}

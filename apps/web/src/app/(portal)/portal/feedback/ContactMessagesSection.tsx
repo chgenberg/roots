@@ -31,13 +31,15 @@ export function ContactMessagesSection() {
   const [items, setItems] = useState<ContactMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [showHandled, setShowHandled] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     void (async () => {
-      const { ok, data } = await apiFetch<{ messages?: ContactMessage[] }>(
+      const { ok, data } = await apiFetch<{ messages?: ContactMessage[]; error?: string }>(
         "/v1/admin/contact-messages"
       );
       if (ok) setItems(data.messages ?? []);
+      else setError(data?.error || "Kunde inte hämta meddelandena.");
       setLoading(false);
     })();
   }, []);
@@ -69,7 +71,9 @@ export function ContactMessagesSection() {
           <p className="mt-1 text-[13.5px] text-muted-foreground">
             {loading
               ? "Laddar…"
-              : open.length
+              : error
+                ? error
+                : open.length
                 ? `${open.length} ${open.length === 1 ? "obesvarat meddelande" : "obesvarade meddelanden"}`
                 : "Alla meddelanden är hanterade."}
           </p>
@@ -85,7 +89,7 @@ export function ContactMessagesSection() {
         )}
       </header>
 
-      {!loading && visible.length === 0 ? (
+      {error ? null : !loading && visible.length === 0 ? (
         <div className="rounded-2xl bg-background p-8 text-center ring-1 ring-inset ring-border">
           <Mail className="mx-auto h-7 w-7 text-muted-foreground" />
           <p className="mt-2 text-sm text-muted-foreground">

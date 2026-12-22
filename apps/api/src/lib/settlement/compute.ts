@@ -164,6 +164,12 @@ export type PayoutAdjustment =
       overpaidOre: number;
       /** Hur mycket den här ändringen lade till. */
       addedOre: number;
+      /**
+       * Det som återstår att reglera sedan senaste kvitteringen, som på
+       * /portal/utbetalningar: för mycket utbetalt, eller kvar att få.
+       */
+      outstandingOre: number;
+      outstandingUnderpaidOre: number;
     };
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -273,6 +279,7 @@ export async function beginPayoutAdjustment(
         .update(payouts)
         .set({ reviewRequiredAt: new Date() })
         .where(eq(payouts.id, payout.id));
+      const review = payoutReviewState(payout, current);
       return {
         kind: "flagged",
         payoutId: payout.id,
@@ -281,6 +288,8 @@ export async function beginPayoutAdjustment(
         correctTeamShareOre: current.teamShareOre,
         overpaidOre: Math.max(0, payout.teamShareOre - current.teamShareOre),
         addedOre: Math.max(0, before - after),
+        outstandingOre: review.outstandingOre,
+        outstandingUnderpaidOre: review.outstandingUnderpaidOre,
       };
     },
   };
@@ -334,6 +343,11 @@ export function payoutReviewState(
     overpaidOre,
     /** Hur mycket föreningen har kvar att få, mot det som betalats ut. */
     underpaidOre,
+    /**
+     * Det utbetalda beloppet med det som redan reglerats inräknat. Det är mot
+     * det här beloppet som `outstanding…` räknas, åt vilket håll det än gick.
+     */
+    settledBaselineOre,
     /**
      * Det som tillkommit sedan senaste kvitteringen och återstår att reglera,
      * åt det håll mellanskillnaden går: för mycket utbetalt eller kvar att få.

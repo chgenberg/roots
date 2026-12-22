@@ -43,7 +43,7 @@ export function forestHeroActionClassName(
   extra?: string
 ): string {
   return cn(
-    "inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/25",
+    "inline-flex items-center gap-2 rounded-full bg-black/20 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-black/30",
     extra
   );
 }

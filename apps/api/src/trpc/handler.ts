@@ -2,6 +2,9 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "./router";
 import { createContext } from "./context";
 import type { Context as HonoContext } from "hono";
+import { childLogger } from "../lib/logger";
+
+const log = childLogger("trpc");
 
 export async function trpcHandler(c: HonoContext) {
   return fetchRequestHandler({
@@ -11,7 +14,7 @@ export async function trpcHandler(c: HonoContext) {
     createContext,
     onError({ error, path }) {
       if (error.code === "INTERNAL_SERVER_ERROR") {
-        console.error(`[tRPC] ${path ?? "unknown"}:`, error.message);
+        log.error({ err: error, path }, "tRPC request failed");
       }
     },
   });

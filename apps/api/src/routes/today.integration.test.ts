@@ -254,7 +254,10 @@ describe.skipIf(!HAS_DB)("Idag för intern admin (integration)", () => {
       href: `/portal/granskning#org-${ids.pendingOrg}`,
     });
     expect(group(body, "orgReview").href).toBe("/portal/granskning");
-    expect(first("interestLeads")).toMatchObject({ id: ids.webLead, href: "/portal/pipeline" });
+    expect(first("interestLeads")).toMatchObject({
+      id: ids.webLead,
+      href: `/portal/pipeline?lead=${ids.webLead}`,
+    });
 
     const queued = first("warehouseQueue");
     expect(queued).toMatchObject({ id: ids.queued, href: "/portal/kundordrar" });
@@ -276,7 +279,9 @@ describe.skipIf(!HAS_DB)("Idag för intern admin (integration)", () => {
       amountOre: 13_965,
       href: "/portal/utbetalningar",
     });
-    expect(first("payoutsFlagged")).toMatchObject({ id: ids.payout });
+    // Det som återstår att reglera, inte hela utbetalningen.
+    expect(first("payoutsFlagged").id).toBe(ids.payout);
+    expect(["OVERPAID", "UNDERPAID", "BALANCED"]).toContain(first("payoutsFlagged").code);
     expect(first("campaignsOverdue")).toMatchObject({
       id: fx.ids.campaign,
       code: "2000-01-01",

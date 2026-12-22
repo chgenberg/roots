@@ -881,6 +881,7 @@ describe.skipIf(!HAS_DB)("återbetalning och avräkning (integration)", () => {
       correctTotalSalesOre: paid.totalSalesOre - E,
       overpaidOre: share(E),
       underpaidOre: 0,
+      settledBaselineOre: paid.teamShareOre,
       outstandingOre: share(E),
       outstandingUnderpaidOre: 0,
       settledOre: 0,

@@ -42,6 +42,21 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Telefonens delning, annars kopieras texten. */
+export async function shareInvite(message: string, onCopied: () => void, onFailed: () => void) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: message });
+      return;
+    } catch (err) {
+      // Avbruten delning är ett val; annat fel faller tillbaka till kopiering.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
+  }
+  if (await copyText(message)) onCopied();
+  else onFailed();
+}
+
 export function TeamInviteCard({
   teamId,
   inviteUrl,
@@ -88,16 +103,11 @@ export function TeamInviteCard({
   }
 
   async function share() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ text: message });
-        return;
-      } catch (err) {
-        // Avbruten delning är ett val; annat fel faller tillbaka till kopiering.
-        if (err instanceof DOMException && err.name === "AbortError") return;
-      }
-    }
-    if (await copyText(message)) toast(t.reminderCopied, "success");
+    await shareInvite(
+      message,
+      () => toast(t.reminderCopied, "success"),
+      () => toast(c.copyLinkFailed, "error")
+    );
   }
 
   async function rotate() {
@@ -169,7 +179,7 @@ export function TeamInviteCard({
               )}
             </Button>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button onClick={() => void share()}>
               <Share2 className="mr-2 h-4 w-4" />
               {t.nextInvite}
@@ -234,6 +244,7 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
   const c = fundraisingPages.common[locale];
   const { toast } = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   // Den som väntar på vårdnadshavaren har ingen öppen butik att dela än.
   const idle = sellers.filter(
@@ -291,7 +302,7 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
-          {idle.map((s) => {
+          {(showAll ? idle : idle.slice(0, 5)).map((s) => {
             const message = reminderFor(s);
             return (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
@@ -333,6 +344,11 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
             );
           })}
         </ul>
+        {!showAll && idle.length > 5 && (
+          <Button variant="ghost" size="sm" className="mt-1" onClick={() => setShowAll(true)}>
+            {tFill(t.showAllIdle, { n: idle.length })}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

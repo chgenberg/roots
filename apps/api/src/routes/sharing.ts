@@ -4,6 +4,7 @@ import { db } from "@roots/db";
 import { sellers, teams, campaigns } from "@roots/db/schema";
 import { getInviteTemplate, getShopShareTemplate } from "../lib/communication-templates";
 import { requireSession } from "../lib/http-session";
+import { isInternalDemoSession } from "../lib/session";
 import { childLogger } from "../lib/logger";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import {
@@ -33,6 +34,9 @@ sharing.get("/invite-template/:teamId", async (c) => {
 
     if (!hasAccess) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    if (isInternalDemoSession(session)) {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
     }
 
     const [campaign] = await db.select().from(campaigns).where(eq(campaigns.id, team.campaignId)).limit(1);

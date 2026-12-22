@@ -78,7 +78,11 @@ export default function AssociationCalendarPage() {
   }, [load]);
 
   async function shipBulk(campaign: CampaignRow) {
-    if (!window.confirm(tFill(t.confirmShip, { name: campaign.name }))) return;
+    const question = tFill(t.confirmShip, {
+      n: campaign.shippableOrderCount,
+      name: campaign.name,
+    });
+    if (!window.confirm(question)) return;
     setShippingId(campaign.id);
     const { ok, data } = await apiFetch<{ shipped?: number; error?: string }>(
       `/v1/dashboard/campaign/${campaign.id}/ship-bulk`,
@@ -87,6 +91,7 @@ export default function AssociationCalendarPage() {
     setShippingId(null);
     if (ok) {
       toast(tFill(t.shippedToast, { n: data?.shipped ?? 0 }), "success");
+      await load();
     } else {
       toast(data?.error || t.shipFailed, "error");
     }
@@ -176,21 +181,28 @@ export default function AssociationCalendarPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex justify-end">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => shipBulk(campaign)}
-                      disabled={shippingId === campaign.id}
-                    >
-                      {shippingId === campaign.id ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <PackageCheck className="mr-2 h-4 w-4" />
-                      )}
-                      {t.markDelivered}
-                    </Button>
-                  </div>
+                  {campaign.waitingAtRootsCount > 0 ? (
+                    <p className="text-pretty text-xs text-muted-foreground">
+                      {tFill(t.waitingAtRoots, { n: campaign.waitingAtRootsCount })}
+                    </p>
+                  ) : null}
+                  {campaign.shippableOrderCount > 0 ? (
+                    <div className="flex justify-end">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => shipBulk(campaign)}
+                        disabled={shippingId === campaign.id}
+                      >
+                        {shippingId === campaign.id ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <PackageCheck className="mr-2 h-4 w-4" />
+                        )}
+                        {t.markDelivered}
+                      </Button>
+                    </div>
+                  ) : null}
                 </CardContent>
               </Card>
             );

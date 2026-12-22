@@ -27,6 +27,9 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 
+/** Webbplatsens öppna kalkylator. API:t vägrar radera den. */
+const PUBLIC_LINK_TOKEN = "webbplats-publik";
+
 interface CalcLink {
   id: string;
   token: string;
@@ -251,14 +254,16 @@ export default function RaknesnurraPage() {
                           }
                         />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => removeLink(link)}
-                        aria-label={t.removeAria}
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      </Button>
+                      {link.token !== PUBLIC_LINK_TOKEN && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => removeLink(link)}
+                          aria-label={t.removeAria}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      )}
                     </div>
                   </div>
 

@@ -222,7 +222,7 @@ function KomIgangInner() {
             {t.welcomeBadge}
           </div>
         )}
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="[overflow-wrap:anywhere] text-2xl font-bold tracking-tight sm:text-3xl">
           {isFreshSignup
             ? tFill(t.welcomeTitle, { name: status.orgName })
             : t.title}
@@ -312,7 +312,8 @@ function KomIgangInner() {
                     <Circle className="h-6 w-6 text-muted-foreground/40" />
                   )}
                 </div>
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:gap-4">
+                <div className="min-w-0 space-y-1 sm:flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       {tFill(t.stepLabel, { n: index + 1 })}
@@ -346,6 +347,7 @@ function KomIgangInner() {
                     <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                   </LocaleLink>
                 </Button>
+                </div>
               </CardContent>
             </Card>
           </li>

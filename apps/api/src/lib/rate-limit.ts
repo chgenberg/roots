@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { redis } from "./redis";
 import { childLogger } from "./logger";
 import { ipRateKey } from "./client-ip";
@@ -65,12 +66,90 @@ export async function checkRateLimit(
   }
 }
 
+const LOGIN_WINDOW_S = 15 * 60;
+const LOGIN_ACCOUNT_MAX_FAILED = 50;
+
+const loginKey = (ip: string, email: string) => `login:${ipRateKey(ip)}:${email}`;
+const loginAccountKey = (email: string) => `login-account:${email}`;
+const KNOWN_ADDRESS_TTL_S = 30 * 24 * 60 * 60;
+const knownAddressKey = (ip: string, email: string) =>
+  `login-known:${createHash("sha256").update(`${ipRateKey(ip)}:${email}`).digest("hex")}`;
+
+async function isKnownAddress(ip: string, email: string): Promise<boolean> {
+  try {
+    return (await redis.exists(knownAddressKey(ip, email))) === 1;
+  } catch {
+    return false;
+  }
+}
+
+// Räknaren kan ha gått ut under försöket. Då finns inget att lämna tillbaka,
+// och en ny nyckel utan utgångstid får inte skapas.
+const RELEASE_ATTEMPT = `
+local n = tonumber(redis.call('get', KEYS[1]))
+if n and n > 0 then return redis.call('decr', KEYS[1]) end
+return 0`;
+
+/** Tar bort ett försök ur räknaren när det visat sig vara rätt. */
+async function releaseAttempt(key: string): Promise<void> {
+  try {
+    await redis.eval(RELEASE_ATTEMPT, 1, `rl:${key}`);
+  } catch (err) {
+    log.warn({ err, bucket: key.split(":")[0] }, "rate-limit release failed");
+  }
+}
+
+async function clearAttempts(...keys: string[]): Promise<void> {
+  try {
+    await redis.del(...keys.map((k) => `rl:${k}`));
+  } catch (err) {
+    log.warn({ err, bucket: keys[0]?.split(":")[0] }, "rate-limit reset failed");
+  }
+}
+
+/**
+ * Inloggningsförsök: 5 per kvart för en adress mot ett konto, och 50
+ * misslyckade i timmen mot kontot oavsett adress. Taket för kontot gäller inte
+ * en adress där ägaren loggat in de senaste 30 dagarna, så att någon annans
+ * försök inte stänger ute ägaren. Försöket räknas innan
+ * lösenordet prövas, så att många samtidiga anrop inte slipper förbi.
+ * `releaseLoginAttempt` lämnar tillbaka det när lösenordet var rätt.
+ */
 export async function loginRateLimit(
   ip: string,
   email: string
 ): Promise<RateLimitResult> {
-  const key = `login:${ipRateKey(ip)}:${email}`;
-  return checkRateLimit(key, 5, 15 * 60); // 5 attempts per 15 minutes
+  const perAddress = await checkRateLimit(loginKey(ip, email), 5, LOGIN_WINDOW_S);
+  if (!perAddress.allowed) return perAddress;
+  const perAccount = await checkRateLimit(
+    loginAccountKey(email),
+    LOGIN_ACCOUNT_MAX_FAILED,
+    60 * 60
+  );
+  if (perAccount.allowed || (await isKnownAddress(ip, email))) return perAddress;
+  // Ett stoppat försök prövar inget lösenord och räknas därför inte.
+  await releaseAttempt(loginAccountKey(email));
+  return perAccount;
+}
+
+/** Lösenordet var rätt: försöket räknas inte som misslyckat mot kontot. */
+export async function releaseLoginAttempt(email: string): Promise<void> {
+  await releaseAttempt(loginAccountKey(email));
+}
+
+/** Inloggningen är klar: adressens räknare börjar om och adressen räknas som ägarens. */
+export async function clearLoginAttempts(ip: string, email: string): Promise<void> {
+  await clearAttempts(loginKey(ip, email));
+  try {
+    await redis.set(knownAddressKey(ip, email), "1", "EX", KNOWN_ADDRESS_TTL_S);
+  } catch (err) {
+    log.warn({ err }, "known login address not saved");
+  }
+}
+
+/** Nytt lösenord via mejlet: det nya ska gå att använda direkt. */
+export async function clearLoginLimits(ip: string, email: string): Promise<void> {
+  await clearAttempts(loginKey(ip, email), loginAccountKey(email));
 }
 
 /**
@@ -135,6 +214,12 @@ export async function mfaAttemptRateLimit(
   const perUser = await checkRateLimit(`mfa:user:${userId}`, 8, 15 * 60);
   if (!perUser.allowed) return perUser;
   return checkRateLimit(`mfa:ip:${ipRateKey(ip)}`, 30, 15 * 60);
+}
+
+/** Rätt kod: kontots räknare börjar om och försöket räknas inte mot adressen. */
+export async function clearMfaAttempts(ip: string, userId: string): Promise<void> {
+  await clearAttempts(`mfa:user:${userId}`);
+  await releaseAttempt(`mfa:ip:${ipRateKey(ip)}`);
 }
 
 /** Begäran om återställningslänk — per IP och per e-post. */
@@ -284,10 +369,12 @@ export async function bankidRateLimit(ip: string): Promise<RateLimitResult> {
   return bankidStartRateLimit(ip);
 }
 
-/**
- * P3.26 (audit 2026-05-26): team-invite resend påstod "5/10 min" i
- * kommentar men hade ingen guard. Cap 5 per 10 min per invite-id.
- */
+/** Nya inbjudningar till lagledare: högst 60 i timmen och förening. */
+export async function teamInviteCreateRateLimit(orgId: string): Promise<RateLimitResult> {
+  return checkRateLimit(`team-invite-create:${orgId}`, 60, 60 * 60);
+}
+
+/** Skicka igen: högst 5 per 10 minuter och inbjudan. */
 export async function teamInviteResendRateLimit(
   inviteId: string
 ): Promise<RateLimitResult> {
@@ -322,6 +409,16 @@ export async function guardianApprovalResendRateLimit(
   userId: string
 ): Promise<RateLimitResult> {
   return checkRateLimit(`guardian-approval-resend:${userId}`, 3, 24 * 60 * 60);
+}
+
+/**
+ * Ändrad adress till vårdnadshavaren: eget tak, så att den som skickat om
+ * till en felskriven adress ändå kan rätta den samma dag.
+ */
+export async function guardianAddressChangeRateLimit(
+  userId: string
+): Promise<RateLimitResult> {
+  return checkRateLimit(`guardian-approval-address:${userId}`, 3, 24 * 60 * 60);
 }
 
 /**

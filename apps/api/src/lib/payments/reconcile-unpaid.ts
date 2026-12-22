@@ -14,6 +14,7 @@ import {
 } from "./stripe";
 import {
   applyStripeSessionToPendingOrder,
+  markOrderFailedFromStripe,
   noRequestHeaders,
   sendOrderConfirmationIfNeeded,
 } from "./order-payment";
@@ -35,7 +36,8 @@ import {
  * Jobbet frågar Stripe om de ordrar som väntat en stund och låter svaret gå
  * samma väg som kvittosidans kontroll (`applyStripeSessionToPendingOrder`).
  * Stripe är facit: betald blir betald, en stängd betalsida stänger ordern,
- * en öppen lämnas till nästa körning.
+ * en öppen lämnas till nästa körning. Ordrar äldre än sju dagar tas några i
+ * taget, och de stängs också när Stripe svarar att sessionen inte finns.
  *
  * Jobbet skickar också köparens bekräftelse för de ordrar det lagar, och tar
  * om bekräftelser som inte gick iväg för ordrar betalda det senaste dygnet.
@@ -60,15 +62,16 @@ export const RECONCILE_MIN_AGE_MS = 10 * MINUTE_MS;
 
 /**
  * Betalsidan stänger efter två timmar, så Stripe har ett slutligt svar långt
- * innan dess. Gränsen finns för ordrar som aldrig går att avgöra (Stripe
- * känner inte till sessionen): de ska inte frågas om för alltid. Sju dagar
- * räcker för att hämta in ett långt avbrott. Äldre ordrar ligger kvar som
- * obetalda och visas för intern admin på Idag.
+ * innan dess. Så här länge väntar en order även när Stripe inte känner till
+ * sessionen, eftersom det kan bero på ett tillfälligt fel hos oss. Äldre
+ * ordrar stängs på det svaret.
  */
 export const RECONCILE_MAX_AGE_MS = 7 * DAY_MS;
 
 /** Så många ordrar frågar en körning Stripe om. */
 export const RECONCILE_BATCH_SIZE = 40;
+/** Och så många av de äldre, efter de nya. */
+export const RECONCILE_OLD_BATCH_SIZE = 10;
 /** Så många väntande ordrar läses in för urvalet. */
 const CANDIDATE_LIMIT = 200;
 /**
@@ -91,7 +94,7 @@ const WAIT_OPEN_S = 15 * 60;
 /** Stripe svarade inte för just den här ordern. */
 const WAIT_ERROR_S = 15 * 60;
 /** Stripes svar ändras inte av att fråga igen. */
-const WAIT_FINAL_S = Math.ceil(RECONCILE_MAX_AGE_MS / 1000) + 60 * 60;
+const WAIT_FINAL_S = 365 * 24 * 60 * 60;
 /**
  * Stripe känner inte till sessionen. Det brukar betyda en session från en
  * annan miljö, men det kan också vara en nyckel som byttes fel. Ordern frågas
@@ -125,7 +128,7 @@ export interface ReconcileRunResult {
   /** Falskt när körningen inte kunde göra sitt jobb. */
   ok: boolean;
   skipped?: "stripe-not-configured" | "already-running";
-  /** Väntande ordrar i åldersfönstret när körningen började. */
+  /** Väntande ordrar när körningen började, högst så många som läses in. */
   pending: number;
   /** Ordrar som Stripe tillfrågades om. */
   checked: number;
@@ -141,6 +144,8 @@ export interface ReconcileRunResult {
   alreadyHandled: number;
   /** Stripe känner inte till sessionen. */
   unknownSession: number;
+  /** Äldre ordrar som stängts för att Stripe inte känner till sessionen. */
+  closedUnknown: string[];
   /** Betald hos Stripe men redan återbetald där: inte markerad, larmad. */
   refundedInStripe: string[];
   /** Bekräftelser som gick iväg i omgången (lagade ordrar och omtag). */
@@ -175,6 +180,7 @@ function emptyResult(): ReconcileRunResult {
     mismatched: [],
     alreadyHandled: 0,
     unknownSession: 0,
+    closedUnknown: [],
     refundedInStripe: [],
     confirmationsSent: 0,
     confirmationsFailed: 0,
@@ -219,6 +225,15 @@ async function waitBeforeNextCheck(orderId: string, seconds: number): Promise<vo
   }
 }
 
+/**
+ * Stripes testnyckel hittar aldrig en skarp betalning. Då säger "finns inte"
+ * ingenting om ordern, och den får inte stängas på det svaret.
+ */
+function keyCanSeeSession(sessionId: string): boolean {
+  if (!sessionId.startsWith("cs_live_")) return true;
+  return /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY?.trim() ?? "");
+}
+
 function describeError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return message.slice(0, 200);
@@ -243,25 +258,37 @@ export async function reconcileUnpaidOrders(
 
   const now = options.now ?? new Date();
   const startedAt = Date.now();
-  const waiting = await db
-    .select()
-    .from(customerOrders)
-    .where(
-      and(
-        eq(customerOrders.status, "PENDING"),
-        eq(customerOrders.paymentMethod, "STRIPE"),
-        isNotNull(customerOrders.stripeCheckoutSessionId),
-        lt(customerOrders.createdAt, new Date(now.getTime() - RECONCILE_MIN_AGE_MS)),
-        gte(customerOrders.createdAt, new Date(now.getTime() - RECONCILE_MAX_AGE_MS)),
-        options.within
+  const oldBefore = new Date(now.getTime() - RECONCILE_MAX_AGE_MS);
+  const loadWaiting = (age: SQL | undefined) =>
+    db
+      .select()
+      .from(customerOrders)
+      .where(
+        and(
+          eq(customerOrders.status, "PENDING"),
+          eq(customerOrders.paymentMethod, "STRIPE"),
+          isNotNull(customerOrders.stripeCheckoutSessionId),
+          age,
+          options.within
+        )
       )
+      .orderBy(asc(customerOrders.createdAt))
+      .limit(CANDIDATE_LIMIT);
+  const waiting = await loadWaiting(
+    and(
+      lt(customerOrders.createdAt, new Date(now.getTime() - RECONCILE_MIN_AGE_MS)),
+      gte(customerOrders.createdAt, oldBefore)
     )
-    .orderBy(asc(customerOrders.createdAt))
-    .limit(CANDIDATE_LIMIT);
-  result.pending = waiting.length;
+  );
+  const old = await loadWaiting(lt(customerOrders.createdAt, oldBefore));
+  result.pending = waiting.length + old.length;
 
-  const skip = await recentlyChecked(waiting.map((o) => o.id));
-  const batch = waiting.filter((o) => !skip.has(o.id)).slice(0, RECONCILE_BATCH_SIZE);
+  const skip = await recentlyChecked([...waiting, ...old].map((o) => o.id));
+  // De nya först: där kan en köpare vänta på sin bekräftelse.
+  const batch = [
+    ...waiting.filter((o) => !skip.has(o.id)).slice(0, RECONCILE_BATCH_SIZE),
+    ...old.filter((o) => !skip.has(o.id)).slice(0, RECONCILE_OLD_BATCH_SIZE),
+  ];
   let firstError: string | null = null;
   const pacer = mailPacer();
   const repaired: RepairedOrder[] = [];
@@ -279,6 +306,24 @@ export async function reconcileUnpaidOrders(
     } catch (err) {
       if (isStripeSessionMissingError(err)) {
         result.unknownSession += 1;
+        if (order.createdAt < oldBefore && keyCanSeeSession(sessionId)) {
+          try {
+            const closed = await markOrderFailedFromStripe({
+              order,
+              snapshot: { sessionId },
+              source: "reconcile_job",
+              reason: "stripe_session_unknown",
+              header: noRequestHeaders,
+            });
+            if (closed === "failed") result.closedUnknown.push(order.id);
+          } catch (closeErr) {
+            result.errors += 1;
+            firstError ??= describeError(closeErr);
+            log.error({ err: closeErr, orderId: order.id }, "kunde inte stänga ordern");
+            await waitBeforeNextCheck(order.id, WAIT_ERROR_S);
+          }
+          continue;
+        }
         unknownSessions.push(order.id);
         await waitBeforeNextCheck(order.id, WAIT_UNKNOWN_S);
         continue;
@@ -361,6 +406,13 @@ export async function reconcileUnpaidOrders(
     );
   }
 
+  if (result.closedUnknown.length > 0) {
+    log.warn(
+      { count: result.closedUnknown.length, orderIds: result.closedUnknown },
+      "stängde gamla obetalda ordrar vars sessioner Stripe inte känner till"
+    );
+  }
+
   // Ett fel här får inte hindra larmet om ordrarna som lagades ovan.
   try {
     await retryMissingConfirmations({
@@ -416,6 +468,8 @@ async function retryMissingConfirmations(input: {
         inArray(customerOrders.status, ["PAID", "CONFIRMED"]),
         eq(customerOrders.paymentMethod, "STRIPE"),
         isNull(customerOrders.confirmationEmailSentAt),
+        // Bekräftelsen visar hela beloppet, så en återbetald order hoppas över.
+        eq(customerOrders.refundedOre, 0),
         gte(customerOrders.paidAt, new Date(now.getTime() - CONFIRMATION_RETRY_WINDOW_MS)),
         lt(customerOrders.paidAt, new Date(now.getTime() - CONFIRMATION_RETRY_MIN_AGE_MS)),
         input.within

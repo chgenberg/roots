@@ -187,6 +187,8 @@ export function AssociationPayoutDetailsCard({
   const [approved, setApproved] = useState(false);
   const [locked, setLocked] = useState(false);
   const [saving, setSaving] = useState(false);
+  // I kortet, inte som notis: notiser staplas och täcker det sparade numret.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [method, setMethod] = useState<PayoutMethod>("BANKGIRO");
   const [number, setNumber] = useState("");
@@ -230,6 +232,7 @@ export function AssociationPayoutDetailsCard({
     if (saving || locked) return;
     const body = { method, number, clearingNumber, accountHolder, locale };
     setSaving(true);
+    setSaveError(null);
     try {
       // I en godkänd förening låses uppgifterna av den här sparningen. Numret
       // kontrolleras först, så att frågan bara ställs om ett nummer som går
@@ -240,7 +243,7 @@ export function AssociationPayoutDetailsCard({
           body: { ...body, validateOnly: true },
         });
         if (!check.ok) {
-          toast(check.data?.error || t.saveFailed, "error");
+          setSaveError(check.data?.error || t.saveFailed);
           return;
         }
         if (!window.confirm(t.confirmLock)) return;
@@ -250,14 +253,14 @@ export function AssociationPayoutDetailsCard({
         body,
       });
       if (!res.ok) {
-        toast(res.data?.error || t.saveFailed, "error");
+        setSaveError(res.data?.error || t.saveFailed);
         return;
       }
       apply(res.data);
       if (res.data.backInReview) onBackInReview?.();
       toast(res.data.backInReview ? t.backInReview : t.saved, "success");
     } catch {
-      toast(t.saveFailed, "error");
+      setSaveError(t.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -331,6 +334,11 @@ export function AssociationPayoutDetailsCard({
             <p className="text-pretty text-xs text-muted-foreground">
               {approved ? t.firstSaveHint : t.beforeApprovalHint}
             </p>
+            {saveError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {saveError}
+              </p>
+            ) : null}
             <div className="flex justify-end">
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

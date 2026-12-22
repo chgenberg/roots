@@ -416,6 +416,7 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
         "/v1/payouts",
         "/v1/portal/dashboard",
         "/trpc/campaigns.list",
+        "/trpc/auth.me,campaigns.list",
       ]) {
         const res = await call("GET", path, { cookie });
         expect(res.status, path).toBe(403);
@@ -866,6 +867,23 @@ describe.skipIf(!HAS_DB)("personliga adminkonton (integration)", () => {
       const viaApi = await disable(last.id, await sessionFor(last.id));
       expect(viaApi.status).toBe(400);
       expect((await userByEmail(last.email)).deletedAt).toBeNull();
+
+      // Ett konto som väntar på sin egen radering räknas inte heller.
+      await db
+        .update(schema.users)
+        .set({ deletedAt: null, scheduledDeletionAt: new Date(Date.now() + 86_400_000) })
+        .where(drizzle.eq(schema.users.id, last.id));
+      await db
+        .update(schema.users)
+        .set({ deletedAt: null })
+        .where(drizzle.eq(schema.users.id, other.id));
+      await expect(
+        accounts.disableInternalAdmin({ actorId: last.id, targetId: other.id })
+      ).rejects.toMatchObject({ code: "last_admin" });
+      await db
+        .update(schema.users)
+        .set({ scheduledDeletionAt: null })
+        .where(drizzle.eq(schema.users.id, last.id));
 
       // Ett inbjudet konto eller ett utan tvåfaktor räknas inte som aktivt.
       await db

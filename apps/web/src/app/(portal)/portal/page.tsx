@@ -11,7 +11,6 @@ import {
   Users,
   ShoppingCart,
   TrendingUp,
-  CalendarDays,
   Target,
   FileText,
   Building2,
@@ -35,9 +34,6 @@ type DashboardStats = {
   // Klubb
   members?: number;
   orders?: number;
-  revenue?: string;
-  nextDelivery?: string;
-  activity?: Array<{ text: string; time: string }>;
   // Sälj
   activeClubs?: number;
   openQuotes?: number;
@@ -65,17 +61,12 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
   const { locale } = useLocale();
   const t = portalPages.overview[locale];
   const [stats, setStats] = useState<StatCard[]>([]);
-  const [activity, setActivity] = useState<
-    Array<{ text: string; time: string }>
-  >([]);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     setStats([
       { label: t.activeMembers, value: "—", icon: Users },
       { label: t.ordersThisMonth, value: "—", icon: ShoppingCart },
-      { label: t.revenueToClub, value: "—", icon: TrendingUp },
-      { label: t.nextDelivery, value: "—", icon: CalendarDays },
     ]);
   }, [t]);
 
@@ -96,21 +87,8 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
                 value: String(s.orders ?? "0"),
                 icon: ShoppingCart,
               },
-              {
-                label: t.revenueToClub,
-                value:
-                  s.revenue ??
-                  (locale === "en" ? "SEK 0" : "0 kr"),
-                icon: TrendingUp,
-              },
-              {
-                label: t.nextDelivery,
-                value: s.nextDelivery ?? "—",
-                icon: CalendarDays,
-              },
             ]);
           }
-          if (s.activity?.length) setActivity(s.activity);
         }
       })
       .catch(() => setLoadError(true));
@@ -127,11 +105,6 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
     ...(canInvite
       ? [{ label: t.inviteMember, href: "/portal/medlemmar", icon: Users }]
       : []),
-    {
-      label: t.seeRevenueReport,
-      href: "/portal/intakter",
-      icon: TrendingUp,
-    },
   ];
 
   return (
@@ -145,7 +118,7 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
 
       {loadError && <LoadError message={t.loadError} inline />}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((s) => (
           <Card key={s.label}>
             <CardContent className="p-5">
@@ -159,58 +132,33 @@ function ClubDashboard({ name, canInvite }: { name: string; canInvite: boolean }
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="space-y-6">
+        <Card>
           <CardContent className="p-5">
-            <h2 className="font-semibold">{t.recentActivity}</h2>
-            <div className="mt-4 divide-y divide-border">
-              {activity.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t.noActivity}</p>
-              ) : (
-                activity.map((item) => (
-                  <div
-                    key={`${item.time}-${item.text}`}
-                    className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+            <h2 className="font-semibold">{t.quickActions}</h2>
+            <div className="mt-4 space-y-2">
+              {quickActions.map((action) => (
+                <Button
+                  key={action.href}
+                  variant="ghost"
+                  className="h-auto w-full justify-start rounded-xl px-4 py-3 text-sm font-normal hover:bg-brand-50"
+                  asChild
+                >
+                  <LocaleLink
+                    href={action.href}
+                    className="flex items-center gap-3"
                   >
-                    <span className="text-sm">{item.text}</span>
-                    <span className="shrink-0 pl-4 text-xs tabular-nums text-muted-foreground">
-                      {item.time}
-                    </span>
-                  </div>
-                ))
-              )}
+                    <action.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="flex-1 text-left">{action.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </LocaleLink>
+                </Button>
+              ))}
             </div>
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardContent className="p-5">
-              <h2 className="font-semibold">{t.quickActions}</h2>
-              <div className="mt-4 space-y-2">
-                {quickActions.map((action) => (
-                  <Button
-                    key={action.href}
-                    variant="ghost"
-                    className="h-auto w-full justify-start rounded-xl px-4 py-3 text-sm font-normal hover:bg-brand-50"
-                    asChild
-                  >
-                    <LocaleLink
-                      href={action.href}
-                      className="flex items-center gap-3"
-                    >
-                      <action.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="flex-1 text-left">{action.label}</span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    </LocaleLink>
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <ClubOrdersClosedNotice />
-        </div>
+        <ClubOrdersClosedNotice />
       </div>
     </div>
   );

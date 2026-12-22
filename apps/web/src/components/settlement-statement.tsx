@@ -8,13 +8,14 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { formatKrExact } from "@/lib/association-overview";
+import { nothingToPay } from "@/lib/payout-review";
 import { LEGAL_IDENTITY } from "@/lib/legal-identity";
 import { useLocale } from "@/i18n/locale-context";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
 
-type PayoutStatus = "NONE" | "PENDING" | "INVOICED" | "PAID" | "PARTLY_PAID";
+type PayoutStatus = "NONE" | "PENDING" | "INVOICED" | "PAID" | "PARTLY_PAID" | "NOTHING_DUE";
 
 interface StatementOrder {
   orderNumber: string;
@@ -44,6 +45,8 @@ interface StatementTeam {
     differsFromStatement: boolean;
     /** "refund": föreningen fick för mycket. "late_payment": föreningen har kvar att få. */
     differenceReason?: "refund" | "late_payment" | null;
+    /** När mellanskillnaden reglerades. */
+    differenceSettledAt?: string | null;
   } | null;
 }
 
@@ -170,6 +173,7 @@ export function SettlementStatement({
   const money = (ore: number) => formatKrExact(ore, locale);
   const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale);
   const s = statement;
+  const refundedOrders = s.orders.filter((order) => order.fullyRefunded).length;
   const notes = [
     t.basis,
     s.unverifiedManual.count > 0
@@ -178,15 +182,18 @@ export function SettlementStatement({
           amount: money(s.unverifiedManual.ore),
         })
       : null,
-    s.teams.some(
-      (team) =>
-        team.payout?.differsFromStatement && team.payout.differenceReason !== "late_payment"
-    )
-      ? t.differs
-      : null,
+    s.teams.some((team) => team.payout?.differenceReason === "refund") ? t.differs : null,
     s.teams.some((team) => team.payout?.differenceReason === "late_payment")
       ? t.differsLatePayment
       : null,
+    ...s.teams.map((team) =>
+      team.payout?.differenceSettledAt
+        ? tFill(t.differenceSettled, {
+            team: team.teamName,
+            date: day(team.payout.differenceSettledAt),
+          })
+        : null
+    ),
   ].filter((note): note is string => !!note);
 
   return (
@@ -304,7 +311,7 @@ export function SettlementStatement({
 
         <h2 className="mt-8 text-base font-semibold">{t.perTeam}</h2>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm print:text-xs">
             <thead>
               <tr className="border-b border-neutral-400">
                 <th className="py-2 pr-3 font-semibold">{t.team}</th>
@@ -318,13 +325,19 @@ export function SettlementStatement({
               {s.teams.map((team) => (
                 <tr key={team.teamId} className="border-b border-neutral-200 align-top">
                   <td className="py-2 pr-3">{team.teamName}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{team.orderCount}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">{team.orderCount}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">
                     {money(team.totalSalesOre)}
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{money(team.teamShareOre)}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">{money(team.teamShareOre)}</td>
                   <td className="py-2">
-                    {t[team.payout?.status ?? "NONE"]}
+                    {t[
+                      (team.payout
+                        ? nothingToPay(team.payout)
+                        : !s.preliminary && team.teamShareOre === 0)
+                        ? "NOTHING_DUE"
+                        : (team.payout?.status ?? "NONE")
+                    ]}
                     {team.payout?.status === "PAID" ? (
                       <span className="block text-xs text-neutral-600">
                         {[
@@ -346,13 +359,20 @@ export function SettlementStatement({
         </div>
 
         <h2 className="mt-8 text-base font-semibold">
-          {t.orders} ({s.totals.orderCount})
+          {t.orders} (
+          {refundedOrders > 0
+            ? tFill(refundedOrders === 1 ? t.ordersWithOneRefunded : t.ordersWithRefunded, {
+                count: s.totals.orderCount,
+                refunded: refundedOrders,
+              })
+            : s.totals.orderCount}
+          )
         </h2>
         {s.orders.length === 0 ? (
           <p className="mt-2 text-neutral-600">{t.noOrders}</p>
         ) : (
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <table className="w-full border-collapse text-left text-xs sm:text-sm print:text-xs">
               <thead>
                 <tr className="border-b border-neutral-400">
                   <th className="py-2 pr-3 font-semibold">{t.order}</th>
@@ -375,10 +395,10 @@ export function SettlementStatement({
                     </td>
                     <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">{order.date}</td>
                     <td className="py-1.5 pr-3">{order.teamName}</td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                    <td className="py-1.5 pr-3 whitespace-nowrap text-right tabular-nums">
                       {money(order.goodsOre)}
                     </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                    <td className="py-1.5 pr-3 whitespace-nowrap text-right tabular-nums">
                       {order.refundedOre > 0 ? (
                         <>
                           {money(order.refundedOre)}
@@ -390,8 +410,8 @@ export function SettlementStatement({
                         "–"
                       )}
                     </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">{money(order.netOre)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{money(order.shareOre)}</td>
+                    <td className="py-1.5 pr-3 whitespace-nowrap text-right tabular-nums">{money(order.netOre)}</td>
+                    <td className="py-1.5 whitespace-nowrap text-right tabular-nums">{money(order.shareOre)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -400,14 +420,14 @@ export function SettlementStatement({
                   <td className="py-2 pr-3" colSpan={3}>
                     {t.sum}
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{money(s.totals.goodsOre)}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">{money(s.totals.goodsOre)}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">
                     {money(s.totals.refundedOre)}
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
+                  <td className="py-2 pr-3 whitespace-nowrap text-right tabular-nums">
                     {money(s.totals.totalSalesOre)}
                   </td>
-                  <td className="py-2 text-right tabular-nums">{money(s.totals.teamShareOre)}</td>
+                  <td className="py-2 whitespace-nowrap text-right tabular-nums">{money(s.totals.teamShareOre)}</td>
                 </tr>
               </tfoot>
             </table>

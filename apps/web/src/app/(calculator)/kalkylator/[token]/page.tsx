@@ -199,6 +199,7 @@ export default function PublicCalculatorPage() {
                 <label className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
                   <input
                     type="checkbox"
+                    required
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
                     className="mt-0.5 h-4 w-4 accent-[#6D614D]"

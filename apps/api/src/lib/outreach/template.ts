@@ -13,7 +13,7 @@ export const DEFAULT_SUBJECT_TEMPLATE = "Ett förslag till [Föreningsnamn] frå
 
 export const DEFAULT_BODY_TEMPLATE = `Hej [Förnamn]!
 
-[Avsändare] här! Vi har tidigare haft kontakt genom mitt arbete på Folkspel. Nu jobbar jag på Roots, och jag vill gärna berätta om en ny möjlighet för [Föreningsnamn] att stärka föreningskassan.
+[Avsändare] här! Jag jobbar på Roots, och jag vill gärna berätta om en möjlighet för [Föreningsnamn] att stärka föreningskassan.
 
 Roots erbjuder premiumprodukter inom hår- och kroppsvård, med schampo, balsam och body wash som människor använder i vardagen. Vi kallar det Premium för föreningslivet.
 

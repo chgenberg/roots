@@ -58,6 +58,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { useHashScroll } from "@/lib/use-hash-scroll";
 import { ClubBrandCard } from "@/components/club-brand/club-brand-card";
 import { AssociationPayoutDetailsCard } from "@/components/association-payout-details-card";
 import { AssociationDeliveryAddressCard } from "@/components/association-delivery-address-card";
@@ -108,6 +109,9 @@ export default function InstallningarPage() {
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [orgLoaded, setOrgLoaded] = useState(false);
   const [orgSaving, setOrgSaving] = useState(false);
+
+  // Länkar till #utbetalning och #leverans.
+  useHashScroll(!meLoading && me !== null);
 
   useEffect(() => {
     let cancelled = false;
@@ -644,6 +648,29 @@ export default function InstallningarPage() {
           </form>
         </CardContent>
       </Card>
+
+      {me.role !== "INTERNAL_ADMIN" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Shield className="h-4 w-4" />
+              {t.yourData}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-pretty text-sm text-muted-foreground">
+              {t.yourDataBody.split("{email}")[0]}
+              <a
+                href="mailto:hej@roots.nu"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                hej@roots.nu
+              </a>
+              {t.yourDataBody.split("{email}")[1]}
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* ── Notifications placeholder ───────────────────────────── */}
       <Card>

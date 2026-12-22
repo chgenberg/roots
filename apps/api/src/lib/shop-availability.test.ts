@@ -3,6 +3,7 @@ import type { ShippingSettings } from "@roots/contracts";
 import {
   isWithinSalesPeriod,
   shopOrderAvailability,
+  upcomingDeliveryDate,
   type CampaignSalesFields,
 } from "./shop-availability";
 
@@ -28,6 +29,15 @@ function check(
     today: opts.today ?? "2026-11-29",
   });
 }
+
+describe("leveransdagen köparen får se", () => {
+  it("visas till och med dagen själv, aldrig efteråt", () => {
+    expect(upcomingDeliveryDate("2026-12-22", "2026-12-21")).toBe("2026-12-22");
+    expect(upcomingDeliveryDate("2026-12-21", "2026-12-21")).toBe("2026-12-21");
+    expect(upcomingDeliveryDate("2026-12-10", "2026-12-21")).toBeNull();
+    expect(upcomingDeliveryDate(null, "2026-12-21")).toBeNull();
+  });
+});
 
 describe("shoppens köpspärrar (samma som kassan)", () => {
   it("tar emot beställningar när allt är på plats", () => {

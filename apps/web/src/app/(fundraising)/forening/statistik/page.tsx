@@ -42,11 +42,17 @@ export default function ForeningStatistikPage() {
   }
 
   const campaign = currentCampaign(overview);
-  // Mätaren visar kronor. Ett mål i antal paket går inte att visa där.
+  const goal = campaign && campaign.goal.value > 0 ? campaign.goal : null;
   const goalOverride =
-    campaign && campaign.goal.type === "AMOUNT" && campaign.goal.value > 0
-      ? { goalOre: campaign.goal.value * 100, currentOre: campaign.totals.salesOre }
-      : { goalOre: 0, currentOre: 0 };
+    goal?.type === "AMOUNT"
+      ? { goalOre: goal.value * 100, currentOre: campaign!.totals.salesOre }
+      : {
+          goalOre: 0,
+          currentOre: 0,
+          ...(goal
+            ? { packages: { goal: goal.value, current: campaign!.totals.packageCount ?? 0 } }
+            : {}),
+        };
 
   return (
     <StatsDashboard

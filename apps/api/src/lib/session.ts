@@ -59,12 +59,8 @@ const DEMO_EMAIL_PATTERNS: RegExp[] = [
   // walk.*-konton registrerar föreningar i genomgången och ska kunna skriva.
   /^walk\.intern(?:\.[^@]*)?@roots\.nu$/i,
 ];
-// Pre-prod scout fix 2026-05-26 (Demo-C1): seed.ts skapar
-// admin@roots.se (INTERNAL_ADMIN) + salj@roots.se (SALES_REP) med
-// Demo1234!. Dessa fångas inte av @demo.se-mönstret ovan → de fick
-// isDemoAccount=false och bypassade alla isDemoSession()-guards.
-// Listan håller explicita seedade demo-emails så framtida riktiga
-// @roots.se-anställdas konton INTE flaggas som demo.
+// Seedade demokonton på @roots.se. De listas en och en, så att andra konton
+// på domänen inte räknas som demo.
 const DEMO_SEEDED_EMAILS = new Set<string>([
   "admin@roots.se",
   "salj@roots.se",
@@ -193,6 +189,11 @@ export interface SessionData {
 
 // In-memory fallback for development when Redis is unavailable
 const memoryStore = new Map<string, { data: string; expiresAt: number }>();
+
+/** Falskt när sessioner inte går att läsa. Då är ingen utloggad, bara okänd. */
+export async function sessionStoreAvailable(): Promise<boolean> {
+  return !IS_PRODUCTION || (await isRedisAvailable());
+}
 
 async function isRedisAvailable(): Promise<boolean> {
   try {
@@ -389,6 +390,16 @@ export function isDemoSession(session: SessionData | null | undefined): boolean 
   // P3.28: blockera BÅDE in-memory demoProfile-sessions OCH DB-seeded
   // demo-accounts (matchade på email-pattern i syncUserAuthFromDb).
   return Boolean(session.demoProfile) || Boolean(session.isDemoAccount);
+}
+
+const INTERNAL_ROLES = new Set<string>(["INTERNAL_ADMIN", "SALES_ADMIN", "SALES_REP"]);
+
+/**
+ * Demokonto med en av Roots egna roller. Kontot kan ha en organisation
+ * (Roots AB), så `orgId` säger inget om vad det får se.
+ */
+export function isInternalDemoSession(session: SessionData | null | undefined): boolean {
+  return !!session && INTERNAL_ROLES.has(session.role) && isDemoSession(session);
 }
 
 /**

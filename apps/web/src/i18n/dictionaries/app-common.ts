@@ -30,6 +30,7 @@ export const appCommon = {
     fetchFailed: "Uppgifterna gick inte att hämta. Försök igen.",
     showPassword: "Visa lösenord",
     hidePassword: "Dölj lösenord",
+    signedOut: "Du har blivit utloggad. Logga in igen.",
   },
   en: {
     retry: "Try again",
@@ -60,5 +61,6 @@ export const appCommon = {
     fetchFailed: "Could not load data. Please try again.",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    signedOut: "You have been signed out. Please sign in again.",
   },
 } as const satisfies Record<Locale, Record<string, string>>;

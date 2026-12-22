@@ -157,6 +157,7 @@ describe.skipIf(!HAS_DB)("föreningens sidor: samma källa och inbjudningar (int
         clubShareOre: computed.teamShareOre,
         rootsShareOre: computed.rootsShareOre,
         orderCount: 3,
+        packageCount: 3,
       });
       expect(body.teams).toHaveLength(1);
       expect(body.teams[0]).toMatchObject({
@@ -208,6 +209,72 @@ describe.skipIf(!HAS_DB)("föreningens sidor: samma källa och inbjudningar (int
         source: "CAMPAIGN",
         teamGoalsTotal: 18_000,
       });
+
+      // Byter kampanjen måltyp står lagets mål kvar i kronor, utanför det fördelade.
+      const setType = (goalType: "AMOUNT" | "PACKAGES") =>
+        fx.db
+          .update(fx.schema.campaigns)
+          .set({ goalType })
+          .where(fx.eq(fx.schema.campaigns.id, fx.ids.campaign));
+      await setType("PACKAGES");
+      body = (await overview()).body;
+      expect(current(body).goal).toMatchObject({ type: "PACKAGES", teamGoalsTotal: 0 });
+      expect(body.teams[0]).toMatchObject({ goalType: "AMOUNT", goalValue: 18_000 });
+      await setType("AMOUNT");
+    });
+
+    it("räknar samma säljare som laget: pausade men inte stängda konton", async () => {
+      const { sellers, users } = fx.schema;
+      const setAccount = async (
+        status: "ACTIVE" | "INACTIVE",
+        account: { scheduledDeletionAt?: Date | null; deletedAt?: Date | null }
+      ) => {
+        await fx.db.update(sellers).set({ status }).where(fx.eq(sellers.id, fx.ids.seller));
+        await fx.db.update(users).set(account).where(fx.eq(users.id, fx.ids.sellerUser));
+      };
+      const counts = async () => {
+        const { body } = await overview();
+        const read = async (path: string, cookie: string) =>
+          (await fx.request(path, { headers: { cookie } })).json();
+        const list = (await read("/v1/dashboard/association", association.cookie)) as {
+          teams: Array<{ memberCount: number }>;
+        };
+        const team = (await read(`/v1/dashboard/team/${fx.ids.team}`, leader.cookie)) as {
+          sellers: Array<{ accountClosed: boolean }>;
+        };
+        return {
+          overview: body.teams[0]!.memberCount,
+          list: list.teams[0]!.memberCount,
+          team: team.sellers.filter((s) => !s.accountClosed).length,
+          salesOre: body.teams[0]!.salesOre,
+        };
+      };
+
+      const before = await counts();
+      expect(before).toMatchObject({ overview: 1, list: 1, team: 1 });
+      expect(before.salesOre).toBeGreaterThan(0);
+      try {
+        await setAccount("INACTIVE", { scheduledDeletionAt: null });
+        expect(await counts()).toEqual(before);
+
+        // Så sparas ett nej från vårdnadshavaren.
+        const closed = { overview: 0, list: 0, team: 0, salesOre: before.salesOre };
+        await fx.db
+          .update(users)
+          .set({ guardianEmail: `e2e-vh-${fx.run}@roots-test.local`, guardianConsentAt: null })
+          .where(fx.eq(users.id, fx.ids.sellerUser));
+        await setAccount("INACTIVE", { scheduledDeletionAt: new Date() });
+        expect(await counts()).toEqual(closed);
+
+        await setAccount("ACTIVE", { scheduledDeletionAt: null, deletedAt: new Date() });
+        expect(await counts()).toEqual(closed);
+      } finally {
+        await setAccount("ACTIVE", { scheduledDeletionAt: null, deletedAt: null });
+        await fx.db
+          .update(users)
+          .set({ guardianEmail: null })
+          .where(fx.eq(users.id, fx.ids.sellerUser));
+      }
     });
 
     it("läget följer både status och datum: slutdatum passerat är inte avslutad", async () => {

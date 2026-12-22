@@ -103,7 +103,7 @@ function wrap(content: string, locale: EmailLocale = "sv"): string {
 <tr><td style="background:${BRAND_COLOR};padding:24px 32px;text-align:center">
   <span style="color:#fff;font-size:20px;font-weight:700;letter-spacing:0.5px">Roots</span>
 </td></tr>
-<tr><td style="padding:32px">${content}</td></tr>
+<tr><td style="padding:32px;word-break:break-word;overflow-wrap:anywhere">${content}</td></tr>
 <tr><td style="padding:16px 32px 24px;text-align:center;color:#999;font-size:12px;line-height:1.6">
   <strong style="color:#666">Ourroots AB</strong><br>
   Mossängsvägen 4, 429 34 Kullavik<br>
@@ -123,7 +123,9 @@ function wrap(content: string, locale: EmailLocale = "sv"): string {
 export function welcomeEmail(
   name: string,
   role: string,
-  locale: EmailLocale = "sv"
+  locale: EmailLocale = "sv",
+  /** Säljare under 18: butiken är stängd tills vårdnadshavaren har svarat. */
+  opts: { awaitingGuardian?: boolean } = {}
 ): { subject: string; html: string } {
   const loginUrl = `${siteUrl()}${withLocalePath("/login", locale)}`;
 
@@ -137,7 +139,11 @@ export function welcomeEmail(
     const sellerShortcut =
       role === "SELLER"
         ? `<p style="color:#444;line-height:1.6;margin:16px 0 0;font-size:13px">
-             You can open your personal shop directly at
+             ${
+               opts.awaitingGuardian
+                 ? "Your shop opens once your guardian has approved. We send them an email with a link. You can follow it on"
+                 : "You will find your personal shop at"
+             }
              <a href="${siteUrl()}${withLocalePath("/min-shop", locale)}" style="color:${BRAND_COLOR}">My shop</a>.
            </p>`
         : "";
@@ -175,8 +181,12 @@ export function welcomeEmail(
   const sellerShortcut =
     role === "SELLER"
       ? `<p style="color:#444;line-height:1.6;margin:16px 0 0;font-size:13px">
-           Du hittar din personliga butik direkt på
-           <a href="${siteUrl()}/min-shop" style="color:${BRAND_COLOR}">min-shop</a>.
+           ${
+             opts.awaitingGuardian
+               ? "Din butik öppnar när din vårdnadshavare har godkänt. Vi mejlar hen en länk. Du ser läget på"
+               : "Du hittar din personliga butik på"
+           }
+           <a href="${siteUrl()}/min-shop" style="color:${BRAND_COLOR}">Min butik</a>.
          </p>`
       : "";
 
@@ -218,7 +228,8 @@ export function orderConfirmationEmail(params: {
   /** Säljarens förnamn och initial (`publicSellerName`), aldrig hela namnet. */
   sellerName?: string | null;
   teamName?: string | null;
-  /** Kampanjens leveransdatum till laget (ÅÅÅÅ-MM-DD), när det är satt. */
+  associationName?: string | null;
+  /** Kampanjens leveransdatum till laget (ÅÅÅÅ-MM-DD), när det är satt och inte passerat. */
   deliveryDate?: string | null;
   /**
    * P1.5 (audit 2026-05-26): signerad token som låser order-status-
@@ -255,9 +266,9 @@ export function orderConfirmationEmail(params: {
         vat: "VAT (25%)",
         totalPaid: "Total paid",
         seller: "Seller",
-        team: "Team",
+        supports: "You are supporting",
         delivery: "Delivery",
-        bulk: "Group delivery via the team. You get your order from the seller or the team.",
+        bulk: "Group delivery via the team. The seller hands over your order to you.",
         direct: "Home delivery",
         directTo: "Home delivery to",
         deliveryDate: "Planned delivery to the team",
@@ -277,9 +288,9 @@ export function orderConfirmationEmail(params: {
         vat: "Moms (25 %)",
         totalPaid: "Totalt betalt",
         seller: "Säljare",
-        team: "Lag",
+        supports: "Du stöttar",
         delivery: "Leverans",
-        bulk: "Samlad leverans via laget. Du får din beställning av säljaren eller laget.",
+        bulk: "Samlad leverans via laget. Säljaren lämnar din beställning till dig.",
         direct: "Hemleverans",
         directTo: "Hemleverans till",
         deliveryDate: "Planerad leverans till laget",
@@ -328,9 +339,13 @@ export function orderConfirmationEmail(params: {
     params.deliveryType !== "DIRECT" && params.deliveryDate
       ? fmtCalendarDate(params.deliveryDate, locale)
       : null;
+  const supports = [...new Set([params.teamName, params.associationName])]
+    .filter((name): name is string => !!name)
+    .map(esc)
+    .join(", ");
   const detailRows = [
     params.sellerName ? row(t.seller, esc(params.sellerName)) : "",
-    params.teamName ? row(t.team, esc(params.teamName)) : "",
+    supports ? row(t.supports, supports) : "",
     params.deliveryType ? row(t.delivery, deliveryText) : "",
     deliveryDate ? row(t.deliveryDate, deliveryDate) : "",
   ].join("");
@@ -537,6 +552,8 @@ export function payoutPaidEmail(params: {
   adminName: string;
   orgName: string;
   campaignName: string;
+  /** Lagets namn: föreningen får ett mejl per lag. */
+  teamName?: string | null;
   amountOre: number;
   paidAt: Date;
   paymentReference?: string | null;
@@ -548,10 +565,17 @@ export function payoutPaidEmail(params: {
   const amountSek = fmtAmountExact(params.amountOre, locale);
   const amountLabel = locale === "en" ? `${amountSek} SEK` : `${amountSek} kr`;
   const dateFmt = fmtDate(params.paidAt, locale);
+  const about = [params.teamName, params.campaignName].filter(Boolean).join(", ");
+  const teamRow = params.teamName
+    ? `<tr>
+          <td style="padding:12px 16px;color:#666;font-size:13px">${locale === "en" ? "Team" : "Lag"}</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:600">${esc(params.teamName)}</td>
+        </tr>`
+    : "";
 
   if (locale === "en") {
     return {
-      subject: `Payout of ${amountLabel} from Roots — ${params.campaignName}`,
+      subject: `Payout of ${amountLabel} from Roots — ${about}`,
       html: wrap(
         `
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
@@ -562,6 +586,7 @@ export function payoutPaidEmail(params: {
         for the campaign <strong>${esc(params.campaignName)}</strong>.
       </p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
+        ${teamRow}
         <tr>
           <td style="padding:12px 16px;color:#666;font-size:13px">Amount</td>
           <td style="padding:12px 16px;text-align:right;font-weight:600">${amountLabel}</td>
@@ -594,7 +619,7 @@ export function payoutPaidEmail(params: {
   }
 
   return {
-    subject: `Utbetalning ${amountSek} kr från Roots — ${params.campaignName}`,
+    subject: `Utbetalning ${amountSek} kr från Roots — ${about}`,
     html: wrap(`
       <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">
         ${amountSek} kr är på väg till ${esc(params.orgName)}
@@ -604,6 +629,7 @@ export function payoutPaidEmail(params: {
         för kampanjen <strong>${esc(params.campaignName)}</strong>.
       </p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
+        ${teamRow}
         <tr>
           <td style="padding:12px 16px;color:#666;font-size:13px">Belopp</td>
           <td style="padding:12px 16px;text-align:right;font-weight:600">${amountSek} kr</td>

@@ -110,6 +110,12 @@ export default function SystemPage() {
     load();
   }, [load]);
 
+  // Rutor och fält utan mätvärden visas inte: streck ser ut som fel.
+  const showAiUsage = Boolean(
+    aiUsage?.tokensToday || aiUsage?.tokensMonth || aiUsage?.sessions || aiUsage?.avgResponseTime
+  );
+  const showRateLimits = rateLimits.some((r) => r.current !== null);
+
   return (
     <div className="page-enter space-y-6">
       <div>
@@ -145,16 +151,12 @@ export default function SystemPage() {
                       </div>
                       <s.icon className="h-4 w-4 text-muted-foreground" />
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div>
-                        <p className="text-[10px] uppercase text-muted-foreground">{t.uptime}</p>
-                        <p className="text-sm font-semibold">{s.uptime}</p>
-                      </div>
-                      <div>
+                    {measured && (
+                      <div className="mt-3">
                         <p className="text-[10px] uppercase text-muted-foreground">{t.latency}</p>
-                        <p className="text-sm font-semibold">{measured ? s.latency : "—"}</p>
+                        <p className="text-sm font-semibold">{s.latency}</p>
                       </div>
-                    </div>
+                    )}
                     {checked ? (
                       <Badge
                         variant={s.ok ? "success" : "destructive"}
@@ -185,7 +187,9 @@ export default function SystemPage() {
         </Card>
       )}
 
+      {(showAiUsage || showRateLimits) && (
       <div className="grid gap-6 lg:grid-cols-2">
+        {showAiUsage && (
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-2">
@@ -222,7 +226,9 @@ export default function SystemPage() {
             )}
           </CardContent>
         </Card>
+        )}
 
+        {showRateLimits && (
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-2">
@@ -265,7 +271,9 @@ export default function SystemPage() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
+      )}
 
       <Card>
         <CardContent className="p-5">

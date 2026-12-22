@@ -84,6 +84,9 @@ async function requireInternalAdmin(c: Context): Promise<GuardResult> {
 admin.get("/audit-log", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
 
   const q = c.req.query();
   const actionPrefix = (q.action ?? "").trim().slice(0, 100);
@@ -172,6 +175,9 @@ admin.get("/audit-log", async (c) => {
 admin.get("/audit-log/actions", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
   try {
     // Top-1000 distinct actions, recent first via MAX(createdAt) so
     // active actions float to the top of the dropdown.
@@ -254,8 +260,7 @@ async function loadReviewOrganizations(where: SQL | undefined) {
     // Föreningens id är primärnyckel, så Postgres tillåter att de övriga
     // kolumnerna väljs utan att räknas upp här.
     .groupBy(organizations.id)
-    .orderBy(desc(organizations.createdAt))
-    .limit(200);
+    .orderBy(desc(organizations.createdAt));
 }
 
 admin.get("/organizations/pending", async (c) => {
@@ -293,11 +298,13 @@ admin.get("/organizations/pending", async (c) => {
               )
             ),
     ]);
-    // Det seedade demokontot har ingen tvåfaktor och får bara veta om
-    // bankuppgifter och adress finns, inte vilka de är.
+    // Det seedade demokontot får bara veta om bankuppgifter och adress finns,
+    // inte vilka de är, och ser inga riktiga kontaktpersoner.
     const demo = isDemoSession(guard.session);
     const view = (r: (typeof all)[number]) => ({
       ...r,
+      contacts: demo ? [] : r.contacts,
+      contactsHidden: demo,
       orgNumberValid: r.orgNumber ? isValidOrgNumber(r.orgNumber) : null,
       duplicates: duplicates.get(r.id) ?? [],
       payoutDetails: demo ? null : payoutDetailsView(bank.get(r.id)),
@@ -645,6 +652,9 @@ function parseReviewerUrls(raw: string): string[] {
 admin.get("/feedback", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
 
   const threads = await db
     .select()
@@ -705,6 +715,9 @@ admin.get("/feedback", async (c) => {
 admin.patch("/feedback", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
 
   const body = (await c.req.json().catch(() => null)) as {
     id?: unknown;
@@ -733,6 +746,9 @@ admin.patch("/feedback", async (c) => {
 admin.get("/contact-messages", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
 
   const rows = await db
     .select()
@@ -757,6 +773,9 @@ admin.get("/contact-messages", async (c) => {
 admin.patch("/contact-messages", async (c) => {
   const guard = await requireInternalAdmin(c);
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
+  if (isDemoSession(guard.session)) {
+    return c.json({ error: uiError(resolveUiLocale(c), "demoNoAccess") }, 403);
+  }
 
   const body = (await c.req.json().catch(() => null)) as {
     id?: unknown;

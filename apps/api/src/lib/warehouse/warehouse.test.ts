@@ -166,6 +166,17 @@ describe("plocklistan", () => {
     ]);
   });
 
+  it("räknar inte med ordrar som inte ska skickas, men låter raden stå kvar", () => {
+    for (const status of ["REFUNDED", "CANCELLED"] as const) {
+      const list = buildPicklist(7, [orders[0]!, warehouseOrder({ status })], bulk);
+      expect(list.rows).toHaveLength(3);
+      expect(list.totals).toEqual([
+        { sku: "ROOTS-KIT-001", productName: "Roots Premiumpaket", qty: 2 },
+        { sku: "ROOTS-KIT-002", productName: "Roots Basicpaket", qty: 1 },
+      ]);
+    }
+  });
+
   it("säger till när en order är delvis återbetald", () => {
     const list = buildPicklist(7, [warehouseOrder({ refundedOre: 10_000 })], bulk);
     expect(list.rows[0]!.Anmärkning).toMatch(/Delvis återbetald 100,00 kr/);

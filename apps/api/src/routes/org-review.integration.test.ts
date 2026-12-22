@@ -482,8 +482,10 @@ describe.skipIf(!HAS_DB)("granskning: avvisa, dubbletter och ny granskning (inte
     expect(res.body.onboarding).toEqual({
       campaignsActivated: 1,
       invitesSent: 0,
+      invitesFailed: 0,
       guardianRequestsSent: 0,
       adminsNotified: 1,
+      adminsNotNotified: 0,
     });
     expect(await rejectionRow()).toBeNull();
     expect(sent.map((m) => m.to)).toEqual([adminEmail]);

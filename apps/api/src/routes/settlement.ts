@@ -23,7 +23,11 @@ import {
 import { loadPayoutDetails, loadPayoutDetailsForOrgs } from "../lib/payout-details-store";
 import { redis } from "../lib/redis";
 import { endCampaignForSettlement, generateCampaignSettlement } from "../lib/settlement/close";
-import { computeSettlementByTeam } from "../lib/settlement/compute";
+import {
+  computeSettlementByTeam,
+  computeTeamSettlement,
+  payoutReviewState,
+} from "../lib/settlement/compute";
 import {
   buildSettlementStatement,
   statementToCsv,
@@ -134,8 +138,7 @@ settlement.get("/admin/campaigns", async (c) => {
           and(eq(campaigns.status, "ACTIVE"), lt(campaigns.endDate, today))
         )
       )
-      .orderBy(asc(campaigns.endDate))
-      .limit(200);
+      .orderBy(asc(campaigns.endDate));
 
     c.header("Cache-Control", "no-store");
     // Demokontot har ingen tvåfaktor och får, som på Idag, bara antalet.
@@ -324,6 +327,22 @@ settlement.get("/by-campaign/:campaignId", async (c) => {
 
     const teamMap = new Map(teamList.map((t) => [t.id, t.name]));
 
+    // Utbetalningar som inte längre stämmer mot försäljningen: det som
+    // återstår att reglera, åt ena eller andra hållet.
+    const differences = new Map<string, { stillOwedOre: number; paidTooMuchOre: number }>();
+    for (const p of payoutList) {
+      if (!p.reviewRequiredAt) continue;
+      const review = payoutReviewState(
+        p,
+        await computeTeamSettlement(db, p.campaignId, p.teamId)
+      );
+      if (!review.needsReview) continue;
+      differences.set(p.id, {
+        stillOwedOre: review.outstandingUnderpaidOre,
+        paidTooMuchOre: review.outstandingOre,
+      });
+    }
+
     return c.json({
       campaign: {
         id: campaign.id,
@@ -340,6 +359,8 @@ settlement.get("/by-campaign/:campaignId", async (c) => {
         teamShareOre: p.teamShareOre,
         status: p.status,
         fortnoxInvoiceId: p.fortnoxInvoiceId,
+        stillOwedOre: differences.get(p.id)?.stillOwedOre ?? 0,
+        paidTooMuchOre: differences.get(p.id)?.paidTooMuchOre ?? 0,
       })),
     });
   } catch (err) {

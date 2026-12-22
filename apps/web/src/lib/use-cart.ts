@@ -18,6 +18,25 @@ const MAX_QTY_PER_ITEM = 100;
 
 export type Cart = Record<string, number>;
 
+/** Varorna i kassans adress (`item_<productId>=<qty>`). */
+export function cartFromQuery(entries: Iterable<[string, string]>): Cart {
+  const cart: Cart = {};
+  for (const [key, value] of entries) {
+    if (!key.startsWith("item_")) continue;
+    const qty = parseInt(value, 10);
+    if (Number.isFinite(qty) && qty > 0) {
+      cart[key.slice("item_".length)] = Math.min(MAX_QTY_PER_ITEM, qty);
+    }
+  }
+  return cart;
+}
+
+/** Korgen utan varor som inte längre finns i butikens sortiment. */
+export function keepSoldItems(cart: Cart, soldIds: string[]): Cart {
+  const sold = new Set(soldIds);
+  return Object.fromEntries(Object.entries(cart).filter(([id]) => sold.has(id)));
+}
+
 const storageKey = (slug: string) => `roots.cart:${slug}`;
 
 function readStorage(slug: string): Cart {
@@ -88,17 +107,15 @@ export function useCart(slug: string) {
     });
   }, []);
 
-  // Skrivs direkt och inte via effekten ovan: anroparen går till kassan i
-  // samma klick, och kassan läser korgen härifrån när köparen kommer tillbaka
-  // från en avbruten betalning.
-  const ensureItem = useCallback(
-    (productId: string) => {
-      if ((cart[productId] ?? 0) > 0) return;
-      const next = { ...cart, [productId]: 1 };
+  // Skrivs direkt och inte via effekten ovan: anroparen lämnar sidan i samma
+  // klick, och kassan läser korgen härifrån när köparen kommer tillbaka från
+  // en avbruten betalning.
+  const replace = useCallback(
+    (next: Cart) => {
       writeStorage(slug, next);
       setCart(next);
     },
-    [cart, slug]
+    [slug]
   );
 
   const clear = useCallback(() => setCart({}), []);
@@ -107,5 +124,5 @@ export function useCart(slug: string) {
 
   const toQueryString = useCallback(() => cartQueryString(cart), [cart]);
 
-  return { cart, update, ensureItem, clear, totalItems, toQueryString, hydrated };
+  return { cart, update, replace, clear, totalItems, toQueryString, hydrated };
 }

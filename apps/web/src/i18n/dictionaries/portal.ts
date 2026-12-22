@@ -5,6 +5,7 @@ export const portal = {
     subtitle: "Roots portal",
     roleClub: "Förening",
     roleSeller: "Säljare",
+    roleSalesAdmin: "Säljchef",
     roleAdmin: "Admin",
     mfaTitle: "Aktivera tvåfaktor för att fortsätta",
     mfaBody:
@@ -42,6 +43,7 @@ export const portal = {
     subtitle: "Roots portal",
     roleClub: "Club",
     roleSeller: "Seller",
+    roleSalesAdmin: "Sales manager",
     roleAdmin: "Admin",
     mfaTitle: "Enable two-factor authentication to continue",
     mfaBody:

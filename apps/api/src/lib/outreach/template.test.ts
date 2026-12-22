@@ -80,3 +80,9 @@ describe("renderLeadMail", () => {
     expect(mail.html).not.toContain("<script>");
   });
 });
+
+describe("standardmallen för nya avsändare", () => {
+  it("påstår ingen tidigare kontakt", () => {
+    expect(DEFAULT_BODY_TEMPLATE).not.toMatch(/Folkspel|tidigare haft kontakt/i);
+  });
+});

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
+import { outstandingDirection } from "@/lib/payout-review";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { appCommon } from "@/i18n/dictionaries/app-common";
@@ -29,7 +30,12 @@ import { tFill } from "@/i18n/format";
 type PayoutEffect =
   | { kind: "none" }
   | { kind: "recalculated"; after: { teamShareOre: number } }
-  | { kind: "flagged"; overpaidOre: number };
+  | {
+      kind: "flagged";
+      /** Kvar att reglera efter ändringen, sedan senaste kvitteringen. */
+      outstandingOre: number;
+      outstandingUnderpaidOre: number;
+    };
 
 interface RefundResponse {
   ok?: boolean;
@@ -142,11 +148,19 @@ export function OrderRefundSection({
   }
 
   function payoutNote(payout: PayoutEffect | null | undefined): string | null {
-    return payout?.kind === "recalculated"
-      ? tFill(t.refundPayoutRecalculated, { amount: money(payout.after.teamShareOre) })
-      : payout?.kind === "flagged"
-        ? tFill(t.refundPayoutFlagged, { amount: money(payout.overpaidOre) })
-        : null;
+    if (payout?.kind === "recalculated") {
+      return tFill(t.refundPayoutRecalculated, { amount: money(payout.after.teamShareOre) });
+    }
+    if (payout?.kind !== "flagged") return null;
+    const { direction, amountOre } = outstandingDirection(payout);
+    return tFill(
+      direction === "over"
+        ? t.refundPayoutFlagged
+        : direction === "under"
+          ? t.refundPayoutFlaggedUnder
+          : t.refundPayoutFlaggedBalanced,
+      { amount: money(amountOre) }
+    );
   }
 
   async function submit() {
@@ -404,6 +418,7 @@ export function OrderRefundSection({
           <p className="text-muted-foreground">
             {t.reasonLabel}: {reason.trim()}
           </p>
+          <p className="text-pretty font-medium">{t.refundNoMail}</p>
         </div>
       )}
 

@@ -12,10 +12,12 @@ import {
   currentCampaign,
   fetchAssociationOverview,
   goalProgress,
+  teamGoal,
   teamsInCampaign,
   type AssociationOverview,
   type OverviewTeam,
 } from "@/lib/association-overview";
+import { parseGoalKr } from "@/lib/team-view";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
@@ -26,6 +28,7 @@ type Team = OverviewTeam;
 export default function GoalsPage() {
   const { locale } = useLocale();
   const t = fundraisingPages.goals[locale];
+  const s = fundraisingPages.teamSellers[locale];
   const c = fundraisingPages.common[locale];
   const o = associationFinance.overview[locale];
   const dateLocale = appCommon[locale].dateLocale;
@@ -69,7 +72,10 @@ export default function GoalsPage() {
 
   function startEdit(team: Team) {
     setEditingTeamId(team.id);
-    setEditValue(String(team.goalValue || 0));
+    // Ett mål i en annan enhet än kampanjens fylls inte i: det som sparas får
+    // kampanjens enhet, och 1 500 kr ska inte bli 1 500 paket.
+    const sameUnit = teamGoal(team, campaign?.goal.type).type === campaign?.goal.type;
+    setEditValue(sameUnit && team.goalValue > 0 ? String(team.goalValue) : "");
   }
 
   function cancelEdit() {
@@ -82,9 +88,16 @@ export default function GoalsPage() {
       toast(t.noActiveCampaign, "error");
       return;
     }
-    const parsed = Math.floor(Number(editValue));
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      toast(t.goalPositive, "error");
+    const parsed = parseGoalKr(editValue);
+    if (parsed === null) {
+      toast(
+        campaign.goal.type === "PACKAGES" ? t.goalWholePackages : s.goalWholeKronor,
+        "error"
+      );
+      return;
+    }
+    if (parsed > 10_000_000) {
+      toast(s.goalTooHigh, "error");
       return;
     }
     setSavingTeamId(teamId);
@@ -216,11 +229,9 @@ export default function GoalsPage() {
 
       <div className="space-y-3">
         {teams.map((team: Team) => {
-          const progress =
-            goalProgress(
-              { type: isPackageGoal ? "PACKAGES" : "AMOUNT", value: team.goalValue },
-              team
-            ) ?? 0;
+          const ownGoal = teamGoal(team, goal?.type);
+          const inPackages = ownGoal.type === "PACKAGES";
+          const progress = goalProgress(ownGoal, team) ?? 0;
 
           const isEditing = editingTeamId === team.id;
           const isSaving = savingTeamId === team.id;
@@ -228,24 +239,30 @@ export default function GoalsPage() {
           return (
             <Card key={team.id}>
               <CardContent className="p-4">
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <p className="font-medium text-sm">{team.name}</p>
-                  <div className="flex items-center gap-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{team.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm text-muted-foreground">
-                      {isPackageGoal
-                        ? `${team.orderCount || 0} ${c.packages}`
+                      {inPackages
+                        ? `${team.packageCount || 0} ${c.packages}`
                         : formatKr(team.salesOre, locale)}
                       {!isEditing &&
-                        team.goalValue > 0 &&
-                        (isPackageGoal
-                          ? ` / ${team.goalValue} ${c.packages}`
-                          : ` / ${team.goalValue.toLocaleString(dateLocale)} ${c.kr}`)}
+                        ownGoal.value > 0 &&
+                        ` / ${ownGoal.value.toLocaleString(dateLocale)} ${inPackages ? c.packages : c.kr}`}
                     </p>
                     {!campaign ? null : isEditing ? (
-                      <div className="flex items-center gap-1">
+                      <form
+                        className="flex items-center gap-1"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!isSaving) void saveGoal(team.id);
+                        }}
+                      >
                         <Input
-                          type="number"
-                          min={0}
+                          type="text"
+                          inputMode="numeric"
+                          aria-label={t.editGoal}
+                          onFocus={(e) => e.currentTarget.select()}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           className="h-7 w-28 text-sm"
@@ -255,9 +272,9 @@ export default function GoalsPage() {
                           {goalUnit}
                         </span>
                         <Button
+                          type="submit"
                           size="sm"
                           variant="ghost"
-                          onClick={() => void saveGoal(team.id)}
                           disabled={isSaving}
                           aria-label={t.saveAria}
                           className="h-7 w-7 p-0"
@@ -269,6 +286,7 @@ export default function GoalsPage() {
                           )}
                         </Button>
                         <Button
+                          type="button"
                           size="sm"
                           variant="ghost"
                           onClick={cancelEdit}
@@ -278,7 +296,7 @@ export default function GoalsPage() {
                         >
                           <X className="h-3.5 w-3.5" />
                         </Button>
-                      </div>
+                      </form>
                     ) : (
                       <Button
                         size="sm"

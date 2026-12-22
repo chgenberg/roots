@@ -5,7 +5,12 @@ import { db } from "@roots/db";
 import { auditLogs, campaigns, customerOrders, organizations, payouts, teams } from "@roots/db/schema";
 import { goodsOreSql } from "../order-money";
 import type { UiLocale } from "../ui-locale";
-import { computeTeamSettlement, countsInSettlement, orderTeamShareSql } from "./compute";
+import {
+  computeTeamSettlement,
+  countsInSettlement,
+  orderTeamShareSql,
+  payoutReviewState,
+} from "./compute";
 
 /**
  * Avräkningsnotan: föreningens underlag för bokföringen av en kampanj.
@@ -54,9 +59,12 @@ export interface StatementPayout {
   /**
    * Varför beloppen skiljer: "refund" när föreningen fått för mycket (en
    * order återbetalades efter utbetalningen), "late_payment" när föreningen
-   * har pengar kvar att få (en order betalades efter utbetalningen).
+   * har pengar kvar att få (en order betalades efter utbetalningen). Null när
+   * mellanskillnaden är reglerad.
    */
   differenceReason: "refund" | "late_payment" | null;
+  /** När hela mellanskillnaden reglerades, annars null. */
+  differenceSettledAt: string | null;
 }
 
 export interface StatementTeam {
@@ -100,8 +108,12 @@ export interface SettlementStatement {
     rootsShareOre: number;
   };
   payout: {
-    /** NONE: ingen utbetalning skapad. PARTLY_PAID: några lag är betalda. */
-    status: "NONE" | "PENDING" | "INVOICED" | "PAID" | "PARTLY_PAID";
+    /**
+     * NONE: ingen utbetalning skapad. PARTLY_PAID: några lag är betalda.
+     * NOTHING_DUE: inget att betala ut, antingen för att allt är återbetalt
+     * eller för att kampanjen avräknats utan försäljning.
+     */
+    status: "NONE" | "PENDING" | "INVOICED" | "PAID" | "PARTLY_PAID" | "NOTHING_DUE";
     paidOre: number;
     pendingOre: number;
   };
@@ -122,6 +134,11 @@ const STOCKHOLM_DAY = new Intl.DateTimeFormat("sv-SE", {
 
 function stockholmDay(date: Date): string {
   return STOCKHOLM_DAY.format(date);
+}
+
+/** En väntande utbetalning på noll kronor: lagets ordrar är helt återbetalda. */
+export function nothingDue(payout: { status: string; teamShareOre: number }): boolean {
+  return payout.status === "PENDING" && payout.teamShareOre === 0;
 }
 
 /** Notan för en kampanj, eller null om kampanjen inte finns. */
@@ -247,7 +264,11 @@ export async function buildSettlementStatement(
         const payout = payoutByTeam.get(team.id);
         if (rows.length === 0 && !payout) continue;
         const locked = payout?.status === "INVOICED" || payout?.status === "PAID";
-        const differs = !!payout && locked && payout.teamShareOre !== computed.teamShareOre;
+        const review = payout && locked ? payoutReviewState(payout, computed) : null;
+        const outstanding =
+          !!review && (review.outstandingOre > 0 || review.outstandingUnderpaidOre > 0);
+        const differs =
+          !!review && (review.overpaidOre > 0 || review.underpaidOre > 0 || outstanding);
         statementTeams.push({
           teamId: team.id,
           teamName: team.name,
@@ -262,11 +283,15 @@ export async function buildSettlementStatement(
                 paidAt: payout.paidAt ? payout.paidAt.toISOString() : null,
                 paymentReference: payout.paymentReference,
                 differsFromStatement: differs,
-                differenceReason: !differs
+                differenceReason: !outstanding
                   ? null
-                  : payout.teamShareOre > computed.teamShareOre
+                  : review.outstandingOre > 0
                     ? "refund"
                     : "late_payment",
+                differenceSettledAt:
+                  differs && !outstanding
+                    ? (payout.reviewResolvedAt?.toISOString() ?? null)
+                    : null,
               }
             : null,
         });
@@ -293,11 +318,18 @@ export async function buildSettlementStatement(
       }
 
       const counting = orders.filter((o) => !o.fullyRefunded);
-      const withPayout = statementTeams.filter((t) => t.payout);
+      const anyPayout = statementTeams.some((t) => t.payout);
+      const withPayout = statementTeams.filter((t) => t.payout && !nothingDue(t.payout));
       const paid = withPayout.filter((t) => t.payout!.status === "PAID");
-      const payoutStatus: SettlementStatement["payout"]["status"] =
-        withPayout.length === 0
-          ? "NONE"
+      // Avräkningen skapar ingen utbetalning för lag utan försäljning.
+      const settledEmpty =
+        campaign.status === "SETTLED" && statementTeams.every((t) => t.teamShareOre === 0);
+      const payoutStatus: SettlementStatement["payout"]["status"] = !anyPayout
+        ? settledEmpty
+          ? "NOTHING_DUE"
+          : "NONE"
+        : withPayout.length === 0
+          ? "NOTHING_DUE"
           : paid.length === withPayout.length
             ? "PAID"
             : paid.length > 0
@@ -388,6 +420,8 @@ const LABELS = {
       "Utbetalt belopp skiljer sig från underlaget eftersom en order återbetalats efter utbetalningen. Roots reglerar mellanskillnaden med föreningen.",
     differsLatePayment:
       "Utbetalt belopp är lägre än underlaget eftersom en order betalades efter utbetalningen. Roots betalar ut mellanskillnaden till föreningen.",
+    differenceSettled:
+      "{team}: utbetalt belopp skiljer sig från underlaget eftersom en order ändrats efter utbetalningen. Mellanskillnaden reglerades {date}.",
     basis:
       "Varuvärdet är det kunderna betalat för varor, utan frakt. Återbetalt är avdraget. Föreningens andel räknas per order.",
     unverified: "Manuella ordrar som inte är bekräftade ingår inte: {count} st, {amount} kr.",
@@ -397,6 +431,7 @@ const LABELS = {
       INVOICED: "Fakturerad",
       PAID: "Utbetald",
       PARTLY_PAID: "Delvis utbetald",
+      NOTHING_DUE: "Inget att betala ut",
     },
   },
   en: {
@@ -432,6 +467,8 @@ const LABELS = {
       "The amount paid differs from this statement because an order was refunded after the payout. Roots settles the difference with the club.",
     differsLatePayment:
       "The amount paid is lower than this statement because an order was paid after the payout. Roots pays the difference to the club.",
+    differenceSettled:
+      "{team}: the amount paid differs from this statement because an order changed after the payout. The difference was settled on {date}.",
     basis:
       "Goods value is what customers paid for goods, without shipping. Refunds are deducted. The club share is calculated per order.",
     unverified: "Manual orders that are not confirmed are not included: {count}, SEK {amount}.",
@@ -441,6 +478,7 @@ const LABELS = {
       INVOICED: "Invoiced",
       PAID: "Paid out",
       PARTLY_PAID: "Partly paid out",
+      NOTHING_DUE: "Nothing to pay out",
     },
   },
 } as const;
@@ -469,6 +507,15 @@ function metaRows(statement: SettlementStatement, locale: UiLocale): Array<[stri
   ];
 }
 
+function teamPayoutStatus(
+  team: StatementTeam,
+  preliminary: boolean
+): keyof (typeof LABELS)["sv"]["statuses"] {
+  // Avräkningen lägger ingen utbetalning för ett lag utan något att få.
+  if (!team.payout) return !preliminary && team.teamShareOre === 0 ? "NOTHING_DUE" : "NONE";
+  return nothingDue(team.payout) ? "NOTHING_DUE" : team.payout.status;
+}
+
 function orderNote(order: StatementOrder, locale: UiLocale): string {
   const t = LABELS[locale];
   if (order.fullyRefunded) return t.fullyRefunded;
@@ -490,6 +537,14 @@ function footnotes(statement: SettlementStatement, locale: UiLocale): string[] {
   }
   if (statement.teams.some((team) => team.payout?.differenceReason === "late_payment")) {
     notes.push(t.differsLatePayment);
+  }
+  for (const team of statement.teams) {
+    if (!team.payout?.differenceSettledAt) continue;
+    notes.push(
+      t.differenceSettled
+        .replace("{team}", () => team.teamName)
+        .replace("{date}", stockholmDay(new Date(team.payout.differenceSettledAt)))
+    );
   }
   return notes;
 }
@@ -563,7 +618,7 @@ export async function statementToXlsx(
   sum.font = { bold: true };
   for (const col of [4, 5, 6, 8]) sum.getCell(col).numFmt = money;
   sheet.addRow([]);
-  for (const note of footnotes(statement, locale)) sheet.addRow([note]);
+  for (const note of footnotes(statement, locale)) sheet.addRow([safeText(note)]);
 
   const perTeam = workbook.addWorksheet(t.perTeam);
   perTeam.columns = [
@@ -583,7 +638,7 @@ export async function statementToXlsx(
       team.orderCount,
       kr(team.totalSalesOre),
       kr(team.teamShareOre),
-      t.statuses[team.payout?.status ?? "NONE"],
+      t.statuses[teamPayoutStatus(team, statement.preliminary)],
       team.payout?.status === "PAID" ? kr(team.payout.teamShareOre) : "",
       team.payout?.paidAt ? stockholmDay(new Date(team.payout.paidAt)) : "",
       safeText(team.payout?.paymentReference ?? ""),
@@ -662,7 +717,7 @@ export function statementToCsv(statement: SettlementStatement, locale: UiLocale 
         team.orderCount,
         amount(team.totalSalesOre),
         amount(team.teamShareOre),
-        t.statuses[team.payout?.status ?? "NONE"],
+        t.statuses[teamPayoutStatus(team, statement.preliminary)],
         team.payout?.status === "PAID" ? amount(team.payout.teamShareOre) : "",
         team.payout?.paidAt ? stockholmDay(new Date(team.payout.paidAt)) : "",
         team.payout?.paymentReference ?? ""

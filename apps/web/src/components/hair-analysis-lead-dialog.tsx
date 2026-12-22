@@ -81,7 +81,6 @@ interface ParsedAnalysis {
 interface WizardState {
   email: string;
   consent: boolean;
-  newsletterConsent: boolean;
   washFrequency: string;
   heatTools: string;
   chemicalTreatment: string;
@@ -173,7 +172,6 @@ export function HairAnalysisLeadDialog({
 
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
-  const [newsletterConsent] = useState(true);
 
   const [backFile, setBackFile] = useState<File | null>(null);
   const [topFile, setTopFile] = useState<File | null>(null);
@@ -206,7 +204,6 @@ export function HairAnalysisLeadDialog({
     if (draft) {
       if (draft.email) setEmail(draft.email);
       if (draft.consent) setConsent(draft.consent);
-      /* newsletterConsent is always true — included in privacy policy */
       if (draft.washFrequency) setWashFrequency(draft.washFrequency);
       if (draft.heatTools) setHeatTools(draft.heatTools);
       if (draft.chemicalTreatment) setChemicalTreatment(draft.chemicalTreatment);
@@ -223,7 +220,6 @@ export function HairAnalysisLeadDialog({
     saveDraft({
       email,
       consent,
-      newsletterConsent,
       washFrequency,
       heatTools,
       chemicalTreatment,
@@ -234,7 +230,7 @@ export function HairAnalysisLeadDialog({
       notes,
     });
   }, [
-    open, email, consent, newsletterConsent,
+    open, email, consent,
     washFrequency, heatTools, chemicalTreatment, swimFrequency,
     stressSleep, hairType, scalpCondition, notes,
   ]);
@@ -331,7 +327,8 @@ export function HairAnalysisLeadDialog({
           consentAccepted: true,
           consentVersion: CONSENT_VERSION,
           email,
-          newsletterConsent,
+          // Rutan i formuläret gäller bara analysen, inte nyhetsbrev.
+          newsletterConsent: false,
           ageConfirmed: true,
           locale,
           backImage: backData,
@@ -636,7 +633,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.washLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={washFrequency}
                   onChange={(e) => setWashFrequency(e.target.value)}
                 >
@@ -649,7 +646,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.hairTypeLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={hairType}
                   onChange={(e) => setHairType(e.target.value)}
                 >
@@ -662,7 +659,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.scalpLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={scalpCondition}
                   onChange={(e) => setScalpCondition(e.target.value)}
                 >
@@ -675,7 +672,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.heatLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={heatTools}
                   onChange={(e) => setHeatTools(e.target.value)}
                 >
@@ -688,7 +685,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.chemicalLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={chemicalTreatment}
                   onChange={(e) => setChemicalTreatment(e.target.value)}
                 >
@@ -701,7 +698,7 @@ export function HairAnalysisLeadDialog({
               <div className="grid gap-2">
                 <Label>{t.questions.swimLabel}</Label>
                 <select
-                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                  className="flex h-11 w-full rounded-lg border border-border bg-background px-3 text-sm max-sm:text-base"
                   value={swimFrequency}
                   onChange={(e) => setSwimFrequency(e.target.value)}
                 >
@@ -737,7 +734,7 @@ export function HairAnalysisLeadDialog({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={t.questions.notesPlaceholder}
-                  className="flex w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm max-sm:text-base placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 

@@ -34,6 +34,12 @@ export interface OverviewCampaign {
   daysLeft: number;
   deliveryDate: string | null;
   deliveryType: "BULK" | "DIRECT" | "BOTH";
+  /** Falskt: butikerna stänger av sig själva efter slutdatumet. */
+  allowSalesOutsidePeriod: boolean;
+  /** Samlade beställningar som går att markera som skickade till klubben. */
+  shippableOrderCount: number;
+  /** Samlade beställningar som Roots ännu inte lämnat till lagret. */
+  waitingAtRootsCount: number;
   goal: OverviewGoal;
   /** Det avräkningen skulle ge just nu. */
   totals: {
@@ -41,6 +47,7 @@ export interface OverviewCampaign {
     clubShareOre: number;
     rootsShareOre: number;
     orderCount: number;
+    packageCount: number;
   };
   teamCount: number;
   /** Lag med en öppen inbjudan där lagledaren ännu inte skapat sitt konto. */
@@ -55,6 +62,7 @@ export interface OverviewTeam {
   salesOre: number;
   clubShareOre: number;
   orderCount: number;
+  packageCount: number;
   goalType: "AMOUNT" | "PACKAGES" | null;
   goalValue: number;
 }
@@ -107,12 +115,45 @@ export function teamsInCampaign(
 /** Hur långt mot målet, i hela procent och högst 100. Null utan mål. */
 export function goalProgress(
   goal: { type: "AMOUNT" | "PACKAGES" | null; value: number },
-  current: { salesOre: number; orderCount: number }
+  current: { salesOre: number; packageCount: number }
 ): number | null {
   if (!goal.type || goal.value <= 0) return null;
   const done =
-    goal.type === "PACKAGES" ? current.orderCount / goal.value : current.salesOre / (goal.value * 100);
+    goal.type === "PACKAGES" ? (current.packageCount ?? 0) / goal.value : current.salesOre / (goal.value * 100);
   return Math.max(0, Math.min(100, Math.round(done * 100)));
+}
+
+/**
+ * Lagets mål i sin egen enhet. Den kan skilja sig från kampanjens när
+ * föreningen bytt måltyp efteråt. Utan lagmål gäller kampanjens enhet.
+ */
+export function teamGoal(
+  team: Pick<OverviewTeam, "goalType" | "goalValue">,
+  campaignGoalType: OverviewGoal["type"] | undefined
+): { type: OverviewGoal["type"]; value: number } {
+  const own = team.goalValue > 0 ? team.goalType : null;
+  return { type: own ?? campaignGoalType ?? "AMOUNT", value: team.goalValue };
+}
+
+/**
+ * Försäljningen som redan pågår (eller väntar på att starta) när föreningen
+ * vill lägga upp en ny, annars null. Visar helst den som sidorna handlar om.
+ */
+export function runningCampaign(overview: AssociationOverview | null): OverviewCampaign | null {
+  const open = (c: OverviewCampaign) => c.status === "ACTIVE" || c.status === "DRAFT";
+  const current = currentCampaign(overview);
+  if (current && open(current)) return current;
+  return overview?.campaigns.find(open) ?? null;
+}
+
+/** Utbetalningsraderna slås ihop med det som skiljer sig mot försäljningen. */
+export function payoutDifference(row: {
+  stillOwedOre?: number;
+  paidTooMuchOre?: number;
+}): { kind: "owed" | "overpaid"; ore: number } | null {
+  if (row.stillOwedOre) return { kind: "owed", ore: row.stillOwedOre };
+  if (row.paidTooMuchOre) return { kind: "overpaid", ore: row.paidTooMuchOre };
+  return null;
 }
 
 /** Öre med två decimaler: "1 234,50 kr" / "SEK 1,234.50". För belopp som ska betalas eller bokföras. */

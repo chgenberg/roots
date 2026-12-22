@@ -128,7 +128,7 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
 
   /** Granskningslogg och bekräftelsemejl skrivs utan att vägen väntar på dem. */
   async function waitFor(check: () => Promise<boolean>, label: string) {
-    const deadline = Date.now() + 5000;
+    const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
       if (await check()) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -256,10 +256,8 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
   });
 
   it("räknar betalningen en gång när jobbet och kvittosidan kör samtidigt", async () => {
-    // Två grupper, så att båda hinner först var sin gång. Jobbet tar de
-    // äldsta först: där dröjer kvittosidans fråga till Stripe längre än
-    // jobbets omgång med pauserna mellan mejlen, så jobbet vinner. För de
-    // nyare dröjer jobbets fråga, så kvittosidan vinner.
+    // Två grupper, så att båda hinner först var sin gång. Den som ska komma
+    // sist får svar från Stripe först när den andra har bokfört betalningen.
     const jobFirst = await Promise.all(
       [39_900, 29_900, 69_800].map((goodsOre) =>
         seedPending({ goodsOre, ageMs: 60 * MINUTE })
@@ -273,17 +271,22 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
     const orders = [...jobFirst, ...receiptFirst];
     for (const order of orders) sessions.set(order.sessionId, paid(order.totalOre));
 
-    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const slowFor = (slow: typeof orders, ms: number) => async (sessionId: string) => {
-      if (slow.some((o) => o.sessionId === sessionId)) await pause(ms);
+    const lastFor = (last: typeof orders) => async (sessionId: string) => {
+      const order = last.find((o) => o.sessionId === sessionId);
+      if (order) {
+        await waitFor(
+          async () => (await fx.getOrder(order.id)).status === "PAID",
+          "att den andra vägen bokför betalningen"
+        );
+      }
       return fakeStripe(sessionId);
     };
     // Kvittosidan frågar samma låtsas-Stripe som jobbet.
-    vi.spyOn(stripe, "getCheckoutSession").mockImplementation(slowFor(jobFirst, 4000));
+    vi.spyOn(stripe, "getCheckoutSession").mockImplementation(lastFor(jobFirst));
 
     const [result, ...confirmed] = await Promise.all([
       job.runPaymentReconcile({
-        getSession: slowFor(receiptFirst, 150),
+        getSession: lastFor(receiptFirst),
         within: eq(fx.schema.customerOrders.campaignId, fx.ids.campaign),
       }),
       ...orders.map((order) => fx.pay(order.id, tokens.issueOrderViewToken(order.id))),
@@ -342,17 +345,78 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
     expect(sent).toHaveLength(0);
   });
 
-  it("låter ordrar som är för nya eller för gamla vara", async () => {
+  const sessionMissing = () =>
+    new Stripe.errors.StripeInvalidRequestError({
+      type: "invalid_request_error",
+      code: "resource_missing",
+      message: "No such checkout.session",
+    });
+
+  it("låter ordrar som är för nya vara", async () => {
     const fresh = await seedPending({ goodsOre: 39_900, ageMs: 5 * MINUTE });
-    const ancient = await seedPending({ goodsOre: 39_900, ageMs: 8 * DAY });
     sessions.set(fresh.sessionId, paid(fresh.totalOre));
-    sessions.set(ancient.sessionId, paid(ancient.totalOre));
 
     const result = await run();
     expect(result.checked).toBe(0);
     expect(lookups).toEqual([]);
     expect((await fx.getOrder(fresh.id)).status).toBe("PENDING");
-    expect((await fx.getOrder(ancient.id)).status).toBe("PENDING");
+  });
+
+  it("frågar också om ordrar äldre än sju dagar, och stänger dem bara på Stripes svar", async () => {
+    const expired = await seedPending({ goodsOre: 39_900, ageMs: 24 * DAY });
+    const unknown = await seedPending({ goodsOre: 39_900, ageMs: 23 * DAY });
+    const paidLate = await seedPending({ goodsOre: 39_900, ageMs: 22 * DAY });
+    const noAnswer = await seedPending({ goodsOre: 39_900, ageMs: 21 * DAY });
+    const live = await seedPending({ goodsOre: 39_900, ageMs: 20 * DAY });
+    // En skarp session som testnyckeln inte kan se: "finns inte" säger inget.
+    const liveSession = `cs_live_recon_${fx.run}`;
+    await fx.db
+      .update(fx.schema.customerOrders)
+      .set({ stripeCheckoutSessionId: liveSession })
+      .where(eq(fx.schema.customerOrders.id, live.id));
+    sessions.set(expired.sessionId, { paid: false, expired: true });
+    sessions.set(unknown.sessionId, sessionMissing());
+    sessions.set(paidLate.sessionId, paid(paidLate.totalOre));
+    sessions.set(noAnswer.sessionId, new Error("Stripe svarar inte"));
+    sessions.set(liveSession, sessionMissing());
+
+    const result = await run();
+    expect(result.checked).toBe(5);
+    expect(result.expired).toBe(1);
+    expect(result.closedUnknown).toEqual([unknown.id]);
+    expect(result.repaired).toEqual([paidLate.id]);
+    expect((await fx.getOrder(expired.id)).status).toBe("FAILED");
+    expect((await fx.getOrder(unknown.id)).status).toBe("FAILED");
+    expect((await fx.getOrder(paidLate.id)).status).toBe("PAID");
+    expect((await fx.getOrder(noAnswer.id)).status).toBe("PENDING");
+    expect((await fx.getOrder(live.id)).status).toBe("PENDING");
+    await waitFor(
+      async () => (await audits(unknown.id, "order.failed")).length === 1,
+      "granskningsloggen"
+    );
+    expect((await audits(unknown.id, "order.failed"))[0].meta).toMatchObject({
+      reason: "stripe_session_unknown",
+      source: "reconcile_job",
+    });
+    // Köparen vars betalning hittades får sin bekräftelse. De andra inget.
+    expect(mailsTo(paidLate.customerEmail)).toHaveLength(1);
+    expect(mailsTo(expired.customerEmail)).toHaveLength(0);
+    expect(mailsTo(unknown.customerEmail)).toHaveLength(0);
+
+    // Lagade ordrar ska inte följa med in i testerna som räknar försäljning.
+    await fx.db
+      .update(fx.schema.customerOrders)
+      .set({ status: "CANCELLED" })
+      .where(eq(fx.schema.customerOrders.id, paidLate.id));
+  });
+
+  it("tar de gamla några i taget", async () => {
+    for (let i = 0; i < 12; i += 1) {
+      const order = await seedPending({ goodsOre: 39_900, ageMs: (30 + i) * DAY });
+      sessions.set(order.sessionId, { paid: false, expired: true });
+    }
+    expect((await run()).expired).toBe(job.RECONCILE_OLD_BATCH_SIZE);
+    expect((await run()).expired).toBe(12 - job.RECONCILE_OLD_BATCH_SIZE);
   });
 
   it("stänger en order vars betalsida gått ut, som checkout.session.expired", async () => {
@@ -435,14 +499,7 @@ describe.skipIf(!HAS_DB)("avstämning av obetalda ordrar mot Stripe (integration
 
   it("slutar fråga om en session som Stripe inte känner till, utan att larma", async () => {
     const order = await seedPending({ goodsOre: 39_900, ageMs: 30 * MINUTE });
-    sessions.set(
-      order.sessionId,
-      new Stripe.errors.StripeInvalidRequestError({
-        type: "invalid_request_error",
-        code: "resource_missing",
-        message: "No such checkout.session",
-      })
-    );
+    sessions.set(order.sessionId, sessionMissing());
 
     const result = await run();
     expect(result.ok).toBe(true);

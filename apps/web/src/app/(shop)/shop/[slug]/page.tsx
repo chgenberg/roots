@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import {
   Plus,
   Minus,
   Loader2,
-  Package,
   AlertCircle,
   Heart,
   Clock,
@@ -23,7 +22,7 @@ import { offeredDeliveryTypes } from "@roots/contracts";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { cartQueryString, useCart } from "@/lib/use-cart";
+import { cartQueryString, keepSoldItems, useCart } from "@/lib/use-cart";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/json-ld";
 import { LocaleLink } from "@/components/locale-link";
 import { formatKr } from "@/lib/format";
@@ -40,8 +39,10 @@ import {
 import {
   clubShareOre,
   closedReasonText,
-  formatDayMonth,
+  fetchFailure,
   isGuardianPendingShop,
+  upcomingDeliveryDay,
+  type FetchFailure,
   type GuardianPendingShop,
   type ShopClosedReason,
 } from "@/lib/shop-ordering";
@@ -52,6 +53,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { clubThemeVars, type OrgBrand } from "@/lib/club-brand/theme";
 import { ClubMark } from "@/components/club-brand/club-mark";
 import type { ProductSlug } from "@/i18n/get-dictionary";
+import { ShopUnavailable } from "./shop-unavailable";
 
 const API_URL = getBrowserApiBase();
 
@@ -136,39 +138,53 @@ export default function SellerShopPage() {
   const [shopData, setShopData] = useState<ShopData | null>(null);
   const [pendingShop, setPendingShop] = useState<GuardianPendingShop | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<FetchFailure | null>(null);
+  const [itemsRemoved, setItemsRemoved] = useState(false);
   const {
     cart,
     update: updateCart,
-    ensureItem,
+    replace: replaceCart,
     totalItems,
     toQueryString,
+    hydrated: cartHydrated,
   } = useCart(slug);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await rootsFetch(`${API_URL}/v1/shop/by-slug/${slug}`);
-        if (!res.ok) {
-          setError(t.notFound);
-          return;
-        }
-        const data = await res.json();
-        if (isGuardianPendingShop(data)) {
-          setPendingShop(data);
-        } else if (data?.seller) {
-          setShopData(data);
-        } else {
-          setError(t.notFound);
-        }
-      } catch {
-        setError(t.loadFailed);
-      } finally {
-        setLoading(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailure(null);
+    try {
+      const res = await rootsFetch(`${API_URL}/v1/shop/by-slug/${slug}`);
+      if (!res.ok) {
+        setFailure(fetchFailure(res.status));
+        return;
       }
+      const data = await res.json();
+      if (isGuardianPendingShop(data)) {
+        setPendingShop(data);
+      } else if (data?.seller) {
+        setShopData(data);
+      } else {
+        setFailure("temporary");
+      }
+    } catch {
+      setFailure(fetchFailure(null));
+    } finally {
+      setLoading(false);
     }
-    load();
-  }, [slug, t.notFound, t.loadFailed]);
+  }, [slug]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // En vara som slutat säljas kan ligga kvar i korgen från ett tidigare besök.
+  useEffect(() => {
+    if (!cartHydrated || !shopData || shopData.products.length === 0) return;
+    const kept = keepSoldItems(cart, shopData.products.map((p) => p.id));
+    if (Object.keys(kept).length === Object.keys(cart).length) return;
+    replaceCart(kept);
+    setItemsRemoved(true);
+  }, [cartHydrated, shopData, cart, replaceCart]);
 
   const totalOre = shopData
     ? Object.entries(cart).reduce((sum, [id, qty]) => {
@@ -247,15 +263,9 @@ export default function SellerShopPage() {
     );
   }
 
-  if (error || !shopData) {
+  if (failure || !shopData) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-        <Package className="h-12 w-12 text-muted-foreground" />
-        <h1 className="text-xl font-semibold">
-          {error || t.notFoundFallback}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t.checkLink}</p>
-      </div>
+      <ShopUnavailable failure={failure ?? "temporary"} onRetry={() => void load()} />
     );
   }
 
@@ -271,18 +281,15 @@ export default function SellerShopPage() {
     ? (localizedCatalogCopy(quickBuyProduct.slug, locale)?.name ?? quickBuyProduct.name)
         .replace(/^Roots\s+/, "")
     : null;
-  const quickBuyCart =
-    quickBuyProduct && !(cart[quickBuyProduct.id] > 0)
-      ? { ...cart, [quickBuyProduct.id]: 1 }
-      : cart;
+  const cartHasItems = totalOre > 0;
+  const quickBuyCart = quickBuyProduct ? { [quickBuyProduct.id]: 1 } : {};
 
   const offered = offeredDeliveryTypes(shopData.campaign?.deliveryType, {
     homeDeliveryFeeOre: shopData.shipping?.homeDeliveryFeeOre ?? null,
     freeShippingThresholdOre: shopData.shipping?.freeShippingThresholdOre ?? null,
   });
-  const deliveryDay = offered.bulk
-    ? formatDayMonth(shopData.campaign?.deliveryDate, locale)
-    : null;
+  const deliveryDate = offered.bulk ? shopData.campaign?.deliveryDate : null;
+  const deliveryDay = upcomingDeliveryDay(deliveryDate, locale);
 
   return (
     <div className="min-h-screen bg-brand-50/30" style={clubThemeVars(brand)}>
@@ -342,9 +349,18 @@ export default function SellerShopPage() {
           </div>
         )}
 
+        {itemsRemoved && (
+          <p
+            role="status"
+            className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
+          >
+            {t.itemsRemoved}
+          </p>
+        )}
+
         <section className="mb-8 overflow-hidden rounded-2xl border border-brand-100 bg-background">
           {branded && <div className="club-stripe h-1.5" />}
-          <div className={cn("p-6 sm:p-8", branded && "club-soft")}>
+          <div className={cn("p-6 [overflow-wrap:anywhere] sm:p-8", branded && "club-soft")}>
             <div className="flex items-center gap-4">
               {branded && shopData.organization && (
                 <ClubMark
@@ -353,7 +369,7 @@ export default function SellerShopPage() {
                   className="h-14 w-14 sm:h-16 sm:w-16"
                 />
               )}
-              <p className="club-ink text-xs font-semibold uppercase tracking-[0.14em]">
+              <p className="club-ink min-w-0 text-xs font-semibold uppercase tracking-[0.14em]">
                 {[shopData.team?.name, shopData.organization?.name]
                   .filter(Boolean)
                   .join(" · ") || "Roots"}
@@ -375,28 +391,40 @@ export default function SellerShopPage() {
                   className="h-auto min-h-13 w-full whitespace-normal py-3 sm:w-auto"
                   asChild
                 >
-                  <LocaleLink
-                    href={`/shop/${slug}/kassa?${cartQueryString(quickBuyCart)}`}
-                    onClick={() => ensureItem(quickBuyProduct.id)}
-                  >
-                    <ShoppingBag className="h-4 w-4" />
-                    {tFill(t.quickBuy, {
-                      name: quickBuyName,
-                      price: formatKr(quickBuyProduct.priceOre, locale),
-                    })}
-                  </LocaleLink>
+                  {cartHasItems ? (
+                    <LocaleLink href={`/shop/${slug}/kassa?${toQueryString()}`}>
+                      <ShoppingBag className="h-4 w-4" />
+                      {tFill(t.cartCheckout, { amount: formatKr(totalOre, locale) })}
+                    </LocaleLink>
+                  ) : (
+                    <LocaleLink
+                      href={`/shop/${slug}/kassa?${cartQueryString(quickBuyCart)}`}
+                      onClick={() => replaceCart(quickBuyCart)}
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      {tFill(t.quickBuy, {
+                        name: quickBuyName,
+                        price: formatKr(quickBuyProduct.priceOre, locale),
+                      })}
+                    </LocaleLink>
+                  )}
                 </Button>
                 {sharePercent !== null && (
                   <p className="mt-3 flex items-start gap-2 text-sm font-medium">
                     <Heart className="club-ink mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    {tFill(t.quickBuyShare, {
-                      amount: formatKr(
-                        clubShareOre(quickBuyProduct.priceOre, sharePercent),
-                        locale
-                      ),
-                      product: quickBuyName,
-                      club: clubName,
-                    })}
+                    {cartHasItems
+                      ? tFill(t.cartShare, {
+                          amount: formatKr(clubShareOre(totalOre, sharePercent), locale),
+                          club: clubName,
+                        })
+                      : tFill(t.quickBuyShare, {
+                          amount: formatKr(
+                            clubShareOre(quickBuyProduct.priceOre, sharePercent),
+                            locale
+                          ),
+                          product: quickBuyName,
+                          club: clubName,
+                        })}
                   </p>
                 )}
                 <a
@@ -471,6 +499,8 @@ export default function SellerShopPage() {
                   date: deliveryDay,
                 })}
               </p>
+            ) : acceptsOrders && deliveryDate ? (
+              <p className="mt-2 text-sm font-medium">{t.deliveryDayPassed}</p>
             ) : null}
             <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
               {t.aboutRoots}
@@ -502,7 +532,7 @@ export default function SellerShopPage() {
                 )}
               >
                 <div className="flex">
-                  <div className="relative h-32 w-32 shrink-0 bg-brand-50 sm:h-40 sm:w-40">
+                  <div className="relative h-32 w-24 shrink-0 bg-brand-50 min-[400px]:w-32 sm:h-40 sm:w-40">
                     <Image
                       src={imgSrc}
                       alt={displayName}
@@ -511,7 +541,7 @@ export default function SellerShopPage() {
                       className="object-cover"
                     />
                   </div>
-                  <CardContent className="flex flex-1 flex-col justify-between p-4">
+                  <CardContent className="flex min-w-0 flex-1 flex-col justify-between p-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold">{displayName}</h3>
@@ -538,8 +568,8 @@ export default function SellerShopPage() {
                         {displayDescription}
                       </p>
                     </div>
-                    <div className="mt-3 flex items-center justify-between">
-                      <p className="text-lg font-semibold">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="whitespace-nowrap text-lg font-semibold">
                         {formatKr(product.priceOre, locale)}
                       </p>
                       {/* MASTERPLAN_01 KC6.1: qty-steppers behöver 44x44

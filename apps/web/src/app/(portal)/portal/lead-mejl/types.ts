@@ -19,6 +19,7 @@ export type Sender = {
   dailyCap: number;
   userId: string | null;
   sentToday: number;
+  sentTotal: number;
   counts: Partial<Record<LeadStatus, number>>;
 };
 

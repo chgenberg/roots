@@ -23,7 +23,8 @@ import { formatKr } from "@/lib/format";
 import { shop } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
-import { clubShareOre } from "@/lib/shop-ordering";
+import { buyerStorageKey } from "@/lib/checkout-buyer";
+import { clubShareOre, fetchFailure, supportedClubLine } from "@/lib/shop-ordering";
 
 const API_URL = getBrowserApiBase();
 
@@ -45,7 +46,8 @@ interface OrderConfirmation {
  * användbar feedback istället för en generic "något gick fel".
  *   - missing order-id → "Ogiltig länk"
  *   - 404 → "Vi hittade ingen order"
- *   - 5xx / network → "Tekniskt fel, försök igen"
+ *   - 5xx / network, först när alla försök är slut → "Du behöver inte
+ *     betala igen" och en knapp för nytt försök
  *   - status FAILED/CANCELLED → "Din betalning gick inte igenom"
  */
 type ErrorKind = null | "missing" | "not-found" | "server" | "failed-payment";
@@ -99,6 +101,8 @@ function ConfirmationPageInner() {
   const [loading, setLoading] = useState(true);
   const [errorKind, setErrorKind] = useState<ErrorKind>(null);
   const [pollExhausted, setPollExhausted] = useState(false);
+  const [fetchSlow, setFetchSlow] = useState(false);
+  const [round, setRound] = useState(0);
 
   const [shopSummary, setShopSummary] = useState<ShopSummary | null>(null);
   const [goodsOre, setGoodsOre] = useState<number | null>(null);
@@ -148,6 +152,39 @@ function ConfirmationPageInner() {
     // "behandlas…". ~36 s (12 × 3 s) räcker gott för webhook-latens.
     const MAX_ATTEMPTS = 12;
     let attempts = 0;
+    let orderShown = false;
+
+    // Stripe skickar bara hit den som är klar på betalsidan. Därför töms
+    // korgen även när svaret från oss dröjer, så att ingen betalar igen.
+    //
+    // P2.25 (audit 2026-05-26): rensa bara cart EFTER att useCart har
+    // hydrat:s från sessionStorage. Annars race:ar hydration-skrivningen vår
+    // clear() och kunden hittar gamla items i nästa besök på shoppen.
+    function forgetPurchase() {
+      if (cartHydrated) clearCart();
+      // Uppgifterna sparas bara för att en avbruten betalning ska slippa
+      // skrivas om. Efter ett köp ska nästa köpare på samma telefon inte få
+      // dem ifyllda.
+      try {
+        sessionStorage.removeItem(buyerStorageKey(slug));
+      } catch {
+        /* privat läge utan lagring */
+      }
+    }
+
+    /** Ett svar som uteblev är ett försök bland andra, inte ett besked. */
+    function retryLater() {
+      forgetPurchase();
+      if (attempts < MAX_ATTEMPTS) {
+        attempts += 1;
+        setFetchSlow(true);
+        timer = setTimeout(confirm, 3000);
+        return;
+      }
+      if (orderShown) setPollExhausted(true);
+      else setErrorKind("server");
+      setLoading(false);
+    }
 
     async function confirm() {
       if (!orderId) {
@@ -178,13 +215,13 @@ function ConfirmationPageInner() {
           { signal: controller.signal }
         );
         if (cancelled) return;
-        if (res.status === 401 || res.status === 404) {
-          setErrorKind("not-found");
-          setLoading(false);
-          return;
-        }
         if (!res.ok) {
-          setErrorKind("server");
+          const failure = fetchFailure(res.status);
+          if (failure !== "unauthorized" && failure !== "not-found") {
+            retryLater();
+            return;
+          }
+          setErrorKind("not-found");
           setLoading(false);
           return;
         }
@@ -194,6 +231,7 @@ function ConfirmationPageInner() {
           setErrorKind("failed-payment");
         } else {
           setOrder(data);
+          orderShown = true;
           const settled =
             data.status === "PAID" || data.status === "CONFIRMED";
           if (!settled && attempts < MAX_ATTEMPTS) {
@@ -202,11 +240,6 @@ function ConfirmationPageInner() {
           } else if (!settled) {
             setPollExhausted(true);
           }
-          // P2.25 (audit 2026-05-26): rensa bara cart EFTER att
-          // useCart har hydrat:s från sessionStorage. Annars race:ar
-          // hydration-skrivningen vår clear() och kunden hittar gamla
-          // items i nästa besök på shoppen.
-          //
           // P3.46 (audit 2026-05-26): rensa ÄVEN vid PENDING. Tidigare
           // väntade vi tills status flippat till PAID/CONFIRMED, men
           // medan vi visade "Din betalning behandlas…" låg cart:en
@@ -218,25 +251,12 @@ function ConfirmationPageInner() {
             data.status === "PAID" ||
             data.status === "CONFIRMED" ||
             data.status === "PENDING";
-          if (cartClearable && cartHydrated) {
-            clearCart();
-          }
-          // Namn och e-post sparas bara för att en avbruten betalning ska
-          // slippa skrivas om. Efter ett köp ska nästa köpare på samma
-          // telefon inte få dem ifyllda.
-          if (cartClearable) {
-            try {
-              sessionStorage.removeItem(`roots.buyer:${slug}`);
-            } catch {
-              /* privat läge utan lagring */
-            }
-          }
+          if (cartClearable) forgetPurchase();
         }
+        setLoading(false);
       } catch (err) {
         if (cancelled || (err as Error)?.name === "AbortError") return;
-        setErrorKind("server");
-      } finally {
-        if (!cancelled) setLoading(false);
+        retryLater();
       }
     }
     confirm();
@@ -246,7 +266,15 @@ function ConfirmationPageInner() {
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [orderId, urlToken, clearCart, cartHydrated]);
+  }, [orderId, urlToken, slug, clearCart, cartHydrated, round]);
+
+  function tryAgain() {
+    setErrorKind(null);
+    setPollExhausted(false);
+    setFetchSlow(false);
+    setLoading(true);
+    setRound((n) => n + 1);
+  }
 
   const settledOrderId =
     order && (order.status === "PAID" || order.status === "CONFIRMED")
@@ -280,8 +308,11 @@ function ConfirmationPageInner() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-brand-400" aria-hidden />
+        <p role="status" className="text-sm text-muted-foreground">
+          {fetchSlow ? t.fetchingOrderSlow : t.fetchingOrder}
+        </p>
       </div>
     );
   }
@@ -294,29 +325,31 @@ function ConfirmationPageInner() {
           <Card className="w-full shadow-lg">
             <CardContent className="flex flex-col items-center gap-5 py-10">
               <AlertCircle className="h-14 w-14 text-destructive" />
-              <h1 className="text-2xl font-semibold">{copy.title}</h1>
+              <h1 className="text-balance text-center text-2xl font-semibold">{copy.title}</h1>
               <p className="text-sm text-muted-foreground text-center">
                 {copy.body}
               </p>
               <div className="flex w-full flex-col gap-2">
                 {errorKind === "failed-payment" && (
-                  <LocaleLink href={`/shop/${slug}`} className="w-full">
-                    <Button className="w-full">{t.tryAgain}</Button>
-                  </LocaleLink>
+                  <Button className="w-full" asChild>
+                    <LocaleLink href={`/shop/${slug}`}>{t.tryAgain}</LocaleLink>
+                  </Button>
                 )}
-                <LocaleLink href={`/shop/${slug}`} className="w-full">
-                  <Button variant="outline" className="w-full">
-                    {t.backToShop}
+                {copy === errorCopy.server && (
+                  <Button className="w-full" onClick={tryAgain}>
+                    {t.tryAgain}
                   </Button>
-                </LocaleLink>
-                <a
-                  href={`mailto:hej@roots.nu?subject=${encodeURIComponent(t.contactSubject)}`}
-                  className="w-full"
-                >
-                  <Button variant="ghost" className="w-full">
+                )}
+                <Button variant="outline" className="w-full" asChild>
+                  <LocaleLink href={`/shop/${slug}`}>{t.backToShop}</LocaleLink>
+                </Button>
+                <Button variant="ghost" className="w-full" asChild>
+                  <a
+                    href={`mailto:hej@roots.nu?subject=${encodeURIComponent(t.contactSubject)}`}
+                  >
                     {t.contactUs}
-                  </Button>
-                </a>
+                  </a>
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -330,11 +363,15 @@ function ConfirmationPageInner() {
   const clubName =
     shopSummary?.team?.name || shopSummary?.organization?.name || null;
   const sharePercent = shopSummary?.clubSharePercent ?? null;
+  const clubLine = supportedClubLine(
+    shopSummary?.team?.name,
+    shopSummary?.organization?.name
+  );
   const thankYouLine =
-    !isPending && clubName && sharePercent !== null && goodsOre !== null && goodsOre > 0
+    !isPending && clubLine && sharePercent !== null && goodsOre !== null && goodsOre > 0
       ? tFill(t.thankYouShare, {
           amount: formatKr(clubShareOre(goodsOre, sharePercent), locale),
-          club: clubName,
+          club: clubLine,
         })
       : null;
   const sellerFirstName =
@@ -378,7 +415,7 @@ function ConfirmationPageInner() {
             ) : (
               <CheckCircle2 className="h-14 w-14 text-success" />
             )}
-            <h1 className="text-balance text-center text-2xl font-semibold">
+            <h1 className="text-balance text-center text-2xl font-semibold [overflow-wrap:anywhere]">
               {isPending ? t.paymentProcessing : (thankYouLine ?? t.thankYou)}
             </h1>
             {isPending && pollExhausted && (
@@ -406,18 +443,17 @@ function ConfirmationPageInner() {
             </div>
 
             <div className="mt-2 flex flex-col gap-2 w-full">
-              <LocaleLink
-                href={
-                  order.viewToken
-                    ? `/shop/${slug}/order/${order.orderId}?t=${encodeURIComponent(order.viewToken)}`
-                    : `/shop/${slug}/order/${order.orderId}`
-                }
-                className="w-full"
-              >
-                <Button variant="outline" className="w-full">
+              <Button variant="outline" className="w-full" asChild>
+                <LocaleLink
+                  href={
+                    order.viewToken
+                      ? `/shop/${slug}/order/${order.orderId}?t=${encodeURIComponent(order.viewToken)}`
+                      : `/shop/${slug}/order/${order.orderId}`
+                  }
+                >
                   {t.seeOrderStatus}
-                </Button>
-              </LocaleLink>
+                </LocaleLink>
+              </Button>
               <div className="mt-2 w-full space-y-2 rounded-xl border border-brand-100 p-4">
                 {canShare ? (
                   <Button className="w-full" onClick={() => void shareShop()}>
@@ -474,11 +510,9 @@ function ConfirmationPageInner() {
                   </div>
                 )}
               </div>
-              <LocaleLink href={`/shop/${slug}`} className="w-full">
-                <Button variant="ghost" className="w-full">
-                  {t.backToShop}
-                </Button>
-              </LocaleLink>
+              <Button variant="ghost" className="w-full" asChild>
+                <LocaleLink href={`/shop/${slug}`}>{t.backToShop}</LocaleLink>
+              </Button>
             </div>
           </CardContent>
         </Card>

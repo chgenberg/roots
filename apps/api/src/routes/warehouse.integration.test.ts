@@ -77,7 +77,12 @@ describe.skipIf(!HAS_DB)("från betald order till lagret (integration)", () => {
       headers: { cookie: internal.cookie },
     });
     expect(res.status).toBe(200);
-    return (await res.json()) as { orders: ListedOrder[]; counts: { queue: number; sent: number } };
+    return (await res.json()) as {
+      orders: ListedOrder[];
+      total: number;
+      counts: { queue: number; sent: number };
+      campaigns: Array<{ id: string; orgName: string }>;
+    };
   }
   const mine = (query = "") => list(`campaignId=${fx.ids.campaign}${query}`);
   const post = (path: string, body: unknown, cookie = internal.cookie) =>
@@ -189,6 +194,14 @@ describe.skipIf(!HAS_DB)("från betald order till lagret (integration)", () => {
     expect(listed.at(-1)).toBe(ids.outsidePeriod);
     expect(orders.slice(0, -1).every((o) => o.countsTowardStats)).toBe(true);
     expect(listed[0]).toBe(ids.yesterday);
+  });
+
+  it("säger hur många som matchar, och vilken förening försäljningen gäller", async () => {
+    const body = await mine();
+    expect(body.total).toBe(body.orders.length);
+    expect(body.campaigns.find((c) => c.id === fx.ids.campaign)?.orgName).toBe(
+      `E2E Förening ${fx.run}`
+    );
   });
 
   it("filtrerar på dagen ordern blev betald (vad kom in igår)", async () => {

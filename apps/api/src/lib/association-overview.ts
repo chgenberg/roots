@@ -62,18 +62,37 @@ const STATUS_ORDER: Record<CampaignStatus, number> = {
   SETTLED: 3,
 };
 
+export interface CampaignCandidate {
+  id: string;
+  status: CampaignStatus;
+  startDate: string;
+  endDate: string;
+  teamCount?: number;
+  /** Öppna lagledarinbjudningar: lag som är på väg. */
+  pendingTeamCount?: number;
+}
+
 /**
  * Kampanjen som föreningens sidor handlar om: den som säljer nu, annars
  * utkastet som väntar, annars den senast avslutade. Bland flera i samma
- * läge väljs den med senast slutdatum.
+ * läge går en kampanj med lag före en tom, en inom säljperioden före en
+ * utanför och en med färdiga lag före en med bara inbjudningar. Därefter
+ * senast slutdatum.
  */
-export function pickCurrentCampaign<
-  T extends { id: string; status: CampaignStatus; endDate: string },
->(list: T[]): T | null {
+export function pickCurrentCampaign<T extends CampaignCandidate>(
+  list: T[],
+  today: string
+): T | null {
   if (list.length === 0) return null;
+  const empty = (c: T) => ((c.teamCount ?? 0) + (c.pendingTeamCount ?? 0) > 0 ? 0 : 1);
+  const outside = (c: T) => (c.startDate <= today && today <= c.endDate ? 0 : 1);
+  const noTeams = (c: T) => ((c.teamCount ?? 0) > 0 ? 0 : 1);
   return [...list].sort(
     (a, b) =>
       STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+      empty(a) - empty(b) ||
+      outside(a) - outside(b) ||
+      noTeams(a) - noTeams(b) ||
       b.endDate.localeCompare(a.endDate) ||
       a.id.localeCompare(b.id)
   )[0]!;

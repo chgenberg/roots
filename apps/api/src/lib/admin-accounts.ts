@@ -330,7 +330,10 @@ export async function disableInternalAdmin(input: {
 }): Promise<{ account: AdminAccount; alreadyDisabled: boolean }> {
   return db.transaction(async (tx) => {
     await lockAdminAccounts(tx);
-    const rows = await tx.select(adminColumns).from(users).where(eq(users.role, "INTERNAL_ADMIN"));
+    const rows = await tx
+      .select({ ...adminColumns, scheduledDeletionAt: users.scheduledDeletionAt })
+      .from(users)
+      .where(eq(users.role, "INTERNAL_ADMIN"));
 
     const target = rows.find((r) => r.id === input.targetId);
     if (!target || TOMBSTONE_EMAIL_RE.test(target.email)) {
@@ -340,7 +343,9 @@ export async function disableInternalAdmin(input: {
     if (isDemoEmail(target.email)) throw new AdminAccountError("demo_account");
     if (target.deletedAt) return { account: toAccount(target), alreadyDisabled: true };
 
-    const stillActive = rows.some((r) => r.id !== target.id && canAdminister(r));
+    const stillActive = rows.some(
+      (r) => r.id !== target.id && !r.scheduledDeletionAt && canAdminister(r)
+    );
     if (!stillActive) throw new AdminAccountError("last_admin");
     const actor = rows.find((r) => r.id === input.actorId);
     if (!actor || !canAdminister(actor)) throw new AdminAccountError("actor_not_active");
@@ -352,6 +357,36 @@ export async function disableInternalAdmin(input: {
       .where(eq(users.id, target.id))
       .returning(adminColumns);
     return { account: toAccount(updated), alreadyDisabled: false };
+  });
+}
+
+/**
+ * Schemalägger raderingen av ett eget adminkonto. Aldrig så att inget annat
+ * aktivt adminkonto blir kvar; konton som själva väntar på radering räknas inte.
+ */
+export async function scheduleAdminDeletion(input: {
+  userId: string;
+  now: Date;
+  scheduledAt: Date;
+}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockAdminAccounts(tx);
+    const rows = await tx
+      .select({ ...adminColumns, scheduledDeletionAt: users.scheduledDeletionAt })
+      .from(users)
+      .where(eq(users.role, "INTERNAL_ADMIN"));
+    const otherRemains = rows.some(
+      (r) => r.id !== input.userId && !r.scheduledDeletionAt && canAdminister(r)
+    );
+    if (!otherRemains) throw new AdminAccountError("last_admin");
+    await tx
+      .update(users)
+      .set({
+        deletionRequestedAt: input.now,
+        scheduledDeletionAt: input.scheduledAt,
+        updatedAt: input.now,
+      })
+      .where(eq(users.id, input.userId));
   });
 }
 

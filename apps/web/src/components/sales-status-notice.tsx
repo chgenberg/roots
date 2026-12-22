@@ -11,7 +11,7 @@ import { CheckCircle2, Clock, Info } from "lucide-react";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
-import { formatDate } from "@/lib/format";
+import { formatDayMonth } from "@/lib/shop-ordering";
 import type { SalesStatus } from "@/types/fundraising";
 
 export function SalesStatusNotice({
@@ -33,12 +33,12 @@ export function SalesStatusNotice({
       hint =
         audience === "team" ? t.awaitingApprovalTeamHint : t.awaitingApprovalSellerHint;
       break;
-    case "NOT_STARTED":
-      title = status.startDate
-        ? tFill(t.startsOn, { date: formatDate(status.startDate, locale) })
-        : t.notStarted;
+    case "NOT_STARTED": {
+      const startDay = formatDayMonth(status.startDate, locale);
+      title = startDay ? tFill(t.startsOn, { date: startDay }) : t.notStarted;
       hint = t.notStartedHint;
       break;
+    }
     case "ENDED":
       title = t.ended;
       hint = status.payoutPaid ? null : t.endedHint;

@@ -15,9 +15,13 @@ const INVITE_VALID_MS = 14 * 24 * 60 * 60 * 1000;
 export type OrgApprovalEffects = {
   campaignsActivated: number;
   invitesSent: number;
+  /** Inbjudningar som skulle ha mejlats nu men inte gick iväg. */
+  invitesFailed: number;
   /** Mejl till vårdnadshavare för säljare under 18 som gick med före godkännandet. */
   guardianRequestsSent: number;
   adminsNotified: number;
+  /** Föreningens administratörer som skulle ha fått beskedet men inte fick det. */
+  adminsNotNotified: number;
 };
 
 /**
@@ -34,8 +38,10 @@ export async function onOrgApproved(
   const effects: OrgApprovalEffects = {
     campaignsActivated: 0,
     invitesSent: 0,
+    invitesFailed: 0,
     guardianRequestsSent: 0,
     adminsNotified: 0,
+    adminsNotNotified: 0,
   };
 
   const activated = await db
@@ -108,6 +114,23 @@ export async function onOrgApproved(
       effects.invitesSent += 1;
     }
   }
+  if (effects.invitesSent < queued.length) {
+    // Läses ur databasen: ett godkännande som körs samtidigt kan ha mejlat dem.
+    const stillUnsent = await db
+      .select({ id: teamInvites.id })
+      .from(teamInvites)
+      .where(
+        and(
+          inArray(
+            teamInvites.id,
+            queued.map((q) => q.id)
+          ),
+          isNull(teamInvites.usedAt),
+          isNull(teamInvites.emailSentAt)
+        )
+      );
+    effects.invitesFailed = stillUnsent.length;
+  }
 
   effects.guardianRequestsSent = await releaseDeferredGuardianApprovals(orgId, {
     pauseBeforeFirst: effects.invitesSent > 0,
@@ -119,6 +142,9 @@ export async function onOrgApproved(
   }
 
   try {
+    // Räknas ned när mejlen går, så att ett fel på vägen inte ser ut som att
+    // föreningen fått sitt besked.
+    effects.adminsNotNotified = 1;
     const [org] = await db
       .select({ name: organizations.name })
       .from(organizations)
@@ -134,6 +160,7 @@ export async function onOrgApproved(
           isNull(users.deletedAt)
         )
       );
+    effects.adminsNotNotified = admins.length;
     // Läget efter utskicken, så att mejlet säger rätt nästa steg.
     const [[teamRow], [unsentRow]] = await Promise.all([
       db
@@ -169,7 +196,10 @@ export async function onOrgApproved(
           unsentInvites: Number(unsentRow?.n ?? 0),
         }),
       });
-      if (isRealEmailSend(result)) effects.adminsNotified += 1;
+      if (isRealEmailSend(result)) {
+        effects.adminsNotified += 1;
+        effects.adminsNotNotified -= 1;
+      }
     }
   } catch (err) {
     log.warn({ err, orgId }, "approval notice to association failed");

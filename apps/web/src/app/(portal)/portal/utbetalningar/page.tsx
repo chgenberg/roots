@@ -10,7 +10,7 @@
  * POST /v1/settlement/generate/:campaignId
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
-import { formatKr } from "@/lib/format";
+import { nothingToPay, outstandingDirection } from "@/lib/payout-review";
 import {
   Loader2,
   RefreshCw,
@@ -83,11 +83,9 @@ type Payout = {
     needsReview: boolean;
     correctTeamShareOre: number;
     correctTotalSalesOre: number;
-    /** För mycket utbetalt mot det låsta beloppet (en order återbetalad efteråt). */
-    overpaidOre: number;
-    /** Kvar att få mot det låsta beloppet (en order betald efteråt). */
-    underpaidOre?: number;
-    /** Det som tillkommit sedan senaste kvitteringen. */
+    /** Det utbetalda beloppet med det som redan reglerats inräknat. */
+    settledBaselineOre?: number;
+    /** Det som tillkommit sedan senaste kvitteringen: för mycket utbetalt, eller kvar att få. */
     outstandingOre: number;
     outstandingUnderpaidOre?: number;
     /** Det som redan kvitterats. */
@@ -100,10 +98,13 @@ export default function UtbetalningarPage() {
   const { locale } = useLocale();
   const t = portalPages.utbetalningar[locale];
   const a = associationFinance.payoutsAdmin[locale];
+  const methods = associationFinance.payoutMethods[locale];
   const shared = portalShared[locale];
   const payoutLabels = shared.payoutStatus;
   const { toast } = useToast();
   const [payouts, setPayouts] = useState<Payout[]>([]);
+  /** Alla utbetalda, även de som inte ryms i listan. */
+  const [paidTotal, setPaidTotal] = useState(0);
   const [bank, setBank] = useState<Record<string, OrgBank>>({});
   const [bankRedacted, setBankRedacted] = useState(false);
   // Gick bankuppgifterna inte att hämta får det inte se ut som att de saknas.
@@ -118,13 +119,19 @@ export default function UtbetalningarPage() {
   const [actingId, setActingId] = useState<string | null>(null);
   const [refs, setRefs] = useState<Record<string, string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  /** Sådant som måste läsas innan någon trycker igen. Ligger kvar tills nästa försök. */
+  const [warning, setWarning] = useState<string | null>(null);
+  const warningRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (warning) warningRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [warning]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [res, bankRes, campaignRes] = await Promise.all([
-        apiFetch<{ payouts?: Payout[]; error?: string }>("/v1/payouts"),
+        apiFetch<{ payouts?: Payout[]; paidTotal?: number; error?: string }>("/v1/payouts"),
         apiFetch<{ organizations?: OrgBank[]; redacted?: boolean }>("/v1/payouts/bank-details"),
         apiFetch<{ campaigns?: WaitingCampaign[]; redacted?: boolean; count?: number }>(
           "/v1/settlement/admin/campaigns"
@@ -152,6 +159,7 @@ export default function UtbetalningarPage() {
         return;
       }
       setPayouts(res.data.payouts ?? []);
+      setPaidTotal(res.data.paidTotal ?? 0);
     } catch {
       setError(shared.networkServer);
     } finally {
@@ -163,10 +171,17 @@ export default function UtbetalningarPage() {
     void load();
   }, [load]);
 
+  /** Inget svar betyder inte att inget hände: säg det, och visa läget som det är nu. */
+  async function noAnswer() {
+    setWarning(t.noAnswer);
+    await load();
+  }
+
   async function resolveReview(id: string, expectedCorrectTeamShareOre?: number) {
     const note = (reviewNotes[id] || "").trim();
     if (note.length < 3) return;
     setActingId(id);
+    setWarning(null);
     try {
       const res = await apiFetch<{ error?: string; ok?: boolean }>(
         `/v1/payouts/${id}/review/resolve`,
@@ -175,6 +190,8 @@ export default function UtbetalningarPage() {
         { method: "POST", body: { note, expectedCorrectTeamShareOre, locale } }
       );
       if (!res.ok) {
+        // Proxyn gav upp: servern kan ändå ha hunnit spara.
+        if (res.status === 502 || res.status === 504) return await noAnswer();
         toast(res.data?.error || t.reviewResolveFail, "error");
         if (res.status === 409) await load();
         return;
@@ -182,20 +199,30 @@ export default function UtbetalningarPage() {
       setReviewNotes((prev) => ({ ...prev, [id]: "" }));
       toast(t.reviewResolveOk, "success");
       await load();
+    } catch {
+      await noAnswer();
     } finally {
       setActingId(null);
     }
   }
 
-  async function markPaid(id: string, expectedTeamShareOre: number) {
+  async function markPaid(payout: Payout) {
+    const { id, teamShareOre: expectedTeamShareOre } = payout;
     const paymentReference = (refs[id] || "").trim();
     if (!paymentReference) {
       toast(t.refRequired, "error");
       return;
     }
     setActingId(id);
+    setWarning(null);
     try {
-      const res = await apiFetch<{ error?: string; ok?: boolean }>(
+      const res = await apiFetch<{
+        error?: string;
+        ok?: boolean;
+        alreadyPaid?: boolean;
+        paidAt?: string | null;
+        paymentReference?: string | null;
+      }>(
         `/v1/payouts/${id}/status`,
         {
           method: "PATCH",
@@ -210,11 +237,28 @@ export default function UtbetalningarPage() {
         return;
       }
       if (!res.ok) {
+        // Proxyn gav upp: servern kan ändå ha hunnit spara.
+        if (res.status === 502 || res.status === 504) return await noAnswer();
         toast(res.data?.error || t.markFail, "error");
+        return;
+      }
+      if (res.data?.alreadyPaid) {
+        setWarning(
+          tFill(t.alreadyPaid, {
+            club: payout.orgName || t.unknownClub,
+            team: payout.teamName || payout.campaignName || t.campaign,
+            amount: formatKrExact(payout.teamShareOre, locale),
+            date: res.data.paidAt ? moment(res.data.paidAt) : "–",
+            reference: res.data.paymentReference || "–",
+          })
+        );
+        await load();
         return;
       }
       toast(t.markOk, "success");
       await load();
+    } catch {
+      await noAnswer();
     } finally {
       setActingId(null);
     }
@@ -226,17 +270,22 @@ export default function UtbetalningarPage() {
       return;
     }
     setActingId(campaign.id);
+    setWarning(null);
     try {
       const res = await apiFetch<{ error?: string }>(
         `/v1/settlement/admin/campaigns/${campaign.id}/end`,
         { method: "POST", body: { locale } }
       );
       if (!res.ok) {
+        // Proxyn gav upp: servern kan ändå ha hunnit spara.
+        if (res.status === 502 || res.status === 504) return await noAnswer();
         toast(res.data?.error || a.endFail, "error");
         return;
       }
       toast(a.endOk, "success");
       await load();
+    } catch {
+      await noAnswer();
     } finally {
       setActingId(null);
     }
@@ -250,24 +299,56 @@ export default function UtbetalningarPage() {
       return;
     }
     setActingId(campaign.id);
+    setWarning(null);
     try {
       const res = await apiFetch<{ error?: string }>(
         `/v1/settlement/generate/${campaign.id}`,
         { method: "POST", body: { locale } }
       );
       if (!res.ok) {
+        // Proxyn gav upp: servern kan ändå ha hunnit spara.
+        if (res.status === 502 || res.status === 504) return await noAnswer();
         toast(res.data?.error || a.settleFail, "error");
         return;
       }
       toast(a.settleOk, "success");
       await load();
+    } catch {
+      await noAnswer();
     } finally {
       setActingId(null);
     }
   }
 
-  const open = payouts.filter((p) => p.status !== "PAID");
+  /** Frågan före "Markera utbetald" säger allt som ska stämma med banken. */
+  function confirmPaidText(p: Payout): string {
+    const details = bank[p.orgId]?.details;
+    return [
+      t.confirmPaid,
+      "",
+      `${t.confirmClub}: ${p.orgName || t.unknownClub}`,
+      p.teamName ? `${t.confirmTeam}: ${p.teamName}` : null,
+      `${t.campaign}: ${p.campaignName || "–"}`,
+      `${t.confirmAmount}: ${formatKrExact(p.teamShareOre, locale)}`,
+      details ? `${methods[details.method]}: ${details.formatted}` : null,
+      `${t.paymentRef}: ${(refs[p.id] || "").trim()}`,
+      "",
+      t.confirmFinal,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+  }
+
+  const open = payouts.filter((p) => p.status !== "PAID" && !nothingToPay(p));
+  const nothingDue = payouts.filter(nothingToPay);
   const paid = payouts.filter((p) => p.status === "PAID");
+  const moment = (iso: string) =>
+    new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   const day = (iso: string) =>
     new Date(iso).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
       day: "numeric",
@@ -305,6 +386,17 @@ export default function UtbetalningarPage() {
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{error}</p>
+        </div>
+      )}
+
+      {warning && (
+        <div
+          ref={warningRef}
+          role="alert"
+          className="flex scroll-mt-24 items-start gap-2 rounded-lg border border-warning-edge bg-warning-surface/40 p-4 text-sm text-warning-strong"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="text-pretty">{warning}</p>
         </div>
       )}
 
@@ -356,7 +448,7 @@ export default function UtbetalningarPage() {
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {tFill(a.liveSums, {
-                          sales: formatKr(campaign.totalSalesOre, locale),
+                          sales: formatKrExact(campaign.totalSalesOre, locale),
                           share: formatKrExact(campaign.teamShareOre, locale),
                         })}
                       </p>
@@ -456,8 +548,8 @@ export default function UtbetalningarPage() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {tFill(t.soldTotal, {
-                            sales: formatKr(p.totalSalesOre, locale),
-                            roots: formatKr(p.rootsShareOre, locale),
+                            sales: formatKrExact(p.totalSalesOre, locale),
+                            roots: formatKrExact(p.rootsShareOre, locale),
                           })}
                         </p>
                       </div>
@@ -512,8 +604,8 @@ export default function UtbetalningarPage() {
                       disabled={busy || !!bankBlock || !(refs[p.id] || "").trim()}
                       aria-describedby={bankBlock ? `bank-block-${p.id}` : undefined}
                       onClick={() => {
-                        if (!window.confirm(t.confirmPaid)) return;
-                        void markPaid(p.id, p.teamShareOre);
+                        if (!window.confirm(confirmPaidText(p))) return;
+                        void markPaid(p);
                       }}
                     >
                       {busy ? (
@@ -540,11 +632,47 @@ export default function UtbetalningarPage() {
         </div>
       )}
 
+      {nothingDue.length > 0 && (
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {tFill(t.nothingToPay, { count: nothingDue.length })}
+            </h2>
+            <p className="mt-1 text-pretty text-sm text-muted-foreground">{t.nothingToPayHint}</p>
+          </div>
+          {nothingDue.map((p) => (
+            <Card key={p.id}>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="font-medium">{p.orgName || t.unknownClub}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {[p.campaignName || t.campaign, p.teamName].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="ghost" asChild>
+                  <LocaleLink href={`/portal/utbetalningar/nota/${p.campaignId}`}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    {a.statement}
+                  </LocaleLink>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
       {paid.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            {tFill(t.paidSection, { count: paid.length })}
-          </h2>
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {tFill(t.paidSection, { count: Math.max(paidTotal, paid.length) })}
+            </h2>
+            {paidTotal > paid.length && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {tFill(t.paidShown, { shown: paid.length, total: paidTotal })}
+              </p>
+            )}
+          </div>
           {paid.map((p) => {
             const needsReview = p.review?.needsReview === true;
             return (
@@ -702,8 +830,16 @@ function ReviewNotice({
   const t = portalPages.utbetalningar[locale];
   if (!payout.reviewRequiredAt || !payout.review) return null;
   // En sen betalning gör att föreningen har pengar kvar att få; en
-  // återbetalning att den fått för mycket.
-  const late = (payout.review.underpaidOre ?? 0) > 0;
+  // återbetalning att den fått för mycket. Det som redan är hanterat är
+  // borträknat, så det är det senaste som avgör.
+  const { direction, amountOre } = outstandingDirection(payout.review);
+  const [title, body, numbers] =
+    direction === "under"
+      ? [t.reviewLateTitle, t.reviewLateBody, t.reviewLateNumbers]
+      : direction === "over"
+        ? [t.reviewTitle, t.reviewBody, t.reviewNumbers]
+        : [t.reviewBalancedTitle, t.reviewBalancedBody, t.reviewBalancedNumbers];
+  const baselineOre = payout.review.settledBaselineOre ?? payout.teamShareOre;
 
   if (!payout.review.needsReview && payout.reviewResolvedAt) {
     return (
@@ -726,37 +862,19 @@ function ReviewNotice({
       <div className="flex items-start gap-2">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
         <div className="space-y-1">
-          <p className="font-semibold">{late ? t.reviewLateTitle : t.reviewTitle}</p>
-          <p className="text-pretty text-muted-foreground">
-            {late ? t.reviewLateBody : t.reviewBody}
-          </p>
+          <p className="font-semibold">{title}</p>
+          <p className="text-pretty text-muted-foreground">{body}</p>
           {/* Med ören: det är de beloppen som ska regleras. */}
           <p className="text-pretty">
-            {late
-              ? tFill(t.reviewLateNumbers, {
-                  paid: formatKrExact(payout.teamShareOre, locale),
-                  correct: formatKrExact(payout.review.correctTeamShareOre, locale),
-                  under: formatKrExact(payout.review.underpaidOre ?? 0, locale),
-                })
-              : tFill(t.reviewNumbers, {
-                  paid: formatKrExact(payout.teamShareOre, locale),
-                  correct: formatKrExact(payout.review.correctTeamShareOre, locale),
-                  over: formatKrExact(payout.review.overpaidOre, locale),
-                })}
+            {tFill(t.reviewPaid, { paid: formatKrExact(payout.teamShareOre, locale) })}{" "}
+            {payout.review.settledOre > 0
+              ? `${tFill(t.reviewSettled, { baseline: formatKrExact(baselineOre, locale) })} `
+              : null}
+            {tFill(numbers, {
+              correct: formatKrExact(payout.review.correctTeamShareOre, locale),
+              amount: formatKrExact(amountOre, locale),
+            })}
           </p>
-          {payout.review.settledOre > 0 && (
-            <p className="text-pretty">
-              {tFill(late ? t.reviewLateOutstanding : t.reviewOutstanding, {
-                settled: formatKrExact(payout.review.settledOre, locale),
-                outstanding: formatKrExact(
-                  late
-                    ? (payout.review.outstandingUnderpaidOre ?? 0)
-                    : payout.review.outstandingOre,
-                  locale
-                ),
-              })}
-            </p>
-          )}
         </div>
       </div>
       <div className="flex flex-wrap items-end gap-3">

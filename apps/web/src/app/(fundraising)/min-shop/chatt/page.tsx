@@ -30,8 +30,12 @@ export default function SellerChatPage() {
     if (ok && data?.messages) {
       setLoadFailed(false);
       setMessages(data.messages);
-      if (!loadedOnce.current) {
-        loadedOnce.current = true;
+      // Det som syns på skärmen räknas som läst, även det som kommer in medan
+      // sidan är öppen.
+      const unread = data.messages.some((m) => !m.fromMe && !m.isBroadcast && !m.readAt);
+      const first = !loadedOnce.current;
+      loadedOnce.current = true;
+      if (unread && (first || document.visibilityState === "visible")) {
         apiFetch("/v1/chat/seller/read", { method: "POST", body: {} }).catch(
           () => {}
         );
@@ -48,16 +52,21 @@ export default function SellerChatPage() {
     return () => clearInterval(id);
   }, [load]);
 
-  async function send(body: string) {
-    const { ok, data } = await apiFetch<{ message: ChatMessage; error?: string }>(
-      "/v1/chat/seller",
-      { method: "POST", body: { body } }
-    );
-    if (ok && data?.message) {
-      setMessages((prev) => [...prev, data.message]);
-    } else {
+  async function send(body: string): Promise<boolean> {
+    try {
+      const { ok, data } = await apiFetch<{ message: ChatMessage; error?: string }>(
+        "/v1/chat/seller",
+        { method: "POST", body: { body } }
+      );
+      if (ok && data?.message) {
+        setMessages((prev) => [...prev, data.message]);
+        return true;
+      }
       toast(data?.error || t.sendFailed, "error");
+    } catch {
+      toast(t.sendFailed, "error");
     }
+    return false;
   }
 
   return (

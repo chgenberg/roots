@@ -28,6 +28,7 @@ interface EditableCampaign {
   status: string;
   startDate: string;
   endDate: string;
+  deliveryDate: string | null;
   goalType: GoalType;
   goalValue: number;
   deliveryType: DeliveryType;
@@ -64,6 +65,7 @@ export function AssociationCampaignEditDialog({
 
   const [name, setName] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [goalType, setGoalType] = useState<GoalType>("AMOUNT");
   const [goalValue, setGoalValue] = useState("0");
   const [deliveryType, setDeliveryType] = useState<DeliveryType>("BULK");
@@ -91,6 +93,7 @@ export function AssociationCampaignEditDialog({
         setHomeDeliveryAvailable(Boolean(data.homeDeliveryAvailable));
         setName(c.name);
         setEndDate(c.endDate);
+        setDeliveryDate(c.deliveryDate ?? "");
         setGoalType(c.goalType);
         setGoalValue(String(c.goalValue));
         setDeliveryType(c.deliveryType);
@@ -119,6 +122,7 @@ export function AssociationCampaignEditDialog({
           body: {
             name: name.trim(),
             endDate,
+            deliveryDate,
             goalType,
             goalValue: Number.isFinite(goal) ? goal : -1,
             deliveryType,
@@ -189,6 +193,18 @@ export function AssociationCampaignEditDialog({
                     disabled={saving}
                   />
                   <p className="mt-1 text-xs text-muted-foreground">{t.endDateHint}</p>
+                </div>
+                <div>
+                  <Label htmlFor="edit-campaign-delivery-date">{t.deliveryDate}</Label>
+                  <Input
+                    id="edit-campaign-delivery-date"
+                    type="date"
+                    value={deliveryDate}
+                    min={campaign.startDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    disabled={saving}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">{t.deliveryDateHint}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>

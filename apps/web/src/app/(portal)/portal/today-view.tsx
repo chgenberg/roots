@@ -205,7 +205,9 @@ function GroupCard({ group }: { group: TodayGroup }) {
                 codeLabel(group.key, item.code, t, warehouse, shared.dateLocale),
                 item.amountOre === null
                   ? null
-                  : group.key === "payoutsPending" || group.key === "payoutsFlagged"
+                  : group.key === "payoutsPending" ||
+                        group.key === "payoutsFlagged" ||
+                        group.key === "stuckRefunds"
                     ? formatKrExact(item.amountOre, locale)
                     : formatKr(item.amountOre, locale),
               ].filter((part): part is string => !!part);
@@ -220,7 +222,7 @@ function GroupCard({ group }: { group: TodayGroup }) {
                         {item.title || "—"}
                       </span>
                       {meta.length > 0 && (
-                        <span className="block truncate text-xs text-muted-foreground">
+                        <span className="block text-pretty break-words text-xs text-muted-foreground">
                           {meta.join(" · ")}
                         </span>
                       )}

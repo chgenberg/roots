@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
 import {
   Card,
   CardHeader,
@@ -24,11 +25,17 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import {
+  associationErrors,
+  fieldErrorTexts,
+  focusField,
+  INVALID_FIELD,
+} from "@/lib/account-form";
+import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH } from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN, GateWordmark } from "@/components/gate-room";
 import { auth } from "@/i18n/dictionaries/auth";
 import { cn } from "@/lib/utils";
-import { tFill } from "@/i18n/format";
 import { InterestFlow } from "@/components/interest-flow";
 import { useLocale } from "@/i18n/locale-context";
 import { clubBrand } from "@/i18n/dictionaries/club-brand";
@@ -36,8 +43,6 @@ import {
   ClubBrandPicker,
   type BrandDraft,
 } from "@/components/club-brand/club-brand-picker";
-
-const MIN_PASSWORD_LENGTH = 12;
 
 type RegistrationType = "association" | "team" | null;
 
@@ -48,6 +53,7 @@ export default function RegisterPage() {
   const [type, setType] = useState<RegistrationType>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
 
   // Shared fields
@@ -66,6 +72,20 @@ export default function RegisterPage() {
   const [sportType, setSportType] = useState("");
   const [website, setWebsite] = useState("");
   const [brand, setBrand] = useState<BrandDraft | null>(null);
+
+  function clearFieldError(field: string) {
+    setFieldErrors(({ [field]: _removed, ...rest }) => rest);
+  }
+
+  /** Servern pekar ut fältet när den kan; annars visas felet vid knappen. */
+  function showServerError(message: string, field: string | undefined) {
+    if (field && ["orgName", "contactName", "email", "password"].includes(field)) {
+      setFieldErrors({ [field]: message });
+      focusField(field);
+      return;
+    }
+    setError(message);
+  }
 
   async function handleSubmit() {
     setError("");
@@ -88,13 +108,13 @@ export default function RegisterPage() {
         postalCode: postalCode || undefined,
       };
 
-      const { ok: resOk, data } = await apiFetch<{ error?: string }>(
+      const { ok: resOk, data } = await apiFetch<{ error?: string; field?: string }>(
         "/v1/auth/register/association",
         { method: "POST", body }
       );
 
       if (!resOk) {
-        setError(data.error || t.errorGeneric);
+        showServerError(data.error || t.errorGeneric, data.field);
         return;
       }
 
@@ -242,15 +262,13 @@ export default function RegisterPage() {
 
   // En skärm: det som behövs för att komma in. Adress, förbund och
   // webbplats går att fylla i nu eller senare under Inställningar.
-  const requiredMissing =
-    !orgName.trim() ||
-    !contactName.trim() ||
-    !email.trim() ||
-    password.length < MIN_PASSWORD_LENGTH;
-
   function submit() {
-    if (requiredMissing) {
-      setError(tFill(t.missingRequired, { minLength: MIN_PASSWORD_LENGTH }));
+    const errors = associationErrors({ orgName, contactName, email, password });
+    setFieldErrors(fieldErrorTexts(errors, auth.fieldErrors[locale]));
+    const [first] = Object.keys(errors);
+    if (first) {
+      setError("");
+      focusField(first);
       return;
     }
     void handleSubmit();
@@ -276,12 +294,6 @@ export default function RegisterPage() {
       </CardHeader>
 
       <CardContent>
-        {error && (
-          <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
-            {error}
-          </p>
-        )}
-
         <form
           className="space-y-4"
           noValidate
@@ -290,51 +302,61 @@ export default function RegisterPage() {
             submit();
           }}
         >
-          <div className="space-y-2">
-            <Label htmlFor="orgName">{t.orgName}</Label>
+          <FormField id="orgName" label={t.orgName} error={fieldErrors.orgName}>
             <Input
-              id="orgName"
               placeholder={t.orgNamePlaceholder}
               required
               autoComplete="organization"
+              maxLength={MAX_NAME_LENGTH}
+              className={cn(fieldErrors.orgName && INVALID_FIELD)}
               value={orgName}
-              onChange={(e) => setOrgName(e.target.value)}
+              onChange={(e) => {
+                setOrgName(e.target.value);
+                clearFieldError("orgName");
+              }}
             />
-          </div>
+          </FormField>
           <div className="space-y-2">
             <Label htmlFor="orgNumber">{t.orgNumberOptional}</Label>
             <Input
               id="orgNumber"
               placeholder={t.orgNumberPlaceholder}
               inputMode="numeric"
+              maxLength={20}
               value={orgNumber}
               onChange={(e) => setOrgNumber(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">{t.orgNumberHint}</p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="contactName">{t.contactName}</Label>
+          <FormField id="contactName" label={t.contactName} error={fieldErrors.contactName}>
             <Input
-              id="contactName"
               placeholder={t.contactNamePlaceholder}
               required
               autoComplete="name"
+              maxLength={MAX_NAME_LENGTH}
+              className={cn(fieldErrors.contactName && INVALID_FIELD)}
               value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
+              onChange={(e) => {
+                setContactName(e.target.value);
+                clearFieldError("contactName");
+              }}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="email">{t.email}</Label>
+          </FormField>
+          <FormField id="email" label={t.email} error={fieldErrors.email}>
             <Input
-              id="email"
               type="email"
               placeholder={t.emailPlaceholder}
               autoComplete="email"
               required
+              maxLength={MAX_EMAIL_LENGTH}
+              className={cn(fieldErrors.email && INVALID_FIELD)}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
             />
-          </div>
+          </FormField>
           <div className="space-y-2">
             <Label htmlFor="phone">{t.phoneOptional}</Label>
             <Input
@@ -343,22 +365,29 @@ export default function RegisterPage() {
               placeholder={t.phonePlaceholder}
               autoComplete="tel"
               inputMode="tel"
+              maxLength={50}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">{t.password}</Label>
+          <FormField
+            id="password"
+            label={t.password}
+            description={t.passwordHint}
+            error={fieldErrors.password}
+          >
             <PasswordInput
-              id="password"
               placeholder={t.passwordPlaceholder}
               autoComplete="new-password"
               required
+              className={cn(fieldErrors.password && INVALID_FIELD)}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearFieldError("password");
+              }}
             />
-            <p className="text-xs text-muted-foreground">{t.passwordHint}</p>
-          </div>
+          </FormField>
 
           <details className="group rounded-xl border border-border px-4 py-3">
             <summary className="cursor-pointer select-none text-sm font-medium text-foreground">
@@ -370,6 +399,7 @@ export default function RegisterPage() {
                 <Input
                   id="sportType"
                   placeholder={t.sportTypePlaceholder}
+                  maxLength={100}
                   value={sportType}
                   onChange={(e) => setSportType(e.target.value)}
                 />
@@ -379,6 +409,7 @@ export default function RegisterPage() {
                 <Input
                   id="nationalFederation"
                   placeholder={t.nationalFederationPlaceholder}
+                  maxLength={255}
                   value={nationalFederation}
                   onChange={(e) => setNationalFederation(e.target.value)}
                 />
@@ -408,6 +439,7 @@ export default function RegisterPage() {
                 <Input
                   id="address"
                   placeholder={t.addressPlaceholder}
+                  maxLength={255}
                   autoComplete="street-address"
                   value={addressLine1}
                   onChange={(e) => setAddressLine1(e.target.value)}
@@ -419,6 +451,7 @@ export default function RegisterPage() {
                   <Input
                     id="postalCode"
                     placeholder={t.postalCodePlaceholder}
+                    maxLength={20}
                     autoComplete="postal-code"
                     inputMode="numeric"
                     value={postalCode}
@@ -430,6 +463,7 @@ export default function RegisterPage() {
                   <Input
                     id="city"
                     placeholder={t.cityPlaceholder}
+                    maxLength={100}
                     autoComplete="address-level2"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
@@ -438,6 +472,12 @@ export default function RegisterPage() {
               </div>
             </div>
           </details>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {error}
+            </p>
+          )}
 
           <Button type="submit" className={GATE_PRIMARY_BTN} disabled={loading}>
             {loading ? (

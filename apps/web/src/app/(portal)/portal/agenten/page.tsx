@@ -319,7 +319,7 @@ export default function AgentenPage() {
     if (!res.ok) {
       setBoard(null);
       setError(
-        res.status === 403 ? t.permissionDenied : res.data?.error || t.loadError
+        res.data?.error || (res.status === 403 ? t.permissionDenied : t.loadError)
       );
       return;
     }

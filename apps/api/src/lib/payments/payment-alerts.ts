@@ -55,16 +55,24 @@ export type LatePaymentPayoutEffect =
       correctTeamShareOre: number;
       /** Föreningens andel av just den här ordern. */
       orderTeamShareOre: number;
-      /** Allt föreningen har kvar att få utöver utbetalningen (aldrig negativt). */
+      /** Allt föreningen har kvar att få, utöver det som redan reglerats (aldrig negativt). */
       missingTeamShareOre: number;
+      /** Det föreningen ändå fått för mycket, efter tidigare återbetalningar (aldrig negativt). */
+      overpaidTeamShareOre: number;
     };
 
 function lockedPayoutLines(
   payout: Extract<LatePaymentPayoutEffect, { kind: "locked" }>
 ): string[] {
+  const balance =
+    payout.missingTeamShareOre > 0
+      ? `Sammanlagt har föreningen ${kr(payout.missingTeamShareOre)} kvar att få utöver utbetalningen, och det behöver regleras för hand.`
+      : payout.overpaidTeamShareOre > 0
+        ? `Sammanlagt har föreningen ändå fått ${kr(payout.overpaidTeamShareOre)} för mycket, eftersom en order återbetalats tidigare. Det behöver regleras för hand.`
+        : "Sammanlagt stämmer det föreningen fått, så ingenting behöver betalas. Flaggan behöver ändå kvitteras.";
   return [
     `Betalningen kom efter att lagets utbetalning ${payout.payoutStatus === "PAID" ? "betalats ut" : "fakturerats"}. Utbetalningen har inte ändrats.`,
-    `Föreningens andel av ordern är ${kr(payout.orderTeamShareOre)}. Sammanlagt har föreningen ${kr(payout.missingTeamShareOre)} kvar att få utöver utbetalningen, och det behöver regleras för hand.`,
+    `Föreningens andel av ordern är ${kr(payout.orderTeamShareOre)}. ${balance}`,
     "Utbetalningen är flaggad under Utbetalningar i portalen (/portal/utbetalningar) och på Idag tills mellanskillnaden är reglerad och kvitterad.",
   ];
 }

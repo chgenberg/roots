@@ -13,7 +13,7 @@
  */
 
 import { Hono } from "hono";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "@roots/db";
 import {
@@ -35,6 +35,7 @@ import { childLogger } from "../lib/logger";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { stockholmDateIso } from "../lib/date";
 import { goodsOreSql } from "../lib/order-money";
+import { computeTeamSettlement, payoutReviewState } from "../lib/settlement/compute";
 import { pendingOrgReviewWhere } from "../lib/org-approval";
 import { shortOrderId } from "../lib/warehouse/picklist";
 import {
@@ -238,10 +239,14 @@ async function loadPayouts(where: SQL | undefined, orderBy: SQL) {
   return db
     .select({
       id: payouts.id,
+      campaignId: payouts.campaignId,
+      teamId: payouts.teamId,
       status: payouts.status,
       teamShareOre: payouts.teamShareOre,
       createdAt: payouts.createdAt,
       reviewRequiredAt: payouts.reviewRequiredAt,
+      reviewResolvedAt: payouts.reviewResolvedAt,
+      reviewResolvedTeamShareOre: payouts.reviewResolvedTeamShareOre,
       orgName: organizations.name,
       orgDisplayName: organizations.displayName,
       campaignName: campaigns.name,
@@ -272,9 +277,15 @@ function payoutToRow(p: PayoutRow, at: Date): TodayRow {
   };
 }
 
-/** "Att betala" på /portal/utbetalningar: allt som inte är betalt. */
+/**
+ * "Att betala" på /portal/utbetalningar: allt som inte är betalt. En
+ * utbetalning på noll kronor (allt återbetalt) väntar inte på någon.
+ */
 async function payoutsPending(): Promise<TodayRow[]> {
-  const rows = await loadPayouts(ne(payouts.status, "PAID"), asc(payouts.createdAt));
+  const rows = await loadPayouts(
+    and(ne(payouts.status, "PAID"), gt(payouts.teamShareOre, 0)),
+    asc(payouts.createdAt)
+  );
   return rows.map((p) => payoutToRow(p, p.createdAt));
 }
 
@@ -290,7 +301,20 @@ async function payoutsFlagged(): Promise<TodayRow[]> {
     ),
     asc(payouts.reviewRequiredAt)
   );
-  return rows.map((p) => payoutToRow(p, p.reviewRequiredAt ?? p.createdAt));
+  // Beloppet är det som återstår att reglera, och koden säger åt vilket håll.
+  return Promise.all(
+    rows.map(async (p) => {
+      const review = payoutReviewState(p, await computeTeamSettlement(db, p.campaignId, p.teamId));
+      const row = payoutToRow(p, p.reviewRequiredAt ?? p.createdAt);
+      if (review.outstandingOre > 0) {
+        return { ...row, code: "OVERPAID", amountOre: review.outstandingOre };
+      }
+      if (review.outstandingUnderpaidOre > 0) {
+        return { ...row, code: "UNDERPAID", amountOre: review.outstandingUnderpaidOre };
+      }
+      return { ...row, code: "BALANCED", amountOre: null };
+    })
+  );
 }
 
 /**
@@ -399,7 +423,13 @@ async function interestLeads(): Promise<TodayRow[]> {
     )
     .orderBy(asc(organizations.createdAt))
     .limit(TODAY_ITEM_LIMIT);
-  return rows.map((r) => ({ id: r.id, title: r.name, at: r.createdAt, total: r.total }));
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.name,
+    at: r.createdAt,
+    total: r.total,
+    href: `/portal/pipeline?lead=${r.id}`,
+  }));
 }
 
 /**

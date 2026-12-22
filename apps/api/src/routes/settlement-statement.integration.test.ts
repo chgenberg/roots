@@ -422,4 +422,22 @@ describe.skipIf(!HAS_DB)("avräkningsnotan stämmer med avräkningen (integratio
     expect(planned.campaign.endedOn).toBeNull();
     expect(planned.campaign.periodEnd).toBe(planned.campaign.endDate);
   });
+
+  it("säger att det inte finns något att betala ut när en kampanj avräknats utan försäljning", async () => {
+    // Den andra föreningens kampanj avslutades ovan och har inga ordrar.
+    const before = (await statement(outsider.cookie, other.ids.campaign)).statement;
+    expect(before.payout.status).toBe("NONE");
+
+    const generated = await other.json(
+      `/v1/settlement/generate/${other.ids.campaign}`,
+      "POST",
+      {},
+      outsider.cookie
+    );
+    expect(generated.status).toBe(200);
+
+    const after = (await statement(outsider.cookie, other.ids.campaign)).statement;
+    expect(after.campaign.status).toBe("SETTLED");
+    expect(after.payout.status).toBe("NOTHING_DUE");
+  });
 });

@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { eq, sql, desc, and, gte, lt, inArray, isNull } from "drizzle-orm";
 import { db } from "@roots/db";
 import {
   users,
   organizations,
+  organizationReviewRejections,
   orders,
   orderLines,
   products,
@@ -11,7 +13,7 @@ import {
   quoteLines,
   waitlistSignups,
 } from "@roots/db/schema";
-import { isDemoSession } from "../lib/session";
+import { isDemoEmail, isDemoSession, isInternalDemoSession } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog } from "../lib/audit";
@@ -69,6 +71,27 @@ function formatSek(ore: number, locale: "sv" | "en" = "sv"): string {
   return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
 }
 
+// Samma urval på Översikt och Klubbar. En förening är kund när Roots har
+// godkänt den; CRM-fältet gäller bara de äldre klubbarna i säljflödet.
+const isCustomerOrg = sql`(CASE WHEN ${organizations.type} = 'association' THEN ${organizations.verified}
+  ELSE ${organizations.type} <> 'internal'
+    AND (${organizations.crmStatus} = 'CUSTOMER' OR (${organizations.crmStatus} IS NULL AND ${organizations.type} = 'club')) END)`;
+const isLeadOrg = sql`(CASE WHEN ${organizations.type} = 'association' THEN NOT ${organizations.verified}
+  ELSE ${organizations.type} <> 'internal'
+    AND (${organizations.crmStatus} = 'LEAD' OR (${organizations.crmStatus} IS NULL AND ${organizations.type} <> 'club')) END)`;
+
+/** Pipelinevärdet är allt som ännu kan bli en affär. */
+const isOpenQuote = inArray(quotes.status, ["DRAFT", "SENT"]);
+
+/** Ett konto som går att använda: inte raderat och inte en obesvarad inbjudan. */
+const isActiveMember = and(
+  isNull(users.deletedAt),
+  sql`${users.passwordHash} NOT LIKE 'invite-pending-%'`
+);
+
+const CLUBS_PAGE = 50;
+const CLUBS_MAX = 5000;
+
 // ── Dashboard KPIs (role-based) ─────────────────────────────
 
 portal.get("/dashboard", async (c) => {
@@ -94,7 +117,7 @@ portal.get("/dashboard", async (c) => {
       const memberCount = await db
         .select({ count: sql<number>`count(*)` })
         .from(users)
-        .where(eq(users.orgId, orgId));
+        .where(and(eq(users.orgId, orgId), isActiveMember));
 
       const orderCount = await db
         .select({ count: sql<number>`count(*)` })
@@ -147,7 +170,7 @@ portal.get("/dashboard", async (c) => {
       const clubCount = await db
         .select({ count: sql<number>`count(*)` })
         .from(organizations)
-        .where(eq(organizations.type, "club"));
+        .where(isCustomerOrg);
 
       // "Stängda denna månad" — only ACCEPTED quotes touched this month.
       const monthStart = new Date();
@@ -175,7 +198,7 @@ portal.get("/dashboard", async (c) => {
         .where(
           and(
             eq(quotes.salesRepId, session.userId),
-            eq(quotes.status, "SENT")
+            isOpenQuote
           )
         );
 
@@ -217,7 +240,7 @@ portal.get("/dashboard", async (c) => {
       const clubCount = await db
         .select({ count: sql<number>`count(*)` })
         .from(organizations)
-        .where(eq(organizations.type, "club"));
+        .where(isCustomerOrg);
 
       const monthStart = new Date();
       monthStart.setUTCDate(1);
@@ -238,7 +261,7 @@ portal.get("/dashboard", async (c) => {
           total: sql<number>`coalesce(sum(${quotes.totalOre}), 0)`,
         })
         .from(quotes)
-        .where(eq(quotes.status, "SENT"));
+        .where(isOpenQuote);
 
       const openQuotesCount = await db
         .select({ count: sql<number>`count(*)` })
@@ -492,7 +515,7 @@ portal.get("/orders/:orderId", async (c) => {
         updatedAt: order.updatedAt,
       },
       organization: org ?? null,
-      buyer: buyer ?? null,
+      buyer: isDemoSession(session) ? null : (buyer ?? null),
       lines: lines.map((l) => ({
         id: l.id,
         productId: l.productId,
@@ -550,34 +573,49 @@ portal.get("/clubs", async (c) => {
     return c.json({ error: uiError(locale, "permissionDenied") }, 403);
   }
 
-  const q = c.req.query("q") || "";
+  const q = (c.req.query("q") ?? "").replace(/[%_]/g, "").trim();
+  const limit = Math.min(
+    CLUBS_MAX,
+    Math.max(CLUBS_PAGE, Number.parseInt(c.req.query("limit") ?? "", 10) || CLUBS_PAGE)
+  );
 
   try {
-    let orgList;
-    if (q.length >= 2) {
-      const sanitized = q.replace(/[%_]/g, "");
-      orgList = await db
-        .select()
-        .from(organizations)
-        .where(sql`${organizations.name} ILIKE ${"%" + sanitized + "%"}`)
-        .limit(50);
-    } else {
-      orgList = await db
-        .select()
-        .from(organizations)
-        .orderBy(organizations.name)
-        .limit(50);
-    }
+    const external = sql`${organizations.type} <> 'internal'`;
+    const where =
+      q.length >= 2
+        ? and(external, sql`${organizations.name} ILIKE ${"%" + q + "%"}`)
+        : external;
+    const orgList = await db
+      .select()
+      .from(organizations)
+      .where(where)
+      .orderBy(organizations.name, organizations.id)
+      .limit(limit);
+
+    // Summorna gäller alla föreningar, inte bara de som visas eller söktes.
+    const [counts] = await db
+      .select({
+        clubs: sql<number>`count(*)::int`,
+        customers: sql<number>`(count(*) FILTER (WHERE ${isCustomerOrg}))::int`,
+        leads: sql<number>`(count(*) FILTER (WHERE ${isLeadOrg}))::int`,
+      })
+      .from(organizations)
+      .where(external);
+    const [{ matching }] = await db
+      .select({ matching: sql<number>`count(*)::int` })
+      .from(organizations)
+      .where(where);
+    const totals = {
+      clubs: Number(counts?.clubs ?? 0),
+      customers: Number(counts?.customers ?? 0),
+      leads: Number(counts?.leads ?? 0),
+      revenueOre: (await cardSalesAggregate()).revenueOre,
+    };
 
     if (orgList.length === 0) {
-      return c.json({ clubs: [] });
+      return c.json({ clubs: [], totals, matching: 0 });
     }
 
-    // Sprint E12: stitch aggregates (members / last order / revenue)
-    // so the SALES_REP + INTERNAL_ADMIN klubbar table stops showing "—".
-    // Three small grouped queries scoped to the page's 50 orgs is
-    // cheaper than 50 N+1 round-trips, and still well within Postgres'
-    // happy path for grouped counts/sums.
     const orgIds = orgList.map((o) => o.id);
     const orgIdsSql = sql.join(
       orgIds.map((id) => sql`${id}::uuid`),
@@ -590,10 +628,16 @@ portal.get("/clubs", async (c) => {
     const memberRows = (await db.execute(
       sql`SELECT org_id::text AS org_id, COUNT(*)::int AS c
           FROM users
-          WHERE org_id IN (${orgIdsSql})
+          WHERE org_id IN (${orgIdsSql}) AND deleted_at IS NULL
           GROUP BY org_id`
     )) as unknown as Array<{ org_id: string; c: number }>;
     const memberMap = new Map(memberRows.map((r) => [r.org_id, Number(r.c)]));
+
+    const rejectedRows = await db
+      .select({ orgId: organizationReviewRejections.orgId })
+      .from(organizationReviewRejections)
+      .where(inArray(organizationReviewRejections.orgId, orgIds));
+    const rejected = new Set(rejectedRows.map((r) => r.orgId));
 
     // Försäljning och senaste order: samma underlag som plattformens övriga
     // siffror (`card-sales.ts`). Alla betalda statusar, varuvärdet utan frakt
@@ -606,12 +650,21 @@ portal.get("/clubs", async (c) => {
       // En förening är kund när Roots har godkänt den. CRM-fältet kommer från
       // det gamla offertflödet och följer inte godkännandet.
       crmStatus: o.type === "association" ? (o.verified ? "CUSTOMER" : "LEAD") : o.crmStatus,
+      // Bara föreningar som registrerat sig går igenom granskningen.
+      approval:
+        o.type !== "association"
+          ? null
+          : o.verified
+            ? "APPROVED"
+            : rejected.has(o.id)
+              ? "REJECTED"
+              : "PENDING",
       membersCount: memberMap.get(o.id) ?? 0,
       revenueOre: sales.get(o.id)?.revenueOre ?? 0,
       lastOrderAt: sales.get(o.id)?.lastSaleAt?.toISOString() ?? null,
     }));
 
-    return c.json({ clubs: enriched });
+    return c.json({ clubs: enriched, totals, matching: Number(matching) });
   } catch (err) {
     log.error({ err }, "Failed to fetch clubs");
     return c.json({ error: uiError(locale, "couldNotFetchClubs") }, 500);
@@ -626,6 +679,17 @@ type MemberRow = {
   name: string | null;
   role: typeof users.role.enumValues[number];
   createdAt: Date;
+  /** Inbjuden som inte har valt lösenord än. */
+  pending: boolean;
+};
+
+const memberColumns = {
+  id: users.id,
+  email: users.email,
+  name: users.contactName,
+  role: users.role,
+  createdAt: users.createdAt,
+  pending: sql<boolean>`${users.passwordHash} LIKE 'invite-pending-%'`,
 };
 
 portal.get("/members", async (c) => {
@@ -637,18 +701,16 @@ portal.get("/members", async (c) => {
   if (!isPortalRole(session.role)) {
     return c.json({ error: uiError(locale, "permissionDenied") }, 403);
   }
+  // Demoklubben ser sina egna medlemmar, Roots interna demokonton inga.
+  if (isInternalDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+  }
 
   try {
     let memberList: MemberRow[];
     if (session.orgId) {
       memberList = await db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.contactName,
-          role: users.role,
-          createdAt: users.createdAt,
-        })
+        .select(memberColumns)
         .from(users)
         // P2.8 (audit 2026-05-26): exkludera GDPR-purgade tombstones
         // (deleted-{uuid}@roots.invalid). Tidigare visades de
@@ -658,13 +720,7 @@ portal.get("/members", async (c) => {
         .orderBy(users.contactName);
     } else if (session.role === "INTERNAL_ADMIN") {
       memberList = await db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.contactName,
-          role: users.role,
-          createdAt: users.createdAt,
-        })
+        .select(memberColumns)
         .from(users)
         .where(isNull(users.deletedAt))
         .orderBy(users.contactName)
@@ -820,6 +876,7 @@ portal.post("/members/invite", async (c) => {
           email: created.email,
           name: created.contactName,
           role: created.role,
+          pending: true,
           createdAt:
             created.createdAt instanceof Date
               ? created.createdAt.toISOString()
@@ -846,6 +903,9 @@ portal.get("/sellers", async (c) => {
   // (including a CLUB_MEMBER on a personal shop) could enumerate it.
   if (session.role !== "INTERNAL_ADMIN" && session.role !== "SALES_ADMIN") {
     return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
   }
 
   try {
@@ -2051,7 +2111,7 @@ portal.get("/pipeline/deals/:kind/:id", async (c) => {
     // (Admins see other people's cards, so "—" would hide who to ask.)
     const ownerId = quoteRow ? quoteRow.salesRepId : org.assignedAsmUserId;
     let salesRepName: string | null = null;
-    if (ownerId) {
+    if (ownerId && (ownerId === session.userId || !isDemoSession(session))) {
       const [rep] = await db
         .select({ contactName: users.contactName, email: users.email })
         .from(users)
@@ -2074,7 +2134,7 @@ portal.get("/pipeline/deals/:kind/:id", async (c) => {
       .orderBy(desc(waitlistSignups.completedAt))
       .limit(1);
     let contact: PipelineDealDetail["contact"] = null;
-    if (signup) {
+    if (signup && !isDemoSession(session)) {
       let tracking: Record<string, string> = {};
       try {
         tracking = signup.tracking ? JSON.parse(signup.tracking) : {};
@@ -2141,6 +2201,72 @@ portal.get("/pipeline/deals/:kind/:id", async (c) => {
     log.error({ err, kindParam, id }, "Failed to fetch pipeline deal detail");
     return c.json({ error: uiError(locale, "couldNotFetchDeal") }, 500);
   }
+});
+
+// ── Ansvarig säljare för ett lead ────────────────────────────
+
+const ORG_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Säljare som kan få ett lead. Demokonton får aldrig riktiga leads. */
+async function assignableSellers() {
+  const rows = await db
+    .select({ id: users.id, name: users.contactName, email: users.email })
+    .from(users)
+    .where(and(inArray(users.role, ["SALES_REP", "SALES_ADMIN"]), isNull(users.deletedAt)))
+    .orderBy(users.contactName);
+  return rows
+    .filter((r) => !isDemoEmail(r.email))
+    .map((r) => ({ id: r.id, name: r.name || r.email }));
+}
+
+async function leadOwnerGuard(c: Context) {
+  const session = await requireSession(c);
+  const locale = resolveUiLocale(c);
+  if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
+  if (session.role !== "SALES_ADMIN" && session.role !== "INTERNAL_ADMIN") {
+    return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+  }
+  const orgId = c.req.param("orgId") ?? "";
+  const [org] = ORG_ID_RE.test(orgId)
+    ? await db
+        .select({ id: organizations.id, assignedUserId: organizations.assignedAsmUserId })
+        .from(organizations)
+        .where(and(eq(organizations.id, orgId), eq(organizations.crmStatus, "LEAD")))
+        .limit(1)
+    : [];
+  if (!org) return c.json({ error: uiError(locale, "associationNotFoundThe") }, 404);
+  return { session, locale, org };
+}
+
+portal.get("/leads/:orgId/owner", async (c) => {
+  const g = await leadOwnerGuard(c);
+  if (g instanceof Response) return g;
+  return c.json({ assignedUserId: g.org.assignedUserId, sellers: await assignableSellers() });
+});
+
+portal.patch("/leads/:orgId/owner", async (c) => {
+  const g = await leadOwnerGuard(c);
+  if (g instanceof Response) return g;
+  const body = (await c.req.json().catch(() => null)) as { userId?: unknown } | null;
+  const userId = body?.userId;
+  if (userId !== null && !(await assignableSellers()).some((s) => s.id === userId)) {
+    return c.json({ error: uiError(g.locale, "leadOwnerNotSales") }, 400);
+  }
+  await db
+    .update(organizations)
+    .set({ assignedAsmUserId: userId as string | null, updatedAt: new Date() })
+    .where(eq(organizations.id, g.org.id));
+  await auditLog({
+    userId: g.session.userId,
+    action: "sales.lead.assigned",
+    entityType: "organization",
+    entityId: g.org.id,
+    meta: { assignedUserId: userId },
+  });
+  return c.json({ assignedUserId: userId });
 });
 
 // ── System Health ────────────────────────────────────────────

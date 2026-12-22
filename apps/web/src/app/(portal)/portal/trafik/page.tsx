@@ -331,7 +331,8 @@ export default function TrafficPage() {
           : "Laddar…"}
       </p>
 
-      <div className="mt-2 overflow-x-auto rounded-2xl bg-background ring-1 ring-inset ring-border">
+      {/* relative: annars räknas den dolda rubriken (sr-only) mot sidans bredd. */}
+      <div className="relative mt-2 overflow-x-auto rounded-2xl bg-background ring-1 ring-inset ring-border">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">

@@ -348,6 +348,8 @@ export const portalMemberSchema = z.object({
   name: z.string().nullable(),
   role: portalRoleSchema,
   createdAt: z.union([z.string(), z.date()]),
+  /** Inbjuden som inte har valt lösenord än. */
+  pending: z.boolean().optional(),
 });
 
 export const membersListResponseSchema = z.object({
@@ -387,9 +389,22 @@ export const portalClubSchema = z.object({
   lastOrderAt: z.union([z.string(), z.date()]).nullable().optional(),
   revenueOre: z.number().int().nonnegative().optional(),
   crmStatus: z.string().nullable().optional(),
+  /** Granskningen av en registrerad förening. null för övriga. */
+  approval: z.enum(["APPROVED", "PENDING", "REJECTED"]).nullable().optional(),
 });
 
 export const clubsListResponseSchema = z.object({
+  /** Gäller alla föreningar, inte bara raderna i svaret. */
+  totals: z
+    .object({
+      clubs: z.number().int(),
+      customers: z.number().int(),
+      leads: z.number().int(),
+      revenueOre: z.number().int(),
+    })
+    .optional(),
+  /** Antal rader som matchar sökningen, även de som inte följde med. */
+  matching: z.number().int().optional(),
   clubs: z.array(portalClubSchema),
 });
 export type ClubsListResponse = z.infer<typeof clubsListResponseSchema>;

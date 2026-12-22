@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Copy, Info, Loader2, Mail, Send } from "lucide-react";
+import { CheckCircle2, Copy, Info, Loader2, Mail, Send, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LocaleLink } from "@/components/locale-link";
 import { Button } from "@/components/ui/button";
@@ -149,6 +149,24 @@ export function AssociationInvitesCard({
     }
   }
 
+  async function remove(invite: Invite) {
+    if (!window.confirm(tFill(t.confirmRemove, { team: invite.teamName }))) return;
+    setSendingId(invite.id);
+    try {
+      const res = await apiFetch<{ error?: string }>(
+        `/v1/association/team-invites/${invite.id}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) toast(res.data?.error || t.removeFailed, "error");
+      else toast(t.removed, "success");
+      await load();
+    } catch {
+      toast(t.removeFailed, "error");
+    } finally {
+      setSendingId(null);
+    }
+  }
+
   async function copy(invite: Invite) {
     if (!invite.inviteUrl) return;
     try {
@@ -194,6 +212,7 @@ export function AssociationInvitesCard({
   }
   if (!invites || invites.length === 0) return null;
 
+
   const sorted = [...invites].sort(
     (a, b) => ORDER[a.status] - ORDER[b.status] || b.createdAt.localeCompare(a.createdAt)
   );
@@ -229,9 +248,9 @@ export function AssociationInvitesCard({
           {sorted.map((invite) => (
             <li
               key={invite.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 sm:flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate text-sm font-medium">{invite.teamName}</p>
                   <Badge variant={badgeVariant(invite.status)}>{t[invite.status]}</Badge>
@@ -241,7 +260,7 @@ export function AssociationInvitesCard({
                 ) : null}
                 <p className="mt-0.5 text-pretty text-xs text-muted-foreground">{hint(invite)}</p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
                 {invite.inviteUrl ? (
                   <Button size="sm" variant="outline" onClick={() => void copy(invite)}>
                     {copiedId === invite.id ? (
@@ -264,6 +283,17 @@ export function AssociationInvitesCard({
                       <Send className="mr-1.5 h-3.5 w-3.5" />
                     )}
                     {t.resend}
+                  </Button>
+                ) : null}
+                {invite.status !== "USED" ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={sendingId === invite.id}
+                    onClick={() => void remove(invite)}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    {t.remove}
                   </Button>
                 ) : null}
               </div>

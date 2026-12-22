@@ -49,6 +49,8 @@ export interface Seller {
   // the list (for transparency) but are excluded from ranking + targets.
   // Optional so older API responses keep validating.
   status?: "ACTIVE" | "INACTIVE";
+  /** Raderat konto eller nekat av vårdnadshavaren: visas inte hos laget. */
+  accountClosed?: boolean;
   /** Saknas i äldre svar och betyder då att inget godkännande behövs. */
   guardianApproval?: GuardianApprovalStatus;
 }
@@ -61,6 +63,8 @@ export interface SellerGuardianApproval {
   guardianName: string | null;
   guardianEmailMasked: string | null;
   lastSentAt: string | null;
+  /** Länken i det senaste mejlet har gått ut. */
+  linkExpired?: boolean;
   /** Mejlet till vårdnadshavaren går ut först när Roots godkänt föreningen. */
   waitingForOrgApproval: boolean;
 }
@@ -177,6 +181,7 @@ export interface SellerDashboard {
     campaignId: string;
     teamId: string;
     individualGoal?: number | null;
+    status?: "ACTIVE" | "INACTIVE";
   };
   team: { id: string; name: string } | null;
   campaign: { id: string; name: string; story: string | null; marginPercent: number } | null;
@@ -196,6 +201,7 @@ export interface SellerDashboard {
     totalOre: number;
     /** Varuvärdet: utan frakt och utan det som återbetalats. */
     goodsOre?: number;
+    refundedOre?: number;
     status: string;
     createdAt: string;
     isManual?: boolean;

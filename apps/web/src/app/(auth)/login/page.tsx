@@ -16,6 +16,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { safeInternalPath } from "@/lib/safe-next";
+import { SIGNED_OUT_PARAM } from "@/lib/signed-out";
 import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN, GateWordmark } from "@/components/gate-room";
 import { auth } from "@/i18n/dictionaries/auth";
@@ -23,37 +25,6 @@ import { cn } from "@/lib/utils";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { isReviewerEmail, REVIEWER_HOME } from "@roots/contracts";
-
-/**
- * MASTERPLAN_01 KC2.3: middleware sätter `?next=/where-they-tried-to-go`
- * när en oinloggad user landar på en skyddad route. Login måste honorera
- * den — annars åker man alltid till role-home och tappar context. Vi
- * tillåter bara safe relative paths (start med "/", ingen protokoll-prefix)
- * för att undvika open-redirect.
- */
-function pickSafeNext(raw: string | null): string | null {
-  if (!raw) return null;
-  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
-  // disallow protocol smuggling like "/\\evil.com" or "/javascript:..."
-  if (/^\/[\\]/.test(raw)) return null;
-  if (/^\/+javascript:/i.test(raw)) return null;
-  // P3.61 (audit 2026-05-26): tidigare nappade vi inte percent-encoded
-  // slashes — /%2F%2Fevil.com kunde slinka igenom så att Next router
-  // decode:ade det och redirectade till en extern host. Decode först
-  // och re-checka allt vi precis avvisat ovan.
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-  if (decoded !== raw) {
-    if (!decoded.startsWith("/") || decoded.startsWith("//")) return null;
-    if (/^\/[\\]/.test(decoded)) return null;
-    if (/^\/+javascript:/i.test(decoded)) return null;
-  }
-  return raw;
-}
 
 function roleHome(role: string | undefined, email?: string): string {
   if (isReviewerEmail(email)) return REVIEWER_HOME;
@@ -100,7 +71,7 @@ function LoginPageSkeleton() {
 function LoginPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const safeNext = pickSafeNext(searchParams.get("next"));
+  const signedOut = searchParams.get(SIGNED_OUT_PARAM) === "1";
   const { locale, href } = useLocale();
   const t = auth.login[locale];
   const [email, setEmail] = useState("");
@@ -111,7 +82,18 @@ function LoginPageInner() {
   // och ger ingen behörighet i sig — den bär bara vilket konto som väntar.
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [useBackup, setUseBackup] = useState(false);
   const [backupCodesLeft, setBackupCodesLeft] = useState(0);
+
+  /** Sidan personen var på väg till (`?next=`), annars rollens startsida. */
+  function goOn(user: { role: string; email?: string } | undefined) {
+    const next = safeInternalPath(searchParams.get("next"), window.location.origin);
+    router.push(
+      isReviewerEmail(user?.email)
+        ? href(REVIEWER_HOME)
+        : (next ?? href(roleHome(user?.role, user?.email)))
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -150,13 +132,7 @@ function LoginPageInner() {
         return;
       }
 
-      // Honour `?next=` only when provided. Fallback to role-home so
-      // a normal login (utan deep-link) lands rätt.
-      router.push(
-        isReviewerEmail(data.user?.email)
-          ? href(REVIEWER_HOME)
-          : (safeNext ?? href(roleHome(data.user?.role, data.user?.email)))
-      );
+      goOn(data.user);
     } catch {
       setError(t.errorServer);
     } finally {
@@ -183,11 +159,7 @@ function LoginPageInner() {
         setCode("");
         return;
       }
-      router.push(
-        isReviewerEmail(data.user?.email)
-          ? href(REVIEWER_HOME)
-          : (safeNext ?? href(roleHome(data.user?.role, data.user?.email)))
-      );
+      goOn(data.user);
     } catch {
       setError(t.errorServer);
     } finally {
@@ -201,29 +173,48 @@ function LoginPageInner() {
         <CardHeader className="text-center">
           <GateWordmark href="/" ariaLabel={auth.layout[locale].ariaHome} />
           <CardTitle role="heading" aria-level={1} className="mt-6 text-2xl">{t.mfaTitle}</CardTitle>
-          <CardDescription>{t.mfaDescription}</CardDescription>
+          <CardDescription>
+            {useBackup ? t.mfaBackupDescription : t.mfaDescription}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleMfaSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="mfa-code">{t.mfaCodeLabel}</Label>
+              <Label htmlFor="mfa-code">
+                {useBackup ? t.mfaBackupLabel : t.mfaCodeLabel}
+              </Label>
               <Input
+                key={useBackup ? "backup" : "app"}
                 id="mfa-code"
-                // Sifferblock på mobil, och koden hör inte i en
-                // lösenordshanterare.
-                inputMode="numeric"
-                autoComplete="one-time-code"
+                // Sifferblock på mobil för appens kod. Reservkoderna har
+                // bokstäver och behöver det vanliga tangentbordet.
+                inputMode={useBackup ? "text" : "numeric"}
+                autoCapitalize={useBackup ? "characters" : "none"}
+                autoComplete={useBackup ? "off" : "one-time-code"}
+                autoCorrect="off"
+                spellCheck={false}
                 autoFocus
-                placeholder="123456"
+                placeholder={useBackup ? "ABCD-2345" : "123456"}
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                {t.mfaBackupHint}
-                {backupCodesLeft > 0 &&
-                  tFill(t.mfaBackupRemaining, { count: backupCodesLeft })}
-              </p>
+              {useBackup && backupCodesLeft > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {tFill(t.mfaBackupRemaining, { count: backupCodesLeft })}
+                </p>
+              )}
+              <button
+                type="button"
+                className="py-2 text-left text-sm font-medium text-foreground underline underline-offset-4"
+                onClick={() => {
+                  setUseBackup((v) => !v);
+                  setCode("");
+                  setError("");
+                }}
+              >
+                {useBackup ? t.mfaUseApp : t.mfaUseBackup}
+              </button>
             </div>
 
             {error && (
@@ -248,6 +239,7 @@ function LoginPageInner() {
               className="w-full"
               onClick={() => {
                 setChallenge(null);
+                setUseBackup(false);
                 setCode("");
                 setError("");
                 setPassword("");
@@ -269,6 +261,11 @@ function LoginPageInner() {
         <CardDescription>{t.description}</CardDescription>
       </CardHeader>
       <CardContent>
+        {signedOut && (
+          <p role="status" className="mb-4 rounded-lg bg-brand-50 p-3 text-sm text-foreground">
+            {t.signedOut}
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">{t.emailLabel}</Label>

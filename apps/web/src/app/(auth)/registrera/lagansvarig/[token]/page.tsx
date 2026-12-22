@@ -20,6 +20,8 @@ import { useRouter, useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Card,
   CardHeader,
@@ -30,6 +32,13 @@ import {
 import { Loader2, CheckCircle2, ShieldAlert, Users } from "lucide-react";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { getBrowserApiBase } from "@/lib/api-base";
+import {
+  fieldErrorTexts,
+  focusField,
+  INVALID_FIELD,
+  teamLeaderErrors,
+} from "@/lib/account-form";
+import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH } from "@roots/contracts";
 import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN } from "@/components/gate-room";
 import { cn } from "@/lib/utils";
@@ -60,6 +69,9 @@ export default function TeamLeaderClaimPage() {
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(true);
+  // Länken är förbrukad eller för gammal. Den som redan skapat sitt konto
+  // ska hitta vidare: till laget om hen är inloggad, annars till inloggningen.
+  const [linkSpent, setLinkSpent] = useState<"signedIn" | "signedOut" | null>(null);
 
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState("");
@@ -67,6 +79,7 @@ export default function TeamLeaderClaimPage() {
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
@@ -76,8 +89,16 @@ export default function TeamLeaderClaimPage() {
         const res = await rootsFetch(`${API_URL}/v1/association/team-invites/${token}`);
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          if (!cancelled)
+          if (res.status === 410) {
+            const me = await apiFetch<{ user?: { role?: string } | null }>("/v1/auth/me");
+            if (!cancelled) {
+              setLinkSpent(
+                me.data?.user?.role === "TEAM_LEADER" ? "signedIn" : "signedOut"
+              );
+            }
+          } else if (!cancelled) {
             setPreviewError(data?.error || t.inviteNotFound);
+          }
         } else {
           const data = (await res.json()) as InvitePreview;
           if (!cancelled) {
@@ -96,20 +117,19 @@ export default function TeamLeaderClaimPage() {
     };
   }, [token, t.inviteNotFound, t.inviteFetchFailed]);
 
+  function clearFieldError(field: string) {
+    setFieldErrors(({ [field]: _removed, ...rest }) => rest);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
-    if (!contactName.trim() || contactName.trim().length < 2) {
-      setFormError(t.nameRequired);
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setFormError(t.invalidEmail);
-      return;
-    }
-    if (password.length < 12) {
-      setFormError(t.passwordTooShort);
+    const errors = teamLeaderErrors({ contactName, email, password });
+    setFieldErrors(fieldErrorTexts(errors, auth.fieldErrors[locale]));
+    const [first] = Object.keys(errors);
+    if (first) {
+      focusField(first);
       return;
     }
 
@@ -152,6 +172,28 @@ export default function TeamLeaderClaimPage() {
       <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (linkSpent) {
+    const signedIn = linkSpent === "signedIn";
+    return (
+      <Card className={cn(GATE_CARD, "mx-auto max-w-md")}>
+        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          <CheckCircle2 className="h-10 w-10 text-brand-600" />
+          <h1 className="text-xl font-semibold">
+            {signedIn ? t.usedSignedInTitle : t.usedTitle}
+          </h1>
+          <p className="text-pretty text-sm text-muted-foreground">
+            {signedIn ? t.usedSignedInBody : t.usedBody}
+          </p>
+          <Button asChild className="mt-2">
+            <LocaleLink href={signedIn ? "/lag" : "/login"}>
+              {signedIn ? t.goToTeam : t.goToLogin}
+            </LocaleLink>
+          </Button>
         </CardContent>
       </Card>
     );
@@ -223,30 +265,36 @@ export default function TeamLeaderClaimPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="contactName">{t.contactName}</Label>
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <FormField id="contactName" label={t.contactName} error={fieldErrors.contactName}>
             <Input
-              id="contactName"
               value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
+              onChange={(e) => {
+                setContactName(e.target.value);
+                clearFieldError("contactName");
+              }}
               placeholder={t.contactNamePlaceholder}
               required
               autoComplete="name"
+              maxLength={MAX_NAME_LENGTH}
+              className={cn(fieldErrors.contactName && INVALID_FIELD)}
             />
-          </div>
-          <div>
-            <Label htmlFor="email">{t.email}</Label>
+          </FormField>
+          <FormField id="email" label={t.email} error={fieldErrors.email}>
             <Input
-              id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
               required
               autoComplete="email"
+              maxLength={MAX_EMAIL_LENGTH}
+              className={cn(fieldErrors.email && INVALID_FIELD)}
             />
-          </div>
-          <div>
+          </FormField>
+          <div className="space-y-2">
             <Label htmlFor="phone">{t.phone}</Label>
             <Input
               id="phone"
@@ -254,25 +302,29 @@ export default function TeamLeaderClaimPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               autoComplete="tel"
+              maxLength={50}
               placeholder={t.phonePlaceholder}
             />
           </div>
-          <div>
-            <Label htmlFor="password">{t.password}</Label>
-            <Input
-              id="password"
-              type="password"
+          <FormField id="password" label={t.password} error={fieldErrors.password}>
+            <PasswordInput
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearFieldError("password");
+              }}
               required
-              minLength={12}
               autoComplete="new-password"
               placeholder={t.passwordPlaceholder}
+              className={cn(fieldErrors.password && INVALID_FIELD)}
             />
-          </div>
+          </FormField>
 
           {formError && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <p
+              role="alert"
+              className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
               {formError}
             </p>
           )}

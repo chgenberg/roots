@@ -10,6 +10,8 @@ interface GoalGaugeProps {
   goalOre: number;
   format: (v: number) => string;
   size?: number;
+  /** Egen text för målraden, med {amount}. */
+  goalLabel?: string;
 }
 
 const R = 70;
@@ -22,6 +24,7 @@ export function GoalGauge({
   goalOre,
   format,
   size = 220,
+  goalLabel,
 }: GoalGaugeProps) {
   const { locale } = useLocale();
   const t = fundraisingPages.stats[locale];
@@ -80,7 +83,7 @@ export function GoalGauge({
         <p className="text-lg font-bold">{format(currentOre)}</p>
         <p className="text-xs text-muted-foreground">
           {goalOre > 0
-            ? tFill(t.goalLabel, { amount: format(goalOre) })
+            ? tFill(goalLabel ?? t.goalLabel, { amount: format(goalOre) })
             : t.noGoalYet}
         </p>
       </div>

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
+import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -83,6 +84,7 @@ export default function AuditLogPage() {
   const t = portalPages.auditLog[locale];
   const shared = portalShared[locale];
   const common = appCommon[locale];
+  const { role } = usePortalUser();
 
   const [data, setData] = useState<ListResponse | null>(null);
   const [actions, setActions] = useState<AuditAction[]>([]);
@@ -130,11 +132,14 @@ export default function AuditLogPage() {
       try {
         const res = await rootsFetch(`${API_URL}/v1/admin/audit-log?${query}`);
         if (!res.ok) {
+          // En administratör som nekas är demokontot, och då säger svaret varför.
+          const body =
+            res.status === 403 && role === "INTERNAL_ADMIN"
+              ? ((await res.json().catch(() => null)) as { error?: string } | null)
+              : null;
           if (!cancelled) {
             setError(
-              res.status === 403
-                ? shared.permissionDenied
-                : t.loadError
+              body?.error || (res.status === 403 ? shared.permissionDenied : t.loadError)
             );
           }
           return;
@@ -153,7 +158,7 @@ export default function AuditLogPage() {
     return () => {
       cancelled = true;
     };
-  }, [query, shared.permissionDenied, t.loadError, t.networkError]);
+  }, [query, role, shared.permissionDenied, t.loadError, t.networkError]);
 
   function resetFilters() {
     setActionFilter("");

@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
             {tFill(t.sentDescription, { email })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="text-center text-sm text-muted-foreground">
+        <CardContent className="space-y-3 text-center text-sm text-muted-foreground">
           <p>
             {t.noMailHint}{" "}
             <a
@@ -76,6 +76,7 @@ export default function ForgotPasswordPage() {
             </a>
             .
           </p>
+          <p>{t.invitedHint}</p>
         </CardContent>
         <Separator />
         <CardFooter className="justify-center pt-6 text-sm">

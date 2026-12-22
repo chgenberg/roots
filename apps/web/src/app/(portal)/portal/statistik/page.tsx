@@ -19,6 +19,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { usePortalUser } from "@/lib/portal-context";
 import { portalPages } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { barHeight, formatDecimal } from "./format";
 
 type MonthlyBucket = { month: string; orders: number; revenue: number };
 type KpiCard = {
@@ -218,7 +219,7 @@ export default function StatistikPage() {
           const formatted =
             k.changePercent === null
               ? null
-              : `${positive ? "+" : ""}${k.changePercent.toFixed(1)} %`;
+              : `${positive ? "+" : ""}${formatDecimal(k.changePercent, locale)} %`;
           return (
             <Card key={k.label}>
               <CardContent className="p-5">
@@ -263,20 +264,22 @@ export default function StatistikPage() {
                     style={{ height: 200, minWidth: monthlyData.length * 48 }}
                   >
                     {monthlyData.map((d) => {
-                      const h = Math.round((d.revenue / maxRevenue) * 100);
+                      const h = barHeight(d.revenue, maxRevenue);
                       return (
                         <div
                           key={d.month}
-                          className="flex flex-1 flex-col items-center gap-2"
+                          className="flex h-full flex-1 flex-col items-center gap-2"
                           style={{ minWidth: 36 }}
                         >
                           <span className="text-xs font-medium">
-                            {(d.revenue / 1000).toFixed(1)}k
+                            {formatDecimal(d.revenue / 1000, locale)}k
                           </span>
-                          <div
-                            className="w-full rounded-t-lg bg-inverse-surface transition-all hover:bg-inverse-surface-hover"
-                            style={{ height: `${h}%` }}
-                          />
+                          <div className="flex min-h-0 w-full flex-1 items-end">
+                            <div
+                              className="w-full rounded-t-lg bg-inverse-surface transition-all hover:bg-inverse-surface-hover"
+                              style={{ height: `${h}%` }}
+                            />
+                          </div>
                           <span className="text-xs text-muted-foreground">
                             {d.month}
                           </span>
@@ -336,7 +339,7 @@ export default function StatistikPage() {
                       />
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {p.sharePercent.toFixed(1)} %
+                      {formatDecimal(p.sharePercent, locale)} %
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -365,18 +368,20 @@ export default function StatistikPage() {
                     1,
                     ...monthlyData.map((x) => x.orders)
                   );
-                  const h = Math.round((d.orders / maxOrders) * 100);
+                  const h = barHeight(d.orders, maxOrders);
                   return (
                     <div
                       key={d.month}
-                      className="flex flex-1 flex-col items-center gap-2"
+                      className="flex h-full flex-1 flex-col items-center gap-2"
                       style={{ minWidth: 36 }}
                     >
                       <span className="text-xs font-medium">{d.orders}</span>
-                      <div
-                        className="w-full rounded-t-lg bg-brand-400 transition-all hover:bg-brand-300"
-                        style={{ height: `${h}%` }}
-                      />
+                      <div className="flex min-h-0 w-full flex-1 items-end">
+                        <div
+                          className="w-full rounded-t-lg bg-brand-400 transition-all hover:bg-brand-300"
+                          style={{ height: `${h}%` }}
+                        />
+                      </div>
                       <span className="text-xs text-muted-foreground">
                         {d.month}
                       </span>

@@ -140,9 +140,11 @@ export interface OrderDetail {
 }
 
 function formatSek(ore: number, dateLocale: string, currencyLabel: string): string {
+  // Ören visas när de finns, så att en återbetalning stämmer med Stripe.
+  const digits = ore % 100 === 0 ? 0 : 2;
   return `${(ore / 100).toLocaleString(dateLocale, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   })} ${currencyLabel}`;
 }
 function formatDateTime(iso: string, dateLocale: string): string {
@@ -446,7 +448,7 @@ export function OrderDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 pb-6">
+        <div className="min-w-0 px-6 pb-6">
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
@@ -456,7 +458,7 @@ export function OrderDetailDialog({
               {error}
             </p>
           ) : detail ? (
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant="outline"
@@ -989,7 +991,7 @@ export function OrderDetailDialog({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {t.products}
                 </h3>
-                <div className="overflow-hidden rounded-lg border">
+                <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
@@ -999,7 +1001,7 @@ export function OrderDetailDialog({
                         <th className="px-3 py-2 text-right font-medium">
                           {t.qty}
                         </th>
-                        <th className="px-3 py-2 text-right font-medium">
+                        <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">
                           {t.unitPrice}
                         </th>
                         <th className="px-3 py-2 text-right font-medium">
@@ -1038,10 +1040,10 @@ export function OrderDetailDialog({
                             <td className="px-3 py-2 text-right tabular-nums">
                               {l.qty}
                             </td>
-                            <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
+                            <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground sm:table-cell">
                               {formatSek(l.unitPriceOre, dateLocale, c.kr)}
                             </td>
-                            <td className="px-3 py-2 text-right font-medium tabular-nums">
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
                               {formatSek(l.lineTotalOre, dateLocale, c.kr)}
                             </td>
                           </tr>

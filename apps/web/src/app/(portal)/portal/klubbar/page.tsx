@@ -7,6 +7,8 @@ import { clubsListResponseSchema } from "@roots/contracts";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { tFill } from "@/i18n/format";
 import {
   Table,
   TableHeader,
@@ -29,6 +31,18 @@ interface ClubRow {
   status: CrmStatus | "LEAD";
   lastOrder: string;
   revenueOre: number;
+  orgNumber: string | null;
+  approval: "APPROVED" | "PENDING" | "REJECTED" | null;
+}
+
+type Totals = { clubs: number; customers: number; leads: number; revenueOre: number };
+
+const PAGE_SIZE = 50;
+
+function approvalVariant(approval: ClubRow["approval"]) {
+  if (approval === "APPROVED") return "success" as const;
+  if (approval === "REJECTED") return "destructive" as const;
+  return "warning" as const;
 }
 
 function statusVariant(status: string) {
@@ -71,11 +85,17 @@ export default function KlubbarPage() {
   const crmLabels = shared.crmStatus;
 
   const [search, setSearch] = useState("");
-  // Listan hämtar de första 50 klubbarna. Sökningen går mot servern så att
-  // även klubbar längre ner i alfabetet går att hitta.
+  // Listan hämtar 50 klubbar i taget. Sökningen går mot servern så att även
+  // klubbar längre ner i alfabetet går att hitta.
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [totals, setTotals] = useState<Totals | null>(null);
+  const [matching, setMatching] = useState(0);
   useEffect(() => {
-    const id = setTimeout(() => setQuery(search.trim()), 300);
+    const id = setTimeout(() => {
+      setQuery(search.trim());
+      setLimit(PAGE_SIZE);
+    }, 300);
     return () => clearTimeout(id);
   }, [search]);
   const [clubs, setClubs] = useState<ClubRow[]>([]);
@@ -85,9 +105,13 @@ export default function KlubbarPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    const path = query.length >= 2 ? `/clubs?q=${encodeURIComponent(query)}` : "/clubs";
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (query.length >= 2) params.set("q", query);
+    const path = `/clubs?${params}`;
     portalFetch(path, { schema: clubsListResponseSchema })
       .then((data) => {
+        setTotals(data.totals ?? null);
+        setMatching(data.matching ?? 0);
         setClubs(
           (data.clubs ?? []).map((c) => ({
             id: c.id,
@@ -103,6 +127,8 @@ export default function KlubbarPage() {
               shared.dateLocale
             ),
             revenueOre: c.revenueOre ?? 0,
+            orgNumber: c.orgNumber ?? null,
+            approval: c.approval ?? null,
           }))
         );
       })
@@ -110,7 +136,7 @@ export default function KlubbarPage() {
         setError(t.loadError);
       })
       .finally(() => setLoading(false));
-  }, [query, shared.dateLocale, t.loadError]);
+  }, [query, limit, shared.dateLocale, t.loadError]);
 
   useEffect(() => {
     load();
@@ -119,6 +145,8 @@ export default function KlubbarPage() {
   const filtered = clubs.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase())
   );
+  // Servern söker, så en tom lista kan bero på sökningen.
+  const emptyText = clubs.length === 0 && !search.trim() && !query ? t.empty : t.noMatch;
 
   function statusLabel(status: ClubRow["status"]): string {
     return crmLabels[status as keyof typeof crmLabels] ?? status;
@@ -139,7 +167,7 @@ export default function KlubbarPage() {
             <div className="flex items-center gap-3">
               <Building2 className="h-5 w-5 text-brand-400" />
               <div>
-                <p className="text-2xl font-bold">{clubs.length}</p>
+                <p className="text-2xl font-bold">{totals?.clubs ?? "—"}</p>
                 <p className="text-xs text-muted-foreground">{t.totalClubs}</p>
               </div>
             </div>
@@ -151,7 +179,7 @@ export default function KlubbarPage() {
               <Building2 className="h-5 w-5 text-brand-400" />
               <div>
                 <p className="text-2xl font-bold">
-                  {clubs.filter((c) => c.status === "CUSTOMER").length}
+                  {totals?.customers ?? "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.activeCustomers}</p>
               </div>
@@ -164,7 +192,7 @@ export default function KlubbarPage() {
               <Building2 className="h-5 w-5 text-brand-400" />
               <div>
                 <p className="text-2xl font-bold">
-                  {clubs.filter((c) => c.status === "LEAD").length}
+                  {totals?.leads ?? "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.newLeads}</p>
               </div>
@@ -177,10 +205,7 @@ export default function KlubbarPage() {
               <Building2 className="h-5 w-5 text-brand-400" />
               <div>
                 <p className="text-2xl font-bold">
-                  {formatSek(
-                    clubs.reduce((sum, c) => sum + c.revenueOre, 0),
-                    locale
-                  )}
+                  {formatSek(totals?.revenueOre ?? 0, locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.totalRevenue}</p>
               </div>
@@ -211,10 +236,22 @@ export default function KlubbarPage() {
                 className="rounded-xl border border-border p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 truncate font-medium">{c.name}</p>
-                  <Badge variant={statusVariant(c.status)}>
-                    {statusLabel(c.status)}
-                  </Badge>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{c.name}</p>
+                    {c.orgNumber && (
+                      <p className="text-xs text-muted-foreground">{t.orgNumber} {c.orgNumber}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge variant={statusVariant(c.status)}>
+                      {statusLabel(c.status)}
+                    </Badge>
+                    {c.approval && (
+                      <Badge variant={approvalVariant(c.approval)}>
+                        {t.approval[c.approval]}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div>
@@ -236,7 +273,7 @@ export default function KlubbarPage() {
             ))}
             {!loading && filtered.length === 0 && (
               <li className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                {clubs.length === 0 ? t.empty : t.noMatch}
+                {emptyText}
               </li>
             )}
             {loading && (
@@ -253,6 +290,7 @@ export default function KlubbarPage() {
                   <TableHead>{t.colClub}</TableHead>
                   <TableHead>{t.colMembers}</TableHead>
                   <TableHead>{t.colStatus}</TableHead>
+                  <TableHead>{t.colApproval}</TableHead>
                   <TableHead>{t.colLastOrder}</TableHead>
                   <TableHead className="text-right">{t.colRevenue}</TableHead>
                 </TableRow>
@@ -260,12 +298,28 @@ export default function KlubbarPage() {
               <TableBody>
                 {filtered.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
+                    <TableCell className="font-medium">
+                      {c.name}
+                      {c.orgNumber && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {t.orgNumber} {c.orgNumber}
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell>{c.members ?? "—"}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(c.status)}>
                         {statusLabel(c.status)}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {c.approval ? (
+                        <Badge variant={approvalVariant(c.approval)}>
+                          {t.approval[c.approval]}
+                        </Badge>
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{c.lastOrder}</TableCell>
                     <TableCell className="text-right font-medium">
@@ -275,14 +329,14 @@ export default function KlubbarPage() {
                 ))}
                 {!loading && filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                      {clubs.length === 0 ? t.empty : t.noMatch}
+                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                      {emptyText}
                     </TableCell>
                   </TableRow>
                 )}
                 {loading && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                       {t.loading}
                     </TableCell>
                   </TableRow>
@@ -290,6 +344,22 @@ export default function KlubbarPage() {
               </TableBody>
             </Table>
           </div>
+
+          {matching > clubs.length && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                {tFill(t.showing, { shown: clubs.length, total: matching })}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              >
+                {t.showMore}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

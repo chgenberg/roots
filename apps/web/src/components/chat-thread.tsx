@@ -13,6 +13,7 @@ export interface ChatMessage {
   fromMe: boolean;
   isBroadcast: boolean;
   createdAt: string;
+  readAt?: string | null;
 }
 
 function formatTime(iso: string, dateLocale: string): string {
@@ -41,7 +42,8 @@ export function ChatThread({
   placeholder,
 }: {
   messages: ChatMessage[];
-  onSend: (body: string) => Promise<void>;
+  /** false = det gick inte, och texten ligger kvar i fältet. */
+  onSend: (body: string) => Promise<boolean>;
   loading?: boolean;
   disabled?: boolean;
   emptyText?: string;
@@ -65,8 +67,7 @@ export function ChatThread({
     if (!body || sending) return;
     setSending(true);
     try {
-      await onSend(body);
-      setText("");
+      if (await onSend(body)) setText("");
     } finally {
       setSending(false);
     }
@@ -102,12 +103,16 @@ export function ChatThread({
                       : "bg-brand-100 text-foreground"
                 }`}
               >
-                {m.isBroadcast && !m.fromMe && (
-                  <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600">
+                {m.isBroadcast && (
+                  <p
+                    className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      m.fromMe ? "text-white/80" : "text-brand-600"
+                    }`}
+                  >
                     {chatDefaults.broadcastBadge}
                   </p>
                 )}
-                <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p>
                 <p
                   className={`mt-1 text-[10px] ${
                     m.fromMe ? "text-white/70" : "text-muted-foreground"

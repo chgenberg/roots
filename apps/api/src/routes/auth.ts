@@ -19,6 +19,7 @@ import {
   invalidateUserAuthSync,
   isDemoEmail,
   isDemoSession,
+  sessionStoreAvailable,
   refreshSession,
   SESSION_COOKIE_NAME,
   SESSION_COOKIE_OPTIONS,
@@ -45,7 +46,11 @@ import {
   PASSWORD_RESET_TTL_S,
 } from "../lib/password-reset-tokens";
 import {
+  clearLoginAttempts,
+  clearLoginLimits,
+  clearMfaAttempts,
   loginRateLimit,
+  releaseLoginAttempt,
   registrationRateLimit,
   inviteRegistrationRateLimit,
   inviteRegistrationTeamRateLimit,
@@ -69,12 +74,24 @@ import {
   verifyMfaChallenge,
   BACKUP_CODE_COUNT,
 } from "../lib/mfa";
-import { needsGuardianApproval, resolveCanonicalSiteUrl } from "@roots/contracts";
+import {
+  needsGuardianApproval,
+  normalizeEmail,
+  normalizeName,
+  resolveCanonicalSiteUrl,
+} from "@roots/contracts";
 import {
   resolveUiLocale,
   uiError,
+  uiErrorFill,
   type UiLocale,
 } from "../lib/ui-locale";
+import {
+  accountIdentityError,
+  optionalFieldsError,
+  optionalText,
+} from "../lib/account-input";
+import { AdminAccountError, scheduleAdminDeletion } from "../lib/admin-accounts";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { isPublishedPassword } from "../lib/password";
@@ -148,6 +165,30 @@ async function safeVerify(passwordHash: string, password: string): Promise<boole
   } catch {
     return false;
   }
+}
+
+/**
+ * Registreringen hashar lösenordet som det skrevs. Prova det först och
+ * trimmat därefter, så att ett oavsiktligt mellanslag inte låser ute någon.
+ */
+async function passwordMatches(passwordHash: string, password: string): Promise<boolean> {
+  if (await safeVerify(passwordHash, password)) return true;
+  const trimmed = password.trim();
+  return trimmed !== password && (await safeVerify(passwordHash, trimmed));
+}
+
+/** Inbjudna konton har en platshållare tills de valt ett eget lösenord. */
+function hasOwnPassword(passwordHash: string): boolean {
+  return passwordHash.startsWith("$argon2");
+}
+
+/** Postgres-felet när e-postadressen hann bli registrerad av ett annat anrop. */
+function isEmailTaken(err: unknown): boolean {
+  const e = err as { code?: string; constraint_name?: string; constraint?: string; cause?: unknown };
+  if (e?.code === "23505") {
+    return (e.constraint_name ?? e.constraint) === "users_email_unique";
+  }
+  return e?.cause ? isEmailTaken(e.cause) : false;
 }
 
 function dummyPasswordCheck(password: string): Promise<boolean> {
@@ -287,6 +328,7 @@ async function completeLogin(c: Context, user: typeof users.$inferSelect) {
     );
   }
   setCookie(c, SESSION_COOKIE_NAME, sessionId, SESSION_COOKIE_OPTIONS);
+  await clearLoginAttempts(getClientIp(c), user.email);
 
   // En roll som kräver MFA men saknar den får logga in — annars låser vi ut
   // befintliga administratörer i samma sekund som kravet slås på. Istället
@@ -332,16 +374,16 @@ auth.post("/login", async (c) => {
   }
 
   const email = body.email.toLowerCase().trim();
-  // Registreringen hashar lösenordet som det skrevs. Prova det först och
-  // trimmat därefter, så att ett oavsiktligt mellanslag inte låser ute någon.
   const rawPassword = body.password;
   const password = rawPassword.trim();
   const ip = getClientIp(c);
 
   const rl = await loginRateLimit(ip, email);
   if (!rl.allowed) {
+    c.header("Retry-After", String(rl.resetInSeconds));
+    const minutes = String(Math.max(1, Math.ceil(rl.resetInSeconds / 60)));
     return c.json(
-      { error: uiError(locale, "loginRateLimited") },
+      { error: uiErrorFill(locale, "loginRateLimited", { minutes }) },
       429
     );
   }
@@ -394,10 +436,7 @@ auth.post("/login", async (c) => {
         return c.json({ error: uiError(locale, "badCredentials") }, 401);
       }
 
-      const valid =
-        (await safeVerify(user.passwordHash, rawPassword)) ||
-        (password !== rawPassword && (await safeVerify(user.passwordHash, password)));
-      if (!valid) {
+      if (!(await passwordMatches(user.passwordHash, rawPassword))) {
         void auditLog({
           userId: user.id,
           action: "auth.login.failed",
@@ -417,6 +456,8 @@ auth.post("/login", async (c) => {
         });
         return c.json({ error: uiError(locale, "badCredentials") }, 401);
       }
+
+      await releaseLoginAttempt(email);
 
       // Andra faktorn. Sessionen får inte skapas här — då hade lösenordet
       // ensamt räckt, och hela poängen är att det inte ska göra det. Vi
@@ -448,6 +489,7 @@ auth.post("/login", async (c) => {
       "DB user lookup failed during login"
     );
     if (IS_PRODUCTION) {
+      await releaseLoginAttempt(email);
       return c.json({ error: uiError(locale, "loginUnavailable") }, 503);
     }
     log.warn("faller tillbaka på demo-konton (icke-produktion)");
@@ -476,6 +518,8 @@ auth.post("/login", async (c) => {
     } catch {
       return c.json({ error: uiError(locale, "sessionUnavailable") }, 503);
     }
+    await releaseLoginAttempt(email);
+    await clearLoginAttempts(ip, email);
 
     return c.json({
       ok: true,
@@ -550,6 +594,7 @@ auth.post("/login/mfa", async (c) => {
   }
 
   if (verifyMfaToken(user.mfaSecret, code)) {
+    await clearMfaAttempts(ip, user.id);
     return completeLogin(c, user);
   }
 
@@ -574,6 +619,7 @@ auth.post("/login/mfa", async (c) => {
         remaining: countBackupCodes(backup.remaining),
       },
     });
+    await clearMfaAttempts(ip, user.id);
     return completeLogin(c, user);
   }
 
@@ -671,7 +717,7 @@ auth.post("/mfa/setup", async (c) => {
     .limit(1);
   if (!user) return c.json({ error: uiError(locale, "userNotFound") }, 404);
 
-  if (!(await safeVerify(user.passwordHash, body.password.trim()))) {
+  if (!(await passwordMatches(user.passwordHash, body.password))) {
     void auditLog({
       userId: user.id,
       action: "auth.mfa.setup_bad_password",
@@ -816,6 +862,7 @@ auth.post("/mfa/enable", async (c) => {
     return c.json({ error: uiError(locale, "mfaInvalid") }, 401);
   }
 
+  await clearMfaAttempts(ip, user.id);
   const codes = generateBackupCodes();
   await db
     .update(users)
@@ -908,7 +955,7 @@ auth.post("/mfa/disable", async (c) => {
   if (!user.mfaEnabledAt || !user.mfaSecret) {
     return c.json({ error: uiError(locale, "mfaNotEnabledShort") }, 400);
   }
-  if (!body.password || !(await verify(user.passwordHash, body.password.trim()))) {
+  if (!body.password || !(await passwordMatches(user.passwordHash, body.password))) {
     return c.json({ error: uiError(locale, "wrongPassword") }, 401);
   }
   const code = (body.code ?? "").trim();
@@ -1022,10 +1069,10 @@ auth.post("/change-password", async (c) => {
   }
   const locale = resolveUiLocale(c, body.locale);
 
-  const current = (body.currentPassword ?? "").trim();
+  const current = body.currentPassword ?? "";
   const next = (body.newPassword ?? "").trim();
 
-  if (!current || !next) {
+  if (!current.trim() || !next) {
     return c.json({ error: uiError(locale, "bothFieldsRequired") }, 400);
   }
 
@@ -1035,7 +1082,7 @@ auth.post("/change-password", async (c) => {
   }
   const pwErr = validatePassword(next, locale);
   if (pwErr) return c.json({ error: pwErr }, 400);
-  if (next === current) {
+  if (next === current.trim()) {
     return c.json({ error: uiError(locale, "passwordSameAsOld") }, 400);
   }
 
@@ -1047,17 +1094,10 @@ auth.post("/change-password", async (c) => {
       .limit(1);
     if (!user) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
 
-    // verify() throws if the stored hash isn't a valid argon2 string.
-    // Invited members have a `invite-pending-…`-prefixed sentinel that
-    // is not a valid hash; treat that as "no current password" and
-    // refuse politely instead of 500.
-    let valid: boolean;
-    try {
-      valid = await verify(user.passwordHash, current);
-    } catch {
+    if (!hasOwnPassword(user.passwordHash)) {
       return c.json({ error: uiError(locale, "passwordCannotVerify") }, 400);
     }
-    if (!valid) {
+    if (!(await passwordMatches(user.passwordHash, current))) {
       void auditLog({
         userId: user.id,
         action: "auth.change_password.failed",
@@ -1210,6 +1250,7 @@ auth.post("/reset-password", async (c) => {
   const parsed = parsePasswordResetToken(body.token);
   const invalid = {
     error: uiError(locale, "linkInvalidOrExpired"),
+    code: "linkInvalid",
   } as const;
   if (!parsed) return c.json(invalid, 400);
 
@@ -1244,6 +1285,7 @@ auth.post("/reset-password", async (c) => {
       .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
       .returning({ id: users.id });
     if (updated.length === 0) return c.json(invalid, 400);
+    await clearLoginLimits(ip, user.email);
 
     // Den som återställer lösenordet kan ha blivit kapad. Kicka allt.
     let revokedCount = 0;
@@ -1336,12 +1378,12 @@ auth.post("/delete-account", async (c) => {
   }
   const locale = resolveUiLocale(c, body.locale);
 
-  const password = (body.password ?? "").trim();
+  const password = body.password ?? "";
   // Klient skickar "RADERA" som extra friction-step — minskar risken
   // för 1-click-deletion när användaren testar UI:t.
   const confirm = (body.confirm ?? "").trim();
 
-  if (!password) {
+  if (!password.trim()) {
     return c.json({ error: uiError(locale, "passwordRequired") }, 400);
   }
   // EN UI asks for DELETE; SV UI asks for RADERA — accept both.
@@ -1373,13 +1415,10 @@ auth.post("/delete-account", async (c) => {
       return c.json({ error: uiError(locale, "accountAlreadyDeleted") }, 410);
     }
 
-    let valid: boolean;
-    try {
-      valid = await verify(user.passwordHash, password);
-    } catch {
+    if (!hasOwnPassword(user.passwordHash)) {
       return c.json({ error: uiError(locale, "passwordCannotVerify") }, 400);
     }
-    if (!valid) {
+    if (!(await passwordMatches(user.passwordHash, password))) {
       void auditLog({
         userId: user.id,
         action: "auth.delete_account.failed",
@@ -1394,14 +1433,18 @@ auth.post("/delete-account", async (c) => {
     const now = new Date();
     const scheduledAt = new Date(now.getTime() + DELETION_COOLDOWN_MS);
 
-    await db
-      .update(users)
-      .set({
-        deletionRequestedAt: now,
-        scheduledDeletionAt: scheduledAt,
-        updatedAt: now,
-      })
-      .where(eq(users.id, user.id));
+    if (user.role === "INTERNAL_ADMIN") {
+      await scheduleAdminDeletion({ userId: user.id, now, scheduledAt });
+    } else {
+      await db
+        .update(users)
+        .set({
+          deletionRequestedAt: now,
+          scheduledDeletionAt: scheduledAt,
+          updatedAt: now,
+        })
+        .where(eq(users.id, user.id));
+    }
 
     // Logga ut alla sessions (även current) så att kontot inte längre
     // kan användas under cooldown. Användaren kan dock fortfarande
@@ -1454,6 +1497,9 @@ auth.post("/delete-account", async (c) => {
       cooldownDays: DELETION_COOLDOWN_DAYS,
     });
   } catch (err) {
+    if (err instanceof AdminAccountError && err.code === "last_admin") {
+      return c.json({ error: uiError(locale, "cannotDeleteLastAdmin") }, 409);
+    }
     log.error({ err, userId: session.userId }, "delete-account failed");
     return c.json({ error: uiError(locale, "deletionRequestFailed") }, 500);
   }
@@ -1704,8 +1750,15 @@ auth.get("/me", async (c) => {
         },
       });
     }
-  } catch {}
+  } catch (err) {
+    log.error({ err }, "me failed");
+    return c.json({ user: null, error: uiError(resolveUiLocale(c), "sessionUnavailable") }, 503);
+  }
 
+  // Klienten skickar en utloggad till inloggningen. Ett avbrott är inte det.
+  if (!(await sessionStoreAvailable())) {
+    return c.json({ user: null, error: uiError(resolveUiLocale(c), "sessionUnavailable") }, 503);
+  }
   return c.json({ user: null }, 200);
 });
 
@@ -1730,46 +1783,57 @@ auth.post("/register/association", async (c) => {
   }
   const locale = resolveUiLocale(c, body?.locale);
 
-  const {
-    orgName,
-    orgNumber,
-    nationalFederation,
-    sportType,
-    email,
-    password,
-    contactName,
-    phone,
-    addressLine1,
-    city,
-    postalCode,
-    website,
-    brand: brandRaw,
-  } = body;
+  const { password, website, brand: brandRaw } = body ?? {};
+  const orgName = normalizeName(body?.orgName);
+  const contactName = normalizeName(body?.contactName);
+  const email = normalizeEmail(body?.email);
+  const optional = {
+    orgNumber: optionalText(body?.orgNumber),
+    nationalFederation: optionalText(body?.nationalFederation),
+    sportType: optionalText(body?.sportType),
+    phone: optionalText(body?.phone),
+    addressLine1: optionalText(body?.addressLine1),
+    city: optionalText(body?.city),
+    postalCode: optionalText(body?.postalCode),
+  };
 
-  if (!orgName || !email || !password || !contactName) {
-    return c.json({ error: uiError(locale, "requiredFieldsMustFill") }, 400);
-  }
+  const fieldError =
+    accountIdentityError(
+      locale,
+      [
+        { field: "orgName", value: orgName, missingKey: "enterClubName" },
+        { field: "contactName", value: contactName, missingKey: "enterYourName" },
+      ],
+      email
+    ) ?? optionalFieldsError(locale, optional);
+  if (fieldError) return c.json(fieldError, 400);
 
   const pwErr = validatePassword(password, locale);
-  if (pwErr) return c.json({ error: pwErr }, 400);
+  if (pwErr) return c.json({ error: pwErr, field: "password" }, 400);
 
   const brandInput =
     typeof website === "string" && website.trim()
       ? parseBrandInput({ ...(brandRaw && typeof brandRaw === "object" ? brandRaw : {}), website })
       : null;
   if (brandInput && !brandInput.ok) {
-    return c.json({ error: uiError(locale, brandErrorKey(brandInput.error)) }, 400);
+    return c.json(
+      { error: uiError(locale, brandErrorKey(brandInput.error)), field: "website" },
+      400
+    );
   }
 
   try {
     const [existing] = await db
       .select()
       .from(users)
-      .where(eq(users.email, email.toLowerCase().trim()))
+      .where(eq(users.email, email))
       .limit(1);
 
     if (existing) {
-      return c.json({ error: uiError(locale, "emailAlreadyRegistered") }, 409);
+      return c.json(
+        { error: uiError(locale, "emailAlreadyRegistered"), field: "email" },
+        409
+      );
     }
 
     const passwordHash = await hash(password, ARGON2_OPTIONS);
@@ -1779,25 +1843,25 @@ auth.post("/register/association", async (c) => {
         .insert(organizations)
         .values({
           name: orgName,
-          orgNumber: orgNumber || null,
+          orgNumber: optional.orgNumber,
           type: "association",
-          nationalFederation: nationalFederation || null,
-          sportType: sportType || null,
+          nationalFederation: optional.nationalFederation,
+          sportType: optional.sportType,
         })
         .returning();
 
       const [user] = await tx
         .insert(users)
         .values({
-          email: email.toLowerCase().trim(),
+          email,
           passwordHash,
           role: "ASSOCIATION_ADMIN",
           orgId: org.id,
           contactName,
-          phone: phone || null,
-          addressLine1: addressLine1 || null,
-          city: city || null,
-          postalCode: postalCode || null,
+          phone: optional.phone,
+          addressLine1: optional.addressLine1,
+          city: optional.city,
+          postalCode: optional.postalCode,
         })
         .returning();
 
@@ -1873,6 +1937,12 @@ auth.post("/register/association", async (c) => {
       },
     });
   } catch (err) {
+    if (isEmailTaken(err)) {
+      return c.json(
+        { error: uiError(locale, "emailAlreadyRegistered"), field: "email" },
+        409
+      );
+    }
     log.error({ err }, "Association registration failed");
     return c.json({ error: uiError(locale, "registrationFailed") }, 500);
   }
@@ -1964,23 +2034,24 @@ auth.post("/register/seller", async (c) => {
 
   // `guardianConsent` (kryssrutan säljaren själv fyllde i) tas emot men läses
   // inte: vårdnadshavaren godkänner nu själv via en länk i ett mejl.
-  const {
-    inviteToken,
-    email,
-    password,
-    displayName,
-    phone,
-    birthYear,
-    guardianName,
-    guardianEmail,
-  } = body;
+  const { inviteToken, password, birthYear } = body ?? {};
+  const displayName = normalizeName(body?.displayName);
+  const email = normalizeEmail(body?.email);
+  const phone = optionalText(body?.phone);
 
-  if (!inviteToken || !email || !password || !displayName) {
-    return c.json({ error: uiError(locale, "requiredFieldsMustFill") }, 400);
+  if (typeof inviteToken !== "string" || !inviteToken) {
+    return c.json({ error: uiError(locale, "invalidInviteLink") }, 400);
   }
+  const fieldError =
+    accountIdentityError(
+      locale,
+      [{ field: "displayName", value: displayName, missingKey: "enterYourName" }],
+      email
+    ) ?? optionalFieldsError(locale, { phone });
+  if (fieldError) return c.json(fieldError, 400);
 
   const pwErr = validatePassword(password, locale);
-  if (pwErr) return c.json({ error: pwErr }, 400);
+  if (pwErr) return c.json({ error: pwErr, field: "password" }, 400);
 
   // Under 18 år godkänner vårdnadshavaren via en länk i ett mejl (GDPR art.
   // 8). Kontot skapas direkt, men butiken syns inte och tar inte emot
@@ -1992,14 +2063,12 @@ auth.post("/register/seller", async (c) => {
     parsedBirthYear < currentYear - 100 ||
     parsedBirthYear > currentYear
   ) {
-    return c.json({ error: uiError(locale, "enterBirthYear") }, 400);
+    return c.json({ error: uiError(locale, "enterBirthYear"), field: "birthYear" }, 400);
   }
   const needsGuardian = needsGuardianApproval(parsedBirthYear, currentYear);
 
-  const guardianNameTrimmed =
-    typeof guardianName === "string" ? guardianName.trim() : "";
-  const guardianEmailTrimmed =
-    typeof guardianEmail === "string" ? guardianEmail.toLowerCase().trim() : "";
+  const guardianNameTrimmed = normalizeName(body?.guardianName);
+  const guardianEmailTrimmed = normalizeEmail(body?.guardianEmail);
 
   // Vårdnadshavarens adress får vara densamma som säljarens: en förälder
   // kan registrera ett yngre barn som inte har egen e-post.
@@ -2013,6 +2082,7 @@ auth.post("/register/seller", async (c) => {
         {
           error: uiError(locale, guardianError),
           code: guardianError,
+          field: guardianError === "enterGuardianName" ? "guardianName" : "guardianEmail",
           requiresGuardianConsent: true,
         },
         400
@@ -2051,11 +2121,14 @@ auth.post("/register/seller", async (c) => {
     const [existing] = await db
       .select()
       .from(users)
-      .where(eq(users.email, email.toLowerCase().trim()))
+      .where(eq(users.email, email))
       .limit(1);
 
     if (existing) {
-      return c.json({ error: uiError(locale, "emailAlreadyRegistered") }, 409);
+      return c.json(
+        { error: uiError(locale, "emailAlreadyRegistered"), field: "email" },
+        409
+      );
     }
 
     const teamRl = await inviteRegistrationTeamRateLimit(team.id);
@@ -2104,12 +2177,12 @@ auth.post("/register/seller", async (c) => {
         const [createdUser] = await tx
           .insert(users)
           .values({
-            email: email.toLowerCase().trim(),
+            email,
             passwordHash,
             role: "SELLER",
             orgId: team.orgId,
             contactName: displayName,
-            phone: phone || null,
+            phone,
             birthYear: parsedBirthYear,
             guardianName: needsGuardian ? guardianNameTrimmed : null,
             guardianEmail: needsGuardian ? guardianEmailTrimmed : null,
@@ -2181,7 +2254,9 @@ auth.post("/register/seller", async (c) => {
         if (!(await isOrgApprovedForPublicSales(team.orgId))) return;
         const welcome = await getEmailSender().sendEmail({
           to: user.email,
-          ...welcomeEmail(displayName, "SELLER", locale),
+          ...welcomeEmail(displayName, "SELLER", locale, {
+            awaitingGuardian: Boolean(guardianApprovalId),
+          }),
         });
         if (!welcome.success) {
           log.error({ userId: user.id, error: welcome.error }, "Seller registration email failed");
@@ -2206,6 +2281,12 @@ auth.post("/register/seller", async (c) => {
       guardianApproval: needsGuardian ? "PENDING" : "NOT_REQUIRED",
     });
   } catch (err) {
+    if (isEmailTaken(err)) {
+      return c.json(
+        { error: uiError(locale, "emailAlreadyRegistered"), field: "email" },
+        409
+      );
+    }
     log.error({ err }, "Seller registration failed");
     return c.json({ error: uiError(locale, "registrationFailed") }, 500);
   }

@@ -3,7 +3,27 @@ import {
   guardianApprovalRequestEmail,
   orderConfirmationEmail,
   payoutPaidEmail,
+  welcomeEmail,
 } from "./templates";
+
+describe("welcomeEmail", () => {
+  it("lovar inte en öppen butik medan vårdnadshavaren inte har svarat", () => {
+    const waiting = welcomeEmail("Maja", "SELLER", "sv", { awaitingGuardian: true }).html;
+    expect(waiting).toContain("Din butik öppnar när din vårdnadshavare har godkänt.");
+    expect(waiting).not.toContain("Du hittar din personliga butik");
+    expect(waiting).toContain(">Min butik</a>");
+    const open = welcomeEmail("Maja", "SELLER").html;
+    expect(open).toContain("Du hittar din personliga butik");
+    expect(open).not.toContain("vårdnadshavare");
+    const en = welcomeEmail("Maja", "SELLER", "en", { awaitingGuardian: true }).html;
+    expect(en).toContain("Your shop opens once your guardian has approved.");
+    expect(en).toContain("/en/min-shop");
+  });
+
+  it("bryter långa ord så att mejlet ryms på en telefon", () => {
+    expect(welcomeEmail("Maja", "SELLER").html).toContain("overflow-wrap:anywhere");
+  });
+});
 
 describe("payoutPaidEmail", () => {
   const base = {
@@ -20,6 +40,15 @@ describe("payoutPaidEmail", () => {
     expect(mail.subject).toContain("558,25 kr");
     expect(mail.html).toContain("558,25 kr");
     expect(mail.html).not.toContain(">558 kr");
+  });
+
+  it("säger vilket lag det gäller, i ämnesraden och i mejlet", () => {
+    for (const locale of ["sv", "en"] as const) {
+      const mail = payoutPaidEmail({ ...base, teamName: "P14 <Blå>", locale });
+      expect(mail.subject).toContain("P14 <Blå>, Vårkampanj");
+      expect(mail.html).toContain("P14 &lt;Blå&gt;");
+    }
+    expect(payoutPaidEmail(base).subject).toMatch(/— Vårkampanj$/);
   });
 
   it("visar hela kronor med två decimaler", () => {
@@ -60,11 +89,13 @@ describe("orderConfirmationEmail", () => {
       deliveryType: "BULK",
       sellerName: "Anna K.",
       teamName: "P12 Vikingarna",
+      associationName: "IK Test",
       deliveryDate: "2027-01-15",
     }).html;
     expect(html).toContain("Anna K.");
-    expect(html).toContain("P12 Vikingarna");
-    expect(html).toContain("Samlad leverans via laget");
+    expect(html).toContain("Du stöttar");
+    expect(html).toContain("P12 Vikingarna, IK Test");
+    expect(html).toContain("Samlad leverans via laget. Säljaren lämnar din beställning till dig.");
     expect(html).toContain("15 januari 2027");
   });
 

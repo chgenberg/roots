@@ -14,6 +14,7 @@ import {
   organizations,
   customerOrders,
   products,
+  users,
   bundles,
   bundleProducts,
 } from "@roots/db/schema";
@@ -55,14 +56,26 @@ shop.get("/by-slug/:slug", async (c) => {
       .where(eq(sellers.shopSlug, slug))
       .limit(1);
 
+    // En webbläsare får spara 404 och 410 om inget annat sägs. Då hade en
+    // butik som öppnats igen fortsatt att se stängd ut.
+    c.header("Cache-Control", "no-store");
     if (!seller) {
       return c.json({ error: uiError(locale, "shopNotFound") }, 404);
     }
 
-    // Inaktiverad/avslutad säljare ska inte längre exponera sin shop —
-    // spegla checkout (410).
+    // En pausad säljare visar inget ur butiken men svarar 410, som kassan, så
+    // att köparen får veta att länken är rätt. Är kontot på väg att raderas
+    // finns butiken inte längre.
     if (seller.status !== "ACTIVE") {
-      return c.json({ error: uiError(locale, "shopNotFound") }, 404);
+      const [account] = await db
+        .select({ deletedAt: users.deletedAt, scheduledDeletionAt: users.scheduledDeletionAt })
+        .from(users)
+        .where(eq(users.id, seller.userId))
+        .limit(1);
+      if (!account || account.deletedAt || account.scheduledDeletionAt) {
+        return c.json({ error: uiError(locale, "shopNotFound") }, 404);
+      }
+      return c.json({ error: uiError(locale, "shopPaused") }, 410);
     }
 
     // Under 18 år och vårdnadshavaren har inte godkänt: bara lag och

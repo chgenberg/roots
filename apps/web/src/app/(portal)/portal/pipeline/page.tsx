@@ -56,6 +56,7 @@ import {
   PipelineDealDialog,
   type PipelineDealRef,
 } from "@/components/pipeline-deal-dialog";
+import { openQuoteTotalOre } from "./open-value";
 import { NyOffertDialog } from "@/components/ny-offert-dialog";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
@@ -322,6 +323,12 @@ export default function PipelinePage() {
     void loadPipeline();
   }, [loadPipeline]);
 
+  // Länken från Idag öppnar leadet direkt, även om det inte syns på tavlan.
+  useEffect(() => {
+    const lead = new URLSearchParams(window.location.search).get("lead");
+    if (lead) setDetailRef({ kind: "LEAD", id: lead });
+  }, []);
+
   const columns = useMemo(
     () =>
       ALL_STAGES.map((code) => ({
@@ -351,11 +358,7 @@ export default function PipelinePage() {
     [deals]
   );
 
-  const totalValueOre = useMemo(
-    () =>
-      Object.values(stageTotals).reduce((sum, s) => sum + s.totalOre, 0),
-    [stageTotals]
-  );
+  const totalValueOre = openQuoteTotalOre(stageTotals);
   // The API caps the board at the 25 most recent leads + 25 quotes. When a
   // rep is over that, say so rather than showing counts that don't add up.
   const apiDealCount = useMemo(

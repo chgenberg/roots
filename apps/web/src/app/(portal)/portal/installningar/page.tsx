@@ -21,6 +21,7 @@ import { ShippingSettingsCard } from "@/components/shipping-settings-card";
 import { AdminAccountsCard } from "./admin-accounts-card";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
+import { matchesConfirmWord } from "@/lib/account-form";
 import { broadcastLogout } from "@/lib/use-cross-tab-logout";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages } from "@/i18n/dictionaries/portal-pages";
@@ -36,7 +37,7 @@ function getRoleMeta(
   if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER")
     return { label: t.roleClub, description: t.roleClubDesc, color: "bg-brand-50 text-brand-600" };
   if (role === "SALES_REP" || role === "SALES_ADMIN")
-    return { label: t.roleSeller, description: t.roleSellerDesc, color: "bg-brand-50 text-brand-600" };
+    return { label: role === "SALES_ADMIN" ? t.roleSalesAdmin : t.roleSeller, description: t.roleSellerDesc, color: "bg-brand-50 text-brand-600" };
   return { label: t.roleAdmin, description: t.roleAdminDesc, color: "bg-brand-50 text-brand-600" };
 }
 
@@ -214,7 +215,7 @@ function RaderaKontoDialog({
       setError(t.delPasswordRequired);
       return;
     }
-    if (confirm !== confirmWord) {
+    if (!matchesConfirmWord(confirm, confirmWord)) {
       setError(t.delConfirmMismatch);
       return;
     }
@@ -288,6 +289,7 @@ function RaderaKontoDialog({
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="off"
+                autoCapitalize="characters"
                 spellCheck={false}
                 placeholder={confirmWord}
                 required
@@ -311,7 +313,7 @@ function RaderaKontoDialog({
             <Button
               type="submit"
               variant="destructive"
-              disabled={submitting || confirm !== confirmWord}
+              disabled={submitting || !matchesConfirmWord(confirm, confirmWord)}
             >
               {submitting ? t.delSending : t.delSubmit}
             </Button>

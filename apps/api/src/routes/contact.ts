@@ -7,6 +7,7 @@ import { checkRateLimit } from "../lib/rate-limit";
 import { getClientIp, ipRateKey } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { isValidEmail } from "@roots/contracts";
 
 const log = childLogger("contact");
 
@@ -40,7 +41,9 @@ contact.post("/", async (c) => {
 
   const locale = resolveUiLocale(c, body.locale);
   const { name, email, subject, message } = body;
-  if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
+  if (
+    [name, email, subject, message].some((v) => typeof v !== "string" || !v.trim())
+  ) {
     return c.json({ error: uiError(locale, "allFieldsRequired") }, 400);
   }
 
@@ -53,8 +56,7 @@ contact.post("/", async (c) => {
     return c.json({ error: uiError(locale, "fieldTooLong") }, 400);
   }
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
+  if (!isValidEmail(email)) {
     return c.json({ error: uiError(locale, "invalidEmail") }, 400);
   }
 
@@ -93,12 +95,15 @@ contact.post("/", async (c) => {
     const safeEmail = escapeHtml(email);
     const safeSubject = escapeHtml(subject);
     const safeMessage = escapeHtml(message).replace(/\n/g, "<br />");
+    // Ämnesraden är ren text, inte HTML, och får inte innehålla radbrytningar.
+    const plainSubject = subject.replace(/\s+/g, " ").trim();
     const en = locale === "en";
     const result = await sender.sendEmail({
       to: recipientEmail,
+      replyTo: email.trim(),
       subject: en
-        ? `Contact form: ${safeSubject}`
-        : `Kontaktformulär: ${safeSubject}`,
+        ? `Contact form: ${plainSubject}`
+        : `Kontaktformulär: ${plainSubject}`,
       html: en
         ? `
         <h2>New message via the contact form</h2>

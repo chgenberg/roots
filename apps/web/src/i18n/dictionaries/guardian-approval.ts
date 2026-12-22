@@ -31,6 +31,9 @@ type GuardianApprovalCopy = {
   approvedBody: string;
   approvedBodyNoName: string;
   approvedChangeMind: string;
+  alreadyApprovedTitle: string;
+  alreadyApproved: string;
+  alreadyDeclined: string;
   declinedTitle: string;
   declinedBody: string;
   expiredTitle: string;
@@ -81,6 +84,11 @@ export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
     approvedBodyNoName: "Barnet kan nu dela sin butik med familj och vänner.",
     approvedChangeMind:
       "Ångrar du dig? Mejla hej@roots.nu så stänger vi kontot.",
+    alreadyApprovedTitle: "Kontot är redan godkänt",
+    alreadyApproved:
+      "Någon har redan svarat ja, så ditt nej gäller inte. Vill du stänga kontot? Mejla hej@roots.nu.",
+    alreadyDeclined:
+      "Kontot var redan nekat, så ditt godkännande gäller inte. Har det blivit fel? Mejla hej@roots.nu.",
     declinedTitle: "Kontot är stängt",
     declinedBody:
       "Du har nekat. Kontot är stängt och uppgifterna raderas.",
@@ -133,6 +141,11 @@ export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
       "Your child can now share their shop with family and friends.",
     approvedChangeMind:
       "Changed your mind? Email hej@roots.nu and we will close the account.",
+    alreadyApprovedTitle: "The account is already approved",
+    alreadyApproved:
+      "Someone has already said yes, so your no does not count. Want to close the account? Email hej@roots.nu.",
+    alreadyDeclined:
+      "The account was already declined, so your approval does not count. Is this a mistake? Email hej@roots.nu.",
     declinedTitle: "The account is closed",
     declinedBody:
       "You have declined. The account is closed and the details are deleted.",

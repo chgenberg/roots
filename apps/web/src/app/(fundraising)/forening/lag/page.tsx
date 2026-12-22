@@ -28,6 +28,7 @@ import {
   Loader2,
   Plus,
   Mail,
+  Pencil,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
@@ -91,7 +92,40 @@ export default function TeamsManagementPage() {
   // Lag som väntar på sin lagledare. Laget finns först när hen tagit emot inbjudan.
   const [pendingInvites, setPendingInvites] = useState(0);
 
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [savingName, setSavingName] = useState(false);
+
   const { toast } = useToast();
+
+  async function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    if (!renaming || savingName) return;
+    const name = renaming.name.trim();
+    if (name.length < 2) {
+      toast(t.teamNameMin, "error");
+      return;
+    }
+    setSavingName(true);
+    try {
+      const res = await apiFetch<{ name?: string; error?: string }>(
+        `/v1/association/teams/${renaming.id}`,
+        { method: "PATCH", body: { name, locale } }
+      );
+      if (!res.ok) {
+        toast(res.data?.error || pendingCopy.renameFailed, "error");
+        return;
+      }
+      const saved = res.data.name ?? name;
+      setTeams((list) => list.map((x) => (x.id === renaming.id ? { ...x, name: saved } : x)));
+      setRenaming(null);
+      setInvitesVersion((v) => v + 1);
+      toast(pendingCopy.renamed, "success");
+    } catch {
+      toast(c.networkError, "error");
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   async function loadData() {
     try {
@@ -298,8 +332,45 @@ export default function TeamsManagementPage() {
               <Card key={team.id}>
                 <CardContent className="p-5">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <h3 className="font-semibold">{team.name}</h3>
+                    <div className="min-w-0">
+                      {renaming?.id === team.id ? (
+                        <form onSubmit={saveName} className="flex flex-wrap items-center gap-2">
+                          <Input
+                            autoFocus
+                            aria-label={t.teamName}
+                            value={renaming.name}
+                            maxLength={255}
+                            onChange={(e) => setRenaming({ id: team.id, name: e.target.value })}
+                            className="h-9 w-48"
+                          />
+                          <Button type="submit" size="sm" disabled={savingName}>
+                            {savingName && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {c.save}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={savingName}
+                            onClick={() => setRenaming(null)}
+                          >
+                            {c.cancel}
+                          </Button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{team.name}</h3>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-9 w-9 shrink-0 p-0"
+                            onClick={() => setRenaming({ id: team.id, name: team.name })}
+                            aria-label={tFill(pendingCopy.rename, { team: team.name })}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                       <div className="mt-1 flex flex-wrap gap-2">
                         <Badge variant="secondary" className="text-xs">
                           {tFill(t.sellersCount, { n: team.memberCount })}

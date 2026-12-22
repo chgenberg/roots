@@ -8,6 +8,7 @@ import {
   customerOrderLines,
   payouts,
   teams,
+  organizations,
 } from "@roots/db/schema";
 import { countsAsRevenue, publicSellerName } from "@roots/contracts";
 import type { StripeSessionSnapshot } from "./stripe";
@@ -26,7 +27,14 @@ import { auditLog, requestContext } from "../audit";
 import { noteConductorEvent } from "../orchestrator/conductor-rules";
 import { issueOrderViewToken } from "../order-view-tokens";
 import { isEmailPaused } from "../orchestrator/probes";
-import { computeTeamSettlement, lockCampaignSettlement } from "../settlement/compute";
+import { stockholmDateIso } from "../date";
+import { localizeDemoOrgName, localizeDemoTeamName } from "../demo-i18n";
+import { upcomingDeliveryDate } from "../shop-availability";
+import {
+  computeTeamSettlement,
+  lockCampaignSettlement,
+  payoutReviewState,
+} from "../settlement/compute";
 import type { UiLocale } from "../ui-locale";
 
 /**
@@ -130,8 +138,9 @@ export async function sendOrderConfirmationIfNeeded(
       .where(eq(sellers.id, order.sellerId))
       .limit(1);
     const [team] = await db
-      .select({ name: teams.name })
+      .select({ name: teams.name, associationName: organizations.name })
       .from(teams)
+      .innerJoin(organizations, eq(teams.orgId, organizations.id))
       .where(eq(teams.id, order.teamId))
       .limit(1);
     const [campaign] = await db
@@ -159,8 +168,9 @@ export async function sendOrderConfirmationIfNeeded(
               }
             : null,
         sellerName: publicSellerName(seller?.displayName) || null,
-        teamName: team?.name ?? null,
-        deliveryDate: campaign?.deliveryDate ?? null,
+        teamName: team ? localizeDemoTeamName(locale, team.name) : null,
+        associationName: team ? localizeDemoOrgName(locale, team.associationName) : null,
+        deliveryDate: upcomingDeliveryDate(campaign?.deliveryDate, stockholmDateIso()),
         items: orderLines.map((l) => ({
           name: localizedProductName(locale, {
             slug: l.slug,
@@ -310,6 +320,7 @@ async function transitionToPaid(
           .set({ reviewRequiredAt: now })
           .where(eq(payouts.id, payout.id));
       }
+      const review = payoutReviewState(payout, current);
       return {
         paid: true as const,
         payout: {
@@ -319,7 +330,8 @@ async function transitionToPaid(
           paidTeamShareOre: payout.teamShareOre,
           correctTeamShareOre: current.teamShareOre,
           orderTeamShareOre: Math.max(0, current.teamShareOre - before.teamShareOre),
-          missingTeamShareOre: Math.max(0, current.teamShareOre - payout.teamShareOre),
+          missingTeamShareOre: review.outstandingUnderpaidOre,
+          overpaidTeamShareOre: review.outstandingOre,
         },
       };
     }
@@ -598,9 +610,9 @@ export async function markOrderPaidFromStripe(opts: {
 
 export async function markOrderFailedFromStripe(opts: {
   order: OrderRow;
-  snapshot: StripeSessionSnapshot;
+  snapshot: Pick<StripeSessionSnapshot, "sessionId">;
   source: StripePaymentSource;
-  reason: "stripe_expired" | "stripe_payment_failed";
+  reason: "stripe_expired" | "stripe_payment_failed" | "stripe_session_unknown";
   header: Header;
 }): Promise<"failed" | "already"> {
   const { order, snapshot, source, reason, header } = opts;

@@ -11,6 +11,7 @@ import {
   resolveCanonicalSiteUrl,
 } from "@roots/contracts";
 import { isDemoSession } from "../lib/session";
+import { PUBLIC_LINK_TOKEN } from "./calculator";
 import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
@@ -250,6 +251,10 @@ calculatorAdmin.delete("/:id", async (c) => {
   if (forbidden) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
   if (!link) return c.json({ error: uiError(locale, "linkNotFound") }, 404);
 
+  if (link.token === PUBLIC_LINK_TOKEN) {
+    return c.json({ error: uiError(locale, "publicCalculatorCannotBeDeleted") }, 409);
+  }
+
   try {
     await db
       .delete(calculatorLeads)
@@ -269,6 +274,9 @@ calculatorAdmin.get("/:id/leads", async (c) => {
   if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
   if (!SALES_ROLES.has(session.role)) {
     return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+  }
+  if (isDemoSession(session)) {
+    return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
   }
 
   const { link, forbidden } = await loadOwnedLink(session, c.req.param("id"));

@@ -38,10 +38,14 @@ export function AdminFeedbackClient() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function load() {
-    const { ok, data } = await apiFetch<{ threads?: Item[] }>("/v1/admin/feedback");
+    const { ok, data } = await apiFetch<{ threads?: Item[]; error?: string }>(
+      "/v1/admin/feedback"
+    );
     if (!ok) {
+      setError(data?.error || "Kunde inte hämta feedbacken.");
       setLoading(false);
       return;
     }
@@ -95,6 +99,10 @@ export function AdminFeedbackClient() {
 
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Laddar…</p>
+      ) : error ? (
+        <p className="mt-8 text-sm text-muted-foreground" role="alert">
+          {error}
+        </p>
       ) : items.length === 0 ? (
         <div className="mt-8 rounded-3xl bg-background p-10 text-center ring-1 ring-inset ring-border">
           <Inbox className="mx-auto h-8 w-8 text-muted-foreground" />

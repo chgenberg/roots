@@ -19,6 +19,7 @@ import {
   REVENUE_ORDER_STATUSES,
   countsAsRevenue,
   goodsNetOre,
+  normalizeName,
 } from "@roots/contracts";
 import { isDemoSession } from "../lib/session";
 import { requireSession } from "../lib/http-session";
@@ -32,16 +33,24 @@ import {
 import { childLogger } from "../lib/logger";
 import { stockholmDateIso } from "../lib/date";
 import { goodsSumSql } from "../lib/order-money";
+import { listedOrderSql } from "../lib/order-visibility";
+import { packagesByTeam } from "../lib/packages-by-team";
+import { sellerAccountClosed } from "../lib/seller-account";
 import { beginPayoutAdjustment } from "../lib/settlement/compute";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
 import { auditLog, requestContext } from "../lib/audit";
 import {
   guardianApprovalState,
   guardianInputError,
+  isGuardianApprovalPending,
+  isNewGuardianEmail,
   resendGuardianApproval,
   sellerGuardianStatus,
 } from "../lib/guardian-approval";
-import { guardianApprovalResendRateLimit } from "../lib/rate-limit";
+import {
+  guardianAddressChangeRateLimit,
+  guardianApprovalResendRateLimit,
+} from "../lib/rate-limit";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { localizedProductName } from "../lib/product-i18n";
 import {
@@ -206,6 +215,45 @@ async function packagesSold(scope: ReturnType<typeof and> | undefined): Promise<
   return Number(row?.qty ?? 0);
 }
 
+/**
+ * Ordertiden i svensk tid. Kolumnen lagrar UTC utan tidszon, så ett köp strax
+ * efter midnatt hade annars räknats på gårdagen.
+ */
+const createdAtStockholm = sql`((${customerOrders.createdAt} AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Stockholm')`;
+
+/** Vårdnadshavaren sa nej: laget och föreningen får inget om barnet. */
+function guardianDeclined(s: {
+  userRole: string;
+  guardianEmail: string | null;
+  guardianConsentAt: Date | null;
+  status: string;
+  deletedAt: Date | null;
+  scheduledDeletionAt: Date | null;
+}): boolean {
+  return (
+    sellerAccountClosed(s) &&
+    isGuardianApprovalPending({
+      role: s.userRole,
+      guardianEmail: s.guardianEmail,
+      guardianConsentAt: s.guardianConsentAt,
+    })
+  );
+}
+
+/** Ett raderat konto visas bara så länge dess beställningar finns i listorna. */
+const deletedWithoutOrders = (s: { deletedAt: Date | null }, hasOrders: boolean) =>
+  !!s.deletedAt && !hasOrders;
+
+/** Lagets eget mål för kampanjen, om föreningen har satt ett. */
+async function teamGoalFor(teamId: string, campaignId: string) {
+  const [goal] = await db
+    .select({ goalType: teamGoals.goalType, goalValue: teamGoals.goalValue })
+    .from(teamGoals)
+    .where(and(eq(teamGoals.teamId, teamId), eq(teamGoals.campaignId, campaignId)))
+    .limit(1);
+  return goal && goal.goalValue > 0 ? goal : null;
+}
+
 /** Tidigaste datum vi tar med i tidsserien. */
 function statsSince(): Date {
   const d = new Date();
@@ -218,14 +266,14 @@ function statsSince(): Date {
 async function dailySeries(scope: ReturnType<typeof and> | undefined) {
   const rows = await db
     .select({
-      day: sql<string>`to_char(date_trunc('day', ${customerOrders.createdAt}), 'YYYY-MM-DD')`,
+      day: sql<string>`to_char(${createdAtStockholm}, 'YYYY-MM-DD')`,
       salesOre: goodsSumSql,
       orders: sql<number>`COUNT(*)`,
     })
     .from(customerOrders)
     .where(and(scope, PAID_IN_STATS, gte(customerOrders.createdAt, statsSince())))
-    .groupBy(sql`date_trunc('day', ${customerOrders.createdAt})`)
-    .orderBy(sql`date_trunc('day', ${customerOrders.createdAt})`);
+    .groupBy(sql`to_char(${createdAtStockholm}, 'YYYY-MM-DD')`)
+    .orderBy(sql`to_char(${createdAtStockholm}, 'YYYY-MM-DD')`);
   return rows.map((r) => ({
     day: r.day,
     salesOre: Number(r.salesOre),
@@ -257,7 +305,7 @@ async function weekdaySeries(
   scope: ReturnType<typeof and> | undefined,
   locale: "sv" | "en" = "sv"
 ) {
-  const dowExpr = sql<number>`EXTRACT(DOW FROM ${customerOrders.createdAt})`;
+  const dowExpr = sql<number>`EXTRACT(DOW FROM ${createdAtStockholm})`;
   const rows = await db
     .select({
       dow: dowExpr,
@@ -317,13 +365,17 @@ dashboard.get("/association", async (c) => {
           guardianEmail: users.guardianEmail,
           guardianConsentAt: users.guardianConsentAt,
           scheduledDeletionAt: users.scheduledDeletionAt,
+          deletedAt: users.deletedAt,
+          status: sellers.status,
+          hasOrders: sql<boolean>`exists (select 1 from ${customerOrders} where ${customerOrders.sellerId} = ${sellers.id} and ${listedOrderSql})`,
         })
         .from(sellers)
         .innerJoin(teams, eq(sellers.teamId, teams.id))
         .innerJoin(users, eq(sellers.userId, users.id))
         .where(eq(teams.orgId, orgId))
-    ).map(({ userRole, guardianEmail, guardianConsentAt, scheduledDeletionAt, ...s }) => ({
+    ).filter((s) => !guardianDeclined(s) && !deletedWithoutOrders(s, s.hasOrders)).map(({ userRole, guardianEmail, guardianConsentAt, scheduledDeletionAt, deletedAt, status, hasOrders: _hasOrders, ...s }) => ({
       ...s,
+      accountClosed: sellerAccountClosed({ status, deletedAt, scheduledDeletionAt }),
       guardianApproval: guardianApprovalState({
         role: userRole,
         guardianEmail,
@@ -361,7 +413,7 @@ dashboard.get("/association", async (c) => {
     const recentOrders = await db
       .select()
       .from(customerOrders)
-      .where(eq(customerOrders.orgId, orgId))
+      .where(and(eq(customerOrders.orgId, orgId), listedOrderSql))
       .orderBy(desc(customerOrders.createdAt))
       .limit(10);
 
@@ -386,7 +438,7 @@ dashboard.get("/association", async (c) => {
           // `teams.memberCount`. Den kolumnen ökas vid registrering men
           // minskas aldrig, så den drev iväg: dashboarden visade "Säljare 3"
           // i KPI:n (riktiga rader) och "5 säljare" på lagraden (räknaren).
-          memberCount: sellerList.filter((s) => s.teamId === t.id).length,
+          memberCount: sellerList.filter((s) => s.teamId === t.id && !s.accountClosed).length,
           leaderId: t.leaderId,
           totalSalesOre: Number(sales?.total || 0),
           orderCount: Number(sales?.count || 0),
@@ -578,6 +630,9 @@ dashboard.get("/team/:teamId", async (c) => {
     if (!hasAccess) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
+    if (isDemoSession(session) && session.role === "INTERNAL_ADMIN") {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+    }
     const seesBuyerContact =
       session.role === "INTERNAL_ADMIN" || session.role === "ASSOCIATION_ADMIN";
 
@@ -588,6 +643,7 @@ dashboard.get("/team/:teamId", async (c) => {
         guardianEmail: users.guardianEmail,
         guardianConsentAt: users.guardianConsentAt,
         scheduledDeletionAt: users.scheduledDeletionAt,
+        deletedAt: users.deletedAt,
       })
       .from(sellers)
       .innerJoin(users, eq(sellers.userId, users.id))
@@ -611,7 +667,7 @@ dashboard.get("/team/:teamId", async (c) => {
     const orders = await db
       .select()
       .from(customerOrders)
-      .where(eq(customerOrders.teamId, teamId))
+      .where(and(eq(customerOrders.teamId, teamId), listedOrderSql))
       .orderBy(desc(customerOrders.createdAt));
 
     const totalSales = salesBySeller.reduce((s, r) => s + Number(r.total), 0);
@@ -641,8 +697,11 @@ dashboard.get("/team/:teamId", async (c) => {
 
     const marginPercent = LOCKED_MARGIN_PERCENT;
     const teamEarningsOre = Math.round(totalSales * (marginPercent / 100));
-    const goalOre = campaign?.goalType === "AMOUNT" && campaign?.goalValue ? campaign.goalValue * 100 : undefined;
-    const goalPackages = campaign?.goalType === "PACKAGES" && campaign?.goalValue ? campaign.goalValue : undefined;
+    // Delmålen gäller laget. Utan eget mål räknas inget "halvvägs" mot hela
+    // föreningens.
+    const teamGoal = campaign ? await teamGoalFor(teamId, campaign.id) : null;
+    const goalOre = teamGoal?.goalType === "AMOUNT" ? teamGoal.goalValue * 100 : undefined;
+    const goalPackages = teamGoal?.goalType === "PACKAGES" ? teamGoal.goalValue : undefined;
     const achieved = getAchievedMilestones(
       totalSales,
       totalPackages,
@@ -665,6 +724,7 @@ dashboard.get("/team/:teamId", async (c) => {
     return c.json({
       team: {
         ...team,
+        ...(isDemoSession(session) ? { inviteToken: null } : {}),
         name: localizeDemoTeamName(locale, team.name),
       },
       campaign: campaign
@@ -676,7 +736,9 @@ dashboard.get("/team/:teamId", async (c) => {
             marginPercent: LOCKED_MARGIN_PERCENT,
           }
         : null,
-      sellers: sellerList.map((s) => {
+      sellers: sellerList.filter(
+        (s) => !guardianDeclined(s) && !deletedWithoutOrders(s, orders.some((o) => o.sellerId === s.id))
+      ).map((s) => {
         const sales = salesBySeller.find((ss) => ss.sellerId === s.id);
         const sellerSalesOre = Number(sales?.total || 0);
         return {
@@ -690,6 +752,7 @@ dashboard.get("/team/:teamId", async (c) => {
           // Sprint E12: surface status so /lag/saljare can show paused
           // sellers separately and hide them from the live ranking.
           status: s.status,
+          accountClosed: sellerAccountClosed(s),
           // Bara läget, aldrig vårdnadshavarens adress.
           guardianApproval: guardianApprovalState({
             role: s.userRole,
@@ -945,7 +1008,7 @@ dashboard.get("/team/:teamId/invite-token", async (c) => {
     return c.json({
       teamId: team.id,
       hasInviteToken: Boolean(team.inviteToken),
-      inviteToken: team.inviteToken || null,
+      inviteToken: isDemoSession(session) ? null : team.inviteToken || null,
       expiresAt: team.inviteTokenExpiresAt?.toISOString() ?? null,
       maxUses: team.inviteTokenMaxUses,
       useCount: team.inviteTokenUseCount,
@@ -1137,7 +1200,7 @@ dashboard.get("/seller", async (c) => {
     const orders = await db
       .select()
       .from(customerOrders)
-      .where(eq(customerOrders.sellerId, seller.id))
+      .where(and(eq(customerOrders.sellerId, seller.id), listedOrderSql))
       .orderBy(desc(customerOrders.createdAt));
 
     const totalSalesOre = Number(salesResult[0]?.total || 0);
@@ -1265,7 +1328,7 @@ dashboard.post("/seller/guardian-approval/resend", async (c) => {
   locale = resolveUiLocale(c, body.locale);
 
   const guardianName =
-    typeof body.guardianName === "string" ? body.guardianName.trim() : undefined;
+    typeof body.guardianName === "string" ? normalizeName(body.guardianName) : undefined;
   const guardianEmail =
     typeof body.guardianEmail === "string"
       ? body.guardianEmail.toLowerCase().trim()
@@ -1280,10 +1343,17 @@ dashboard.post("/seller/guardian-approval/resend", async (c) => {
     if (status?.status !== "PENDING") {
       return c.json({ error: "notPending" }, 409);
     }
-    const rl = await guardianApprovalResendRateLimit(session.userId);
+    const newAddress =
+      guardianEmail !== undefined && (await isNewGuardianEmail(session.userId, guardianEmail));
+    const rl = newAddress
+      ? await guardianAddressChangeRateLimit(session.userId)
+      : await guardianApprovalResendRateLimit(session.userId);
     if (!rl.allowed) {
       c.header("Retry-After", String(rl.resetInSeconds));
-      return c.json({ error: "tooManyRequests" }, 429);
+      return c.json(
+        { error: newAddress ? "tooManyAddressChanges" : "tooManyRequests" },
+        429
+      );
     }
     const result = await resendGuardianApproval({
       userId: session.userId,
@@ -1383,6 +1453,9 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
 
     if (!isOwner && !isInternalAdmin && !isTeamLeader && !isAssocAdmin) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    if (isDemoSession(session) && isInternalAdmin) {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
     }
     const seesBuyerContact = isInternalAdmin || isAssocAdmin;
 
@@ -2225,6 +2298,9 @@ dashboard.get("/team/:teamId/stats", async (c) => {
       (session.role === "ASSOCIATION_ADMIN" && session.orgId === team.orgId) ||
       (session.role === "TEAM_LEADER" && team.leaderId === session.userId);
     if (!hasAccess) return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    if (isDemoSession(session) && session.role === "INTERNAL_ADMIN") {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+    }
 
     const scope = and(eq(customerOrders.teamId, teamId));
     const [daily, payments, weekday] = await Promise.all([
@@ -2251,16 +2327,21 @@ dashboard.get("/team/:teamId/stats", async (c) => {
       .from(campaigns)
       .where(eq(campaigns.id, team.campaignId))
       .limit(1);
-    let goalOre = 0;
-    if (campaign?.goalType === "AMOUNT" && campaign?.goalValue) {
-      goalOre = campaign.goalValue * 100;
-    } else {
-      const tg = await db
-        .select({ g: sql<number>`COALESCE(SUM(${teamGoals.goalValue}), 0)` })
-        .from(teamGoals)
-        .where(eq(teamGoals.teamId, teamId));
-      goalOre = Number(tg[0]?.g ?? 0) * 100;
-    }
+    // Lagets eget mål går före. Föreningens används bara när laget saknar ett,
+    // och vyn säger då att det är föreningens. Ett paketmål skickas för sig,
+    // i paket, och ger inget kronmål.
+    const teamGoal = campaign ? await teamGoalFor(teamId, campaign.id) : null;
+    const goal = teamGoal ?? (campaign?.goalValue ? campaign : null);
+    const goalSource = teamGoal ? "team" : goal ? "campaign" : null;
+    const goalOre = goal?.goalType === "AMOUNT" ? goal.goalValue * 100 : 0;
+    const packageGoal =
+      campaign && goal?.goalType === "PACKAGES"
+        ? {
+            goal: goal.goalValue,
+            current:
+              (await packagesByTeam([campaign.id])).find((r) => r.teamId === teamId)?.c ?? 0,
+          }
+        : null;
 
     const totalsRow = await db
       .select({
@@ -2284,6 +2365,8 @@ dashboard.get("/team/:teamId/stats", async (c) => {
         orders: Number(s.orders),
       })),
       goalOre,
+      goalSource,
+      packageGoal,
       currentOre: salesOre,
       totals: {
         salesOre,
@@ -2354,6 +2437,7 @@ dashboard.get("/seller/stats", async (c) => {
       .select({
         sales: goodsSumSql,
         orders: sql<number>`COUNT(*)`,
+        partlyRefunded: sql<number>`COUNT(*) FILTER (WHERE ${customerOrders.refundedOre} > 0)`,
       })
       .from(customerOrders)
       .where(and(eq(customerOrders.sellerId, seller.id), PAID_IN_STATS));
@@ -2377,6 +2461,9 @@ dashboard.get("/seller/stats", async (c) => {
         units: Number(p.units),
       })),
       goalOre,
+      // En delåterbetalning går inte att knyta till en viss vara, så
+      // topplistan visar det sålda före den. Vyn säger det.
+      hasPartialRefunds: Number(totalsRow[0]?.partlyRefunded ?? 0) > 0,
       currentOre: salesOre,
       totals: {
         salesOre,

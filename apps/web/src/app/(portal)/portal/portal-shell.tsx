@@ -43,6 +43,7 @@ import {
 } from "@/lib/portal-context";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
+import { LoadError } from "@/components/load-error";
 import NotificationBell from "@/components/notification-bell";
 import { MfaSection } from "@/components/mfa-section";
 import { Card, CardContent } from "@/components/ui/card";
@@ -71,7 +72,6 @@ function buildClubNav(t: (typeof portalDict)[Locale]): NavItem[] {
     { href: "/portal/bestallningar", label: t.navOrders, icon: ShoppingCart },
     { href: "/portal/fakturor", label: t.navInvoices, icon: FileText },
     { href: "/portal/medlemmar", label: t.navMembers, icon: Users },
-    { href: "/portal/intakter", label: t.navRevenue, icon: BarChart3 },
     { href: "/portal/produkter", label: t.navProducts, icon: Package },
     { href: "/portal/ai", label: t.navAi, icon: MessageCircle },
     { href: "/portal/installningar", label: t.navSettings, icon: Settings },
@@ -114,7 +114,6 @@ function buildAdminNav(t: (typeof portalDict)[Locale]): NavSections {
     more: [
       { href: "/portal/feedback", label: t.navFeedback, icon: Inbox },
       { href: "/portal/saljare", label: t.navSellers, icon: Users },
-      { href: "/portal/bestallningar", label: t.navOrders, icon: ShoppingCart },
       { href: "/portal/trafik", label: t.navTraffic, icon: Radio },
       { href: "/portal/system", label: t.navSystem, icon: Activity },
       { href: "/portal/audit-log", label: t.navAuditLog, icon: ShieldCheck },
@@ -154,7 +153,12 @@ function getNavSections(role: string, t: (typeof portalDict)[Locale]): NavSectio
       more: [],
     };
   }
-  if (role === "SALES_ADMIN") return { main: buildSalesNav(t), more: [] };
+  if (role === "SALES_ADMIN") {
+    const main = buildSalesNav(t);
+    // Säljarnas resultat, direkt efter Lead-mejl.
+    main.splice(4, 0, { href: "/portal/saljare", label: t.navSellers, icon: Users });
+    return { main, more: [] };
+  }
   return buildAdminNav(t);
 }
 
@@ -162,7 +166,8 @@ const NO_NAV: NavSections = { main: [], more: [] };
 
 function getRoleLabel(role: string, t: (typeof portalDict)[Locale]) {
   if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER") return t.roleClub;
-  if (role === "SALES_REP" || role === "SALES_ADMIN") return t.roleSeller;
+  if (role === "SALES_REP") return t.roleSeller;
+  if (role === "SALES_ADMIN") return t.roleSalesAdmin;
   return t.roleAdmin;
 }
 
@@ -200,6 +205,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const c = appCommon[locale];
   const [user, setUser] = useState<PortalUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
@@ -214,7 +220,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     rootsFetch(`${API_URL}/v1/auth/me`, {
       signal: controller.signal,
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status >= 500) throw new Error("unavailable");
+        return r.json();
+      })
       .then((data) => {
         if (cancelled) return;
         if (!data.user) {
@@ -225,7 +234,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       })
       .catch((err) => {
         if (cancelled || (err as Error)?.name === "AbortError") return;
-        router.replace(href("/login"));
+        // Ett avbrott är ingen utloggning.
+        setUnavailable(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -291,7 +301,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) return null;
+  if (!user) {
+    return unavailable ? <LoadError message={c.serviceUnavailable} /> : null;
+  }
 
   const roleLabel = getRoleLabel(user.role, t);
 
@@ -310,11 +322,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           ref={sidebarRef as React.RefObject<HTMLElement>}
           inert={!sidebarOpen && !isDesktop}
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-background transition-transform duration-200 lg:static lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 flex w-72 flex-col lg:w-64 border-r border-border bg-background transition-transform duration-200 lg:static lg:translate-x-0",
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
-          <div className="flex h-16 items-center gap-2 border-b border-border px-4">
+          <div className="flex h-16 items-center gap-2 border-b border-border px-3 lg:px-4">
             <LocaleLink
               href="/"
               aria-label={c.homeAria}
@@ -337,7 +349,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="ml-1 rounded-lg p-1 text-muted-foreground hover:text-foreground lg:hidden"
+                className="rounded-lg p-1 text-muted-foreground hover:text-foreground lg:hidden"
                 aria-label={c.closeMenu}
               >
                 <X className="h-5 w-5" />

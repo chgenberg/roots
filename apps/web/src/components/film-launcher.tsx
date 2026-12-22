@@ -35,16 +35,11 @@ export function FilmLauncher() {
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<Format>("landscape");
 
-  function show() {
-    setFormat(pickFormat());
-    setOpen(true);
-  }
-
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
-      <button
-        type="button"
-        onClick={show}
+      {/* Trigger, så att fokus går tillbaka till fliken när filmen stängs. */}
+      <DialogPrimitive.Trigger
+        onClick={() => setFormat(pickFormat())}
         aria-label={t.tabLabel}
         className={cn(
           "group fixed right-0 top-[58%] z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-xl",
@@ -64,7 +59,7 @@ export function FilmLauncher() {
         >
           {t.tab}
         </span>
-      </button>
+      </DialogPrimitive.Trigger>
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
@@ -79,13 +74,14 @@ export function FilmLauncher() {
         >
           <DialogPrimitive.Title className="sr-only">{t.title}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">{t.description}</DialogPrimitive.Description>
-          <FilmPlayer format={format} locale={locale} />
+          {/* Först i koden, så att den får fokus före videons egna knappar. */}
           <DialogPrimitive.Close
             className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label={t.close}
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </DialogPrimitive.Close>
+          <FilmPlayer format={format} locale={locale} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

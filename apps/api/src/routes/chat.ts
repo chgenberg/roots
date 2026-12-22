@@ -16,9 +16,9 @@
  */
 
 import { Hono } from "hono";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@roots/db";
-import { teamMessages, teams, sellers } from "@roots/db/schema";
+import { teamMessages, teams, sellers, users } from "@roots/db/schema";
 import { isDemoSession } from "../lib/session";
 import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
@@ -45,7 +45,7 @@ function leaderHasTeamAccess(
 
 /* --------------------------- SÄLJAR-VYN ---------------------------- */
 
-/** Säljarens egen tråd + broadcasts, äldst först. */
+/** Säljarens egen tråd + broadcasts: de senaste, äldst först. */
 chat.get("/seller", async (c) => {
   const session = await requireSession(c);
   let locale = resolveUiLocale(c);
@@ -71,8 +71,9 @@ chat.get("/seller", async (c) => {
           )
         )
       )
-      .orderBy(asc(teamMessages.createdAt))
+      .orderBy(desc(teamMessages.createdAt))
       .limit(PAGE);
+    msgs.reverse();
 
     return c.json({
       sellerId: seller.id,
@@ -210,6 +211,9 @@ chat.get("/team/:teamId/threads", async (c) => {
     if (!leaderHasTeamAccess(session, team)) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
+    if (isDemoSession(session) && session.role === "INTERNAL_ADMIN") {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+    }
 
     const sellerList = await db
       .select({
@@ -217,7 +221,15 @@ chat.get("/team/:teamId/threads", async (c) => {
         displayName: sellers.displayName,
       })
       .from(sellers)
-      .where(eq(sellers.teamId, teamId));
+      .innerJoin(users, eq(sellers.userId, users.id))
+      .where(
+        and(
+          eq(sellers.teamId, teamId),
+          // Raderade och av vårdnadshavaren nekade konton går inte att nå.
+          isNull(users.deletedAt),
+          or(ne(sellers.status, "INACTIVE"), isNull(users.scheduledDeletionAt))
+        )
+      );
 
     // Oläst per säljar-tråd (meddelanden från säljaren som ledaren ej läst).
     const unreadRows = await db
@@ -273,6 +285,9 @@ chat.get("/team/:teamId/seller/:sellerId", async (c) => {
     if (!leaderHasTeamAccess(session, team)) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
     }
+    if (isDemoSession(session) && session.role === "INTERNAL_ADMIN") {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
+    }
 
     const msgs = await db
       .select()
@@ -280,11 +295,15 @@ chat.get("/team/:teamId/seller/:sellerId", async (c) => {
       .where(
         and(
           eq(teamMessages.teamId, teamId),
-          eq(teamMessages.recipientSellerId, sellerId)
+          or(
+            eq(teamMessages.recipientSellerId, sellerId),
+            isNull(teamMessages.recipientSellerId)
+          )
         )
       )
-      .orderBy(asc(teamMessages.createdAt))
+      .orderBy(desc(teamMessages.createdAt))
       .limit(PAGE);
+    msgs.reverse();
 
     return c.json({
       teamId,
@@ -293,7 +312,7 @@ chat.get("/team/:teamId/seller/:sellerId", async (c) => {
         id: m.id,
         body: m.body,
         fromMe: m.senderUserId === session.userId,
-        isBroadcast: false,
+        isBroadcast: m.recipientSellerId === null,
         readAt: m.readAt,
         createdAt: m.createdAt,
       })),
@@ -414,6 +433,9 @@ chat.post("/team/:teamId/read", async (c) => {
     if (!team) return c.json({ error: uiError(locale, "teamNotFoundShort") }, 404);
     if (!leaderHasTeamAccess(session, team)) {
       return c.json({ error: uiError(locale, "permissionDenied") }, 403);
+    }
+    if (isDemoSession(session) && session.role === "INTERNAL_ADMIN") {
+      return c.json({ error: uiError(locale, "demoNoAccess") }, 403);
     }
 
     await db

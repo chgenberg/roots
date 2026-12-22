@@ -155,8 +155,8 @@ export function SenderForm({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Den nya avsändaren får Niclas text som mall. Du kan ändra den efteråt, t.ex. raden om
-            Folkspel.
+            Den nya avsändaren får Roots färdiga mall. Namn, titel, telefon och e-post härifrån fylls
+            i automatiskt i mejlen. Du kan ändra ämnesraden och mejltexten efteråt.
           </p>
         )}
 

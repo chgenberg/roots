@@ -7,8 +7,8 @@
  * (marketing) so the page is reachable both pre- and post-login
  * without forcing a redirect. The FAQ sections are tagged by role,
  * and when the user is logged in we surface the relevant section
- * first — but everything is visible to every visitor so support
- * doesn't have to maintain N portals.
+ * first. Internal, sales and club sections are shown only to those
+ * roles (see `lib/help-sections.ts`).
  *
  * Contact form posts to the existing `POST /v1/contact` (used by the
  * marketing kontakt-page). No new backend route was added.
@@ -40,6 +40,8 @@ import { apiFetch, rootsFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
 import { pages } from "@/i18n/dictionaries/pages";
 import { portalShared } from "@/i18n/dictionaries/portal-pages";
+import { LEGAL_IDENTITY } from "@/lib/legal-identity";
+import { helpSectionsFor } from "@/lib/help-sections";
 
 const API_URL = getBrowserApiBase();
 
@@ -139,11 +141,10 @@ export default function HelpPage() {
     [t.sections]
   );
 
-  const orderedSections = useMemo(() => {
-    const own = sections.filter((s) => s.roles.includes(role));
-    const rest = sections.filter((s) => !s.roles.includes(role));
-    return [...own, ...rest];
-  }, [sections, role]);
+  const orderedSections = useMemo(
+    () => helpSectionsFor(sections, role),
+    [sections, role]
+  );
 
   async function handleContactSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -352,7 +353,7 @@ export default function HelpPage() {
                   required
                   rows={5}
                   maxLength={5000}
-                  className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm max-sm:text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   {interpolate(t.contactForm.charCount, {
@@ -387,6 +388,12 @@ export default function HelpPage() {
               <Phone className="mt-0.5 h-4 w-4 text-muted-foreground" />
               <div>
                 <p className="font-medium">{t.phoneLabel}</p>
+                <a
+                  href={`tel:${LEGAL_IDENTITY.contact.phoneE164}`}
+                  className="text-brand-700 hover:underline"
+                >
+                  {LEGAL_IDENTITY.contact.phone}
+                </a>
                 <p className="text-muted-foreground">{t.phoneHours}</p>
               </div>
             </div>

@@ -53,7 +53,7 @@ export const calculator = new Hono();
  * sentinel-länk med ett fast token. Då dyker de upp i exakt samma
  * notisfeed och admin-lista som vanliga kalkyl-leads, utan migration.
  */
-const PUBLIC_LINK_TOKEN = "webbplats-publik";
+export const PUBLIC_LINK_TOKEN = "webbplats-publik";
 /** Canonical DB label for the public website calculator sentinel link. */
 const PUBLIC_LINK_NAME_SV = "Öppen kalkylator (webbplatsen)";
 const PUBLIC_LINK_NAME_EN = "Open calculator (website)";
@@ -68,20 +68,14 @@ function displayPublicLinkName(
   return stored;
 }
 
-let cachedPublicLinkId: string | null = null;
-
+// Läses varje gång: ett sparat id blir fel om raden byts ut under drift.
 async function getOrCreatePublicLink(): Promise<{ id: string } | null> {
-  if (cachedPublicLinkId) return { id: cachedPublicLinkId };
-
   const [existing] = await db
     .select({ id: calculatorLinks.id })
     .from(calculatorLinks)
     .where(eq(calculatorLinks.token, PUBLIC_LINK_TOKEN))
     .limit(1);
-  if (existing) {
-    cachedPublicLinkId = existing.id;
-    return existing;
-  }
+  if (existing) return existing;
 
   // Ägs av tidigaste interna/sälj-användaren så admins ser leadsen.
   const [owner] = await db
@@ -103,10 +97,7 @@ async function getOrCreatePublicLink(): Promise<{ id: string } | null> {
       })
       .onConflictDoNothing({ target: calculatorLinks.token })
       .returning({ id: calculatorLinks.id });
-    if (created) {
-      cachedPublicLinkId = created.id;
-      return created;
-    }
+    if (created) return created;
   } catch (err) {
     log.warn({ err }, "public calculator link create raced");
   }
@@ -117,7 +108,6 @@ async function getOrCreatePublicLink(): Promise<{ id: string } | null> {
     .from(calculatorLinks)
     .where(eq(calculatorLinks.token, PUBLIC_LINK_TOKEN))
     .limit(1);
-  if (row) cachedPublicLinkId = row.id;
   return row ?? null;
 }
 

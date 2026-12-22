@@ -101,7 +101,7 @@ export const guideDefinitions: GuideDefinition[] = [
     sv: {
       title: "Föreningsförsäljning med premiumprodukter för vardagen",
       description:
-        "Föreningsförsäljning har länge hjälpt svenska föreningar att förverkliga sina mål. Roots bygger vidare på den traditionen med hår- och kroppsvård, enkel digital försäljning och möjlighet till återkommande intäkter.",
+        "Föreningsförsäljning har länge hjälpt svenska föreningar att förverkliga sina mål. Roots bygger vidare på den traditionen med hår- och kroppsvård och enkel digital försäljning.",
       sections: [
         {
           heading: "Föreningsförsäljning i korthet",
@@ -116,7 +116,7 @@ export const guideDefinitions: GuideDefinition[] = [
           paragraphs: [
             "Schampo, conditioner och body wash finns redan på många människors inköpslista. När föreningen erbjuder [Roots Schampoo](/produkter/shampoo), [Roots Conditioner](/produkter/conditioner) och [Roots Body Wash](/produkter/body-wash) får kunden möjlighet att kombinera ett vardagsinköp med ett stöd till föreningslivet.",
             "Bakom produkterna finns lång erfarenhet och kunskap inom hår- och hudvård. För oss handlar premium om genomtänkta produkter som kunden uppskattar och gärna väljer igen.",
-            "Just återköpet är en viktig del av Roots. När produkterna blir en del av kundens vardag kan stödet till föreningen fortsätta även efter den första försäljningsperioden. Det skapar möjlighet till en relation som håller över tid och ger återkommande intäkter.",
+            "Just återköpet är en viktig del av Roots. När produkterna blir en del av kundens vardag kan samma kunder handla igen nästa gång ni säljer. Det skapar möjlighet till en relation som håller över tid.",
           ],
         },
         {
@@ -167,7 +167,7 @@ export const guideDefinitions: GuideDefinition[] = [
     en: {
       title: "Club fundraising with premium products for everyday life",
       description:
-        "Club fundraising has long helped Swedish clubs reach their goals. Roots builds on that tradition with hair and body care, simple digital selling and the chance of recurring income.",
+        "Club fundraising has long helped Swedish clubs reach their goals. Roots builds on that tradition with hair and body care and simple digital selling.",
       sections: [
         {
           heading: "Club fundraising in brief",
@@ -182,7 +182,7 @@ export const guideDefinitions: GuideDefinition[] = [
           paragraphs: [
             "Shampoo, conditioner and body wash are already on many people's shopping lists. When the club offers [Roots Schampoo](/produkter/shampoo), [Roots Conditioner](/produkter/conditioner) and [Roots Body Wash](/produkter/body-wash), the customer can combine an everyday purchase with support for club life.",
             "Behind the products lies long experience and knowledge of hair and skin care. To us, premium means well-thought-out products that customers appreciate and happily choose again.",
-            "Repeat purchases are an important part of Roots. When the products become part of the customer's everyday life, the support for the club can continue beyond the first sales period. That creates the chance of a relationship that lasts and brings recurring income.",
+            "Repeat purchases are an important part of Roots. When the products become part of the customer's everyday life, the same customers can buy again the next time you sell. That creates the chance of a relationship that lasts.",
           ],
         },
         {
@@ -258,7 +258,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "1. Föreningen ansluter",
           paragraphs: [
             "En ansvarig i klubben registrerar föreningen och får tillgång till portalen. Där sätts grundläggande uppgifter, lagstruktur och mål. Ingen startavgift krävs för att komma igång — ni aktiverar försäljningen när ni är redo.",
-            "Vill ni hellre få en genomgång först? Använd [kontakt med demo-intent](/kontakt?intent=demo) så visar vi flödet live.",
+            "Vill ni hellre få en genomgång först? [Boka en demo via kontaktformuläret](/kontakt?intent=demo) så visar vi flödet live.",
           ],
         },
         {

@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
-import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@roots/db";
 import { outreachLeads, outreachSenders, users } from "@roots/db/schema";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
@@ -75,6 +75,8 @@ async function guard(c: Context): Promise<Guard> {
   }
   return { ok: true, session };
 }
+
+const DEMO_DENIED = "Demokontot visar bara antal, inga namn eller adresser.";
 
 function canSee(session: SessionData, sender: Sender): boolean {
   return MANAGER_ROLES.has(session.role) || sender.userId === session.userId;
@@ -186,13 +188,24 @@ outreach.get("/senders", async (c) => {
         .groupBy(outreachLeads.senderId, outreachLeads.status)
     : [];
   const today = await Promise.all(senders.map((s) => sentToday(s.id)));
+  const everSent = senders.length
+    ? await db
+        .select({ senderId: outreachLeads.senderId, n: count() })
+        .from(outreachLeads)
+        .where(and(inArray(outreachLeads.senderId, senders.map((s) => s.id)), isNotNull(outreachLeads.sentAt)))
+        .groupBy(outreachLeads.senderId)
+    : [];
+  const demo = isDemoSession(g.session);
   return c.json({
     emailEnabled: emailEnabled(),
     canManage: MANAGER_ROLES.has(g.session.role),
     statusLabels: STATUS_LABELS,
     senders: senders.map((s, i) => ({
       ...serializeSender(s),
+      ...(demo ? { name: `Avsändare ${i + 1}`, email: "", phone: null, userId: null } : {}),
       sentToday: today[i],
+      // Ett nej kan sparas före utskicket, så status räcker inte för att räkna skickade.
+      sentTotal: everSent.find((r) => r.senderId === s.id)?.n ?? 0,
       counts: Object.fromEntries(counts.filter((r) => r.senderId === s.id).map((r) => [r.status, r.n])),
     })),
   });
@@ -315,13 +328,16 @@ outreach.patch("/senders/:id", async (c) => {
 outreach.get("/senders/:id/leads", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
+  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
 
+  const onlyOpened = c.req.query("opened") === "1";
   const status = c.req.query("status");
   const q = (c.req.query("q") ?? "").trim().slice(0, 80);
   const conds = [eq(outreachLeads.senderId, sender.id)];
   if (status && STATUS_LABELS[status]) conds.push(eq(outreachLeads.status, status));
+  if (onlyOpened) conds.push(gt(outreachLeads.proposalOpenCount, 0));
   if (q) {
     const pattern = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
     conds.push(
@@ -336,11 +352,35 @@ outreach.get("/senders/:id/leads", async (c) => {
     .select()
     .from(outreachLeads)
     .where(and(...conds))
-    .orderBy(sql`${outreachLeads.memberCount} is null`, desc(outreachLeads.updatedAt), asc(outreachLeads.orgName))
+    .orderBy(
+      ...(onlyOpened
+        ? [desc(outreachLeads.proposalOpenedAt)]
+        : [sql`${outreachLeads.memberCount} is null`, desc(outreachLeads.updatedAt), asc(outreachLeads.orgName)])
+    )
     .limit(500);
   const [total] = await db.select({ n: count() }).from(outreachLeads).where(and(...conds));
-  return c.json({ leads: rows.map((l) => serializeLead(sender, l)), total: total?.n ?? 0 });
+  // Gäller hela avsändarens lista, oavsett filter och sökning.
+  const [opened] = await db
+    .select({ n: count() })
+    .from(outreachLeads)
+    .where(and(eq(outreachLeads.senderId, sender.id), gt(outreachLeads.proposalOpenCount, 0)));
+  return c.json({ leads: rows.map((l) => serializeLead(sender, l)), total: total?.n ?? 0, opened: opened?.n ?? 0 });
 });
+
+/** Adresser som tackat nej, oavsett vilken avsändare de sa det till. */
+async function declinedEmails(emails: string[]): Promise<Set<string>> {
+  if (emails.length === 0) return new Set();
+  const rows = await db
+    .select({ email: sql<string>`lower(${outreachLeads.email})` })
+    .from(outreachLeads)
+    .where(
+      and(
+        eq(outreachLeads.status, "declined"),
+        inArray(sql`lower(${outreachLeads.email})`, emails.map((e) => e.toLowerCase()))
+      )
+    );
+  return new Set(rows.map((r) => r.email));
+}
 
 const ImportSchema = z.object({
   fileBase64: z.string().min(10).max(14_000_000),
@@ -382,8 +422,13 @@ outreach.post("/senders/:id/import", async (c) => {
 
   let created = 0;
   let updated = 0;
+  let skippedDeclined = 0;
   for (let i = 0; i < result.leads.length; i += 500) {
-    const chunk = result.leads.slice(i, i + 500);
+    const all = result.leads.slice(i, i + 500);
+    const declined = await declinedEmails(all.map((l) => l.email));
+    const chunk = all.filter((l) => !declined.has(l.email.toLowerCase()));
+    skippedDeclined += all.length - chunk.length;
+    if (chunk.length === 0) continue;
     const rows = await db
       .insert(outreachLeads)
       .values(chunk.map((l) => ({ ...l, senderId: sender.id, token: newToken() })))
@@ -408,7 +453,8 @@ outreach.post("/senders/:id/import", async (c) => {
   return c.json({
     created,
     updated,
-    unchanged: result.leads.length - created - updated,
+    unchanged: result.leads.length - created - updated - skippedDeclined,
+    skippedDeclined,
     skippedNoEmail: result.skippedNoEmail,
     skippedNoName: result.skippedNoName,
     duplicatesInFile: result.duplicatesInFile,
@@ -444,10 +490,38 @@ outreach.patch("/leads/:id", async (c) => {
   if (contentChanged && locked) {
     return c.json({ error: "Mejlet är redan skickat och kan inte ändras" }, 409);
   }
-  if (patch.status === "draft" && found.lead.status !== "approved" && found.lead.status !== "failed") {
+  // Ett nej kan komma per telefon före utskicket, och ett felklick går att ångra då.
+  const unsentDeclined = found.lead.status === "declined" && !found.lead.sentAt;
+  if (patch.status === "draft" && found.lead.status !== "approved" && found.lead.status !== "failed" && !unsentDeclined) {
     return c.json({ error: "Bara godkända eller misslyckade mejl kan göras om till utkast" }, 409);
   }
-  if (patch.status && patch.status !== "draft" && !found.lead.sentAt) {
+  // Nejet stoppade adressen hos alla avsändare. Att ångra det släpper den hos
+  // alla, så det får inte ta bort ett nej som någon annan har fått.
+  const undoesDecline = patch.status === "draft" && unsentDeclined;
+  if (undoesDecline) {
+    const sameAddress = await db
+      .select({
+        senderId: outreachLeads.senderId,
+        status: outreachLeads.status,
+        sentAt: outreachLeads.sentAt,
+      })
+      .from(outreachLeads)
+      .where(sql`lower(${outreachLeads.email}) = ${found.lead.email.toLowerCase()}`);
+    if (sameAddress.some((r) => r.sentAt && ["declined", "replied", "meeting"].includes(r.status))) {
+      return c.json({ error: "Mottagaren har redan svarat på ett tidigare mejl. Nejet går inte att ångra." }, 409);
+    }
+    const others = sameAddress.some((r) => r.senderId !== found.lead.senderId && r.status === "declined");
+    if (others && !MANAGER_ROLES.has(g.session.role)) {
+      return c.json(
+        { error: "Adressen finns hos flera avsändare. Be en administratör ångra nejet." },
+        409
+      );
+    }
+  }
+  if (patch.status === "declined" && found.lead.status === "sending") {
+    return c.json({ error: "Mejlet håller på att skickas. Försök igen om en stund." }, 409);
+  }
+  if (patch.status && patch.status !== "draft" && patch.status !== "declined" && !found.lead.sentAt) {
     return c.json({ error: "Markera svar och möten först när mejlet är skickat" }, 409);
   }
 
@@ -457,6 +531,7 @@ outreach.patch("/leads/:id", async (c) => {
     patch.website = website;
   }
 
+  const restoredStatus = sql<string>`case when ${outreachLeads.lastError} is null then 'draft' else 'failed' end`;
   const [row] = await db
     .update(outreachLeads)
     .set({
@@ -468,12 +543,40 @@ outreach.patch("/leads/:id", async (c) => {
       ...(contentChanged && found.lead.status === "approved"
         ? { status: "draft", approvedAt: null, approvedBy: null }
         : {}),
-      ...(patch.status === "draft" ? { approvedAt: null, approvedBy: null } : {}),
+      ...(patch.status === "draft" || patch.status === "declined" ? { approvedAt: null, approvedBy: null } : {}),
+      // Ett mejl som inte gick fram innan nejet ska kontrolleras igen.
+      ...(undoesDecline ? { status: restoredStatus } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(outreachLeads.id, found.lead.id))
+    // Utskicket kan ha tagit raden sedan den lästes.
+    .where(and(eq(outreachLeads.id, found.lead.id), eq(outreachLeads.status, found.lead.status)))
     .returning();
-  return c.json({ lead: serializeLead(found.sender, row!) });
+  if (!row) return c.json({ error: "Raden ändrades just. Ladda om och försök igen." }, 409);
+  // Nejet gäller adressen: väntande mejl till den stoppas hos alla avsändare.
+  if (patch.status === "declined") {
+    await db
+      .update(outreachLeads)
+      .set({ status: "declined", approvedAt: null, approvedBy: null, updatedAt: new Date() })
+      .where(
+        and(
+          sql`lower(${outreachLeads.email}) = ${found.lead.email.toLowerCase()}`,
+          isNull(outreachLeads.sentAt),
+          inArray(outreachLeads.status, ["draft", "approved", "failed"])
+        )
+      );
+  } else if (undoesDecline) {
+    await db
+      .update(outreachLeads)
+      .set({ status: restoredStatus, updatedAt: new Date() })
+      .where(
+        and(
+          sql`lower(${outreachLeads.email}) = ${found.lead.email.toLowerCase()}`,
+          isNull(outreachLeads.sentAt),
+          eq(outreachLeads.status, "declined")
+        )
+      );
+  }
+  return c.json({ lead: serializeLead(found.sender, row) });
 });
 
 outreach.delete("/leads/:id", async (c) => {
@@ -483,6 +586,9 @@ outreach.delete("/leads/:id", async (c) => {
   const [found] = await loadLeads(c, g.session, [c.req.param("id")]);
   if (!found) return c.json({ error: "Okänd förening" }, 404);
   if (found.lead.sentAt) return c.json({ error: "Skickade mejl tas inte bort" }, 409);
+  if (found.lead.status === "declined") {
+    return c.json({ error: "Ett nej sparas, så att adressen inte importeras igen." }, 409);
+  }
   await db.delete(outreachLeads).where(eq(outreachLeads.id, found.lead.id));
   return c.json({ ok: true });
 });
@@ -490,6 +596,7 @@ outreach.delete("/leads/:id", async (c) => {
 outreach.get("/leads/:id/preview", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
+  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
   const [found] = await loadLeads(c, g.session, [c.req.param("id")]);
   if (!found) return c.json({ error: "Okänd förening" }, 404);
   const mail = render(found.sender, found.lead);
@@ -515,7 +622,9 @@ outreach.post("/leads/approve", async (c) => {
   const parsed = IdsSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Inga föreningar valda" }, 400);
   const found = await loadLeads(c, g.session, parsed.data.ids);
+  const declined = await declinedEmails(found.map((r) => r.lead.email));
   const ready = found
+    .filter((r) => !declined.has(r.lead.email.toLowerCase()))
     .filter((r) => (r.lead.status === "draft" || r.lead.status === "failed") && render(r.sender, r.lead).missing.length === 0)
     .map((r) => r.lead.id);
   if (ready.length) {
@@ -626,6 +735,13 @@ async function sendBatch(c: Context, sender: Sender): Promise<Response> {
     const lead = await claimNextApproved(sender.id);
     if (!lead) break;
     claimedAny = true;
+    if ((await declinedEmails([lead.email])).size > 0) {
+      await db
+        .update(outreachLeads)
+        .set({ status: "declined", approvedAt: null, approvedBy: null, updatedAt: new Date() })
+        .where(eq(outreachLeads.id, lead.id));
+      continue;
+    }
     const mail = render(sender, lead);
     if (mail.missing.length) {
       await db
@@ -684,6 +800,7 @@ async function sendBatch(c: Context, sender: Sender): Promise<Response> {
 outreach.get("/senders/:id/export", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
+  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
   const rows = await db

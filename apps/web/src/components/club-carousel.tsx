@@ -54,6 +54,9 @@ export function ClubCarousel({
     const el = trackRef.current;
     const w = setWidth();
     if (!el || !w) return;
+    // Under tangentbordsfokus får raden inte hoppa: bara första kopian går
+    // att tabba till, och den skulle flyttas ut ur bild.
+    if (el.querySelector(":focus-visible")) return;
     // pos is a float accumulator; browsers round scrollLeft, so never copy
     // scrollLeft back into it here or the sub-pixel auto-scroll stalls.
     if (el.scrollLeft < w * 0.5) {
@@ -164,7 +167,7 @@ export function ClubCarousel({
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
               if (morphToClub(e.currentTarget, club.slug, (href) => router.push(href))) e.preventDefault();
             }}
-            className="group/card flex h-48 w-60 select-none flex-col items-center justify-center rounded-3xl bg-white px-6 shadow-[0_1px_2px_rgba(94,83,65,0.06),0_8px_24px_-12px_rgba(94,83,65,0.18)] ring-1 ring-[#E6DED2] transition duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_2px_4px_rgba(94,83,65,0.08),0_18px_40px_-16px_rgba(94,83,65,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-64"
+            className="group/card flex h-48 w-60 select-none flex-col items-center justify-center rounded-3xl bg-white px-6 shadow-[0_1px_2px_rgba(94,83,65,0.06),0_8px_24px_-12px_rgba(94,83,65,0.18)] ring-1 ring-[#E6DED2] transition duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_2px_4px_rgba(94,83,65,0.08),0_18px_40px_-16px_rgba(94,83,65,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-64"
           >
             <div className="relative flex h-24 w-full items-center justify-center">
               <Image
@@ -215,7 +218,14 @@ export function ClubCarousel({
         hovering.current = false;
         endDrag();
       }}
-      onFocusCapture={() => holdFor(60_000)}
+      onFocusCapture={(e) => {
+        holdFor(60_000);
+        const el = trackRef.current;
+        const target = e.target as HTMLElement;
+        if (!el?.contains(target) || !target.matches(":focus-visible")) return;
+        target.scrollIntoView({ block: "nearest", inline: "center" });
+        pos.current = el.scrollLeft;
+      }}
       onBlurCapture={() => holdFor()}
     >
       <div
@@ -233,7 +243,9 @@ export function ClubCarousel({
         className={cn(
           "flex gap-5 overflow-x-auto py-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           "cursor-grab active:cursor-grabbing",
-          "[mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+          "[mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]",
+          // Utan det här tonas det första kortets ram bort i kanten.
+          "has-[:focus-visible]:[mask-image:none]"
         )}
       >
         {Array.from({ length: COPIES }, (_, i) => renderSet(i))}

@@ -8,7 +8,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
-import type { SessionData } from "../lib/session";
+import { isDemoSession, type SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
@@ -33,6 +33,10 @@ async function requireInternalAdmin(c: Context): Promise<GuardResult> {
   if (!session) return { ok: false, status: 401, error: uiError(locale, "notLoggedIn") };
   if (session.role !== "INTERNAL_ADMIN") {
     return { ok: false, status: 403, error: uiError(locale, "permissionDenied") };
+  }
+  // Demokontot har inte åtkomst här.
+  if (isDemoSession(session)) {
+    return { ok: false, status: 403, error: uiError(locale, "demoNoAccess") };
   }
   return { ok: true, session };
 }

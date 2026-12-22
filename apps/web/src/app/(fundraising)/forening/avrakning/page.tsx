@@ -20,11 +20,12 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { formatKr, pluralSv } from "@/lib/format";
+import { pluralSv } from "@/lib/format";
 import {
   currentCampaign,
   fetchAssociationOverview,
   formatKrExact,
+  payoutDifference,
   teamsInCampaign,
   type AssociationOverview,
   type CampaignPhase,
@@ -43,7 +44,27 @@ type PayoutRow = {
   fortnoxInvoiceId: string | null;
   paidAt?: string | null;
   paymentReference?: string | null;
+  stillOwedOre?: number;
+  paidTooMuchOre?: number;
 };
+
+/** Lägger till vad varje utbetalning skiljer sig med, per kampanj. */
+async function withDifferences(rows: PayoutRow[]): Promise<PayoutRow[]> {
+  const ids = [...new Set(rows.map((p) => p.campaignId))];
+  const found = await Promise.all(
+    ids.map((id) =>
+      apiFetch<{ payouts?: PayoutRow[] }>(`/v1/settlement/by-campaign/${id}`)
+        .then((res) => (res.ok ? (res.data.payouts ?? []) : []))
+        .catch(() => [])
+    )
+  );
+  const byId = new Map(found.flat().map((p) => [p.id, p]));
+  return rows.map((p) => ({
+    ...p,
+    stillOwedOre: byId.get(p.id)?.stillOwedOre ?? 0,
+    paidTooMuchOre: byId.get(p.id)?.paidTooMuchOre ?? 0,
+  }));
+}
 
 function payoutVariant(status: string): "success" | "warning" | "secondary" {
   if (status === "PAID") return "success";
@@ -80,12 +101,14 @@ export default function SettlementPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  // Skilt från en tom lista: utbetalningarna kan finnas fast de inte gick att hämta.
+  const [payoutsFailed, setPayoutsFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const [next, payRes] = await Promise.all([
         fetchAssociationOverview(),
-        apiFetch<{ payouts?: PayoutRow[] }>("/v1/payouts/mine"),
+        apiFetch<{ payouts?: PayoutRow[] }>("/v1/payouts/mine").catch(() => null),
       ]);
       if (next) {
         setOverview(next);
@@ -93,7 +116,8 @@ export default function SettlementPage() {
       } else {
         setError(t.loadFailed);
       }
-      if (payRes.ok) setPayouts(payRes.data.payouts ?? []);
+      setPayoutsFailed(!payRes?.ok);
+      if (payRes?.ok) setPayouts(await withDifferences(payRes.data.payouts ?? []));
     } catch {
       setError(c.networkError);
     } finally {
@@ -149,7 +173,7 @@ export default function SettlementPage() {
         toast(
           tFill(t.generateOkUnverified, {
             count: unverified.count,
-            amount: formatKr(unverified.ore, locale),
+            amount: formatKrExact(unverified.ore, locale),
           }),
           "success"
         );
@@ -250,14 +274,14 @@ export default function SettlementPage() {
                   <TrendingUp className="h-4 w-4 text-brand-500" />
                   <p className="text-sm text-muted-foreground">{c.totalSales}</p>
                 </div>
-                <p className="text-2xl font-bold">{formatKr(shown.totals.salesOre, locale)}</p>
+                <p className="text-2xl font-bold">{formatKrExact(shown.totals.salesOre, locale)}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-5">
                 <p className="text-sm text-muted-foreground">{t.clubEarned}</p>
                 <p className="text-2xl font-bold text-success">
-                  {formatKr(shown.totals.clubShareOre, locale)}
+                  {formatKrExact(shown.totals.clubShareOre, locale)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tFill(c.percentMargin, { n: LOCKED_MARGIN_PERCENT })}
@@ -268,7 +292,7 @@ export default function SettlementPage() {
               <CardContent className="p-5">
                 <p className="text-sm text-muted-foreground">{t.rootsShare}</p>
                 <p className="text-2xl font-bold">
-                  {formatKr(shown.totals.rootsShareOre, locale)}
+                  {formatKrExact(shown.totals.rootsShareOre, locale)}
                 </p>
               </CardContent>
             </Card>
@@ -305,13 +329,13 @@ export default function SettlementPage() {
                     <p className="mt-1 text-xs text-muted-foreground">
                       {tFill(t.endDateLabel, { date: camp.endDate })} ·{" "}
                       {tFill(x.campaignSums, {
-                        sales: formatKr(camp.totals.salesOre, locale),
-                        share: formatKr(camp.totals.clubShareOre, locale),
+                        sales: formatKrExact(camp.totals.salesOre, locale),
+                        share: formatKrExact(camp.totals.clubShareOre, locale),
                       })}
                     </p>
                     {camp.phase === "PAST_END" && (
                       <p className="mt-1 text-pretty text-xs text-warning-strong">
-                        {x.pastEndHint}
+                        {camp.allowSalesOutsidePeriod === false ? x.pastEndHint : x.pastEndOpenHint}
                       </p>
                     )}
                   </div>
@@ -363,7 +387,16 @@ export default function SettlementPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {payouts.length === 0 ? (
+          {payoutsFailed ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-destructive" role="alert">
+                {x.payoutsFailed}
+              </p>
+              <Button size="sm" variant="outline" onClick={() => void load()}>
+                {c.retry}
+              </Button>
+            </div>
+          ) : payouts.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
               {t.payoutsEmpty}
             </p>
@@ -384,6 +417,16 @@ export default function SettlementPage() {
                       {tFill(t.yourShare, { amount: formatKrExact(p.teamShareOre, locale) })}
                       {p.paymentReference ? ` · ${tFill(t.ref, { ref: p.paymentReference })}` : ""}
                     </p>
+                    {(() => {
+                      const diff = payoutDifference(p);
+                      return diff ? (
+                        <p className="mt-1 text-pretty text-xs font-medium text-warning-strong">
+                          {tFill(diff.kind === "owed" ? x.stillOwed : x.paidTooMuch, {
+                            amount: formatKrExact(diff.ore, locale),
+                          })}
+                        </p>
+                      ) : null;
+                    })()}
                   </div>
                   <Badge variant={payoutVariant(p.status)}>
                     {payoutLabels[p.status] ?? p.status}
@@ -408,18 +451,18 @@ export default function SettlementPage() {
                 {teams.map((team) => (
                   <div
                     key={team.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
+                    className="flex items-center justify-between gap-3 rounded-lg border p-3"
                   >
-                    <div>
-                      <p className="text-sm font-medium">{team.name}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium [overflow-wrap:anywhere]">{team.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold">{formatKr(team.salesOre, locale)}</p>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold">{formatKrExact(team.salesOre, locale)}</p>
                       <p className="text-xs text-success">
-                        +{formatKr(team.clubShareOre, locale)}
+                        +{formatKrExact(team.clubShareOre, locale)}
                       </p>
                     </div>
                   </div>

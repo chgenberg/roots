@@ -31,6 +31,7 @@ import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { ClubBrandCard } from "@/components/club-brand/club-brand-card";
+import { LeadOwnerSelect } from "@/app/(portal)/portal/pipeline/lead-owner-select";
 
 export interface PipelineDealRef {
   kind: PipelineDealKind;
@@ -240,6 +241,10 @@ export function PipelineDealDialog({
                   }
                 />
               </div>
+
+              {detail.kind === "LEAD" && !readOnly && (
+                <LeadOwnerSelect orgId={detail.org.id} onChanged={() => void load()} />
+              )}
 
               {readOnly ? (
                 <p className="rounded-md border border-dashed bg-muted/20 p-3 text-xs text-muted-foreground">

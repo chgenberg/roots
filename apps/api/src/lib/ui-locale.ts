@@ -85,8 +85,8 @@ const ERRORS = {
     en: "Incorrect email or password.",
   },
   loginRateLimited: {
-    sv: "För många inloggningsförsök. Försök igen senare.",
-    en: "Too many sign-in attempts. Please try again later.",
+    sv: "För många inloggningsförsök. Försök igen om ungefär {minutes} min.",
+    en: "Too many sign-in attempts. Try again in about {minutes} min.",
   },
   loginUnavailable: {
     sv: "Inloggning är tillfälligt otillgänglig.",
@@ -215,6 +215,10 @@ const ERRORS = {
     sv: "Kontot är redan raderat och kan inte återställas.",
     en: "The account has already been deleted and cannot be restored.",
   },
+  cannotDeleteLastAdmin: {
+    sv: "Du är den sista administratören. Bjud in en till innan du raderar ditt konto.",
+    en: "You are the last administrator. Invite another one before you delete your account.",
+  },
   deletionRequestFailed: {
     sv: "Kunde inte registrera begäran just nu.",
     en: "Could not register the request right now.",
@@ -231,6 +235,22 @@ const ERRORS = {
   emailAlreadyRegistered: {
     sv: "E-postadressen är redan registrerad.",
     en: "This email address is already registered.",
+  },
+  checkEmailAddress: {
+    sv: "Kontrollera e-postadressen.",
+    en: "Check the email address.",
+  },
+  enterYourName: {
+    sv: "Skriv ditt namn, minst två tecken.",
+    en: "Enter your name, at least two characters.",
+  },
+  enterClubName: {
+    sv: "Skriv föreningens namn, minst två tecken.",
+    en: "Enter the club name, at least two characters.",
+  },
+  textTooLong: {
+    sv: "Texten är för lång. Högst {max} tecken.",
+    en: "The text is too long. At most {max} characters.",
   },
   registrationFailed: {
     sv: "Registreringen misslyckades.",
@@ -351,10 +371,6 @@ const ERRORS = {
     sv: "Alla obligatoriska fält krävs.",
     en: "All required fields must be completed.",
   },
-  requiredFieldsMustFill: {
-    sv: "Alla obligatoriska fält måste fyllas i.",
-    en: "All required fields must be completed.",
-  },
   mustAcceptTerms: {
     sv: "Du måste godkänna köpvillkoren och integritetspolicyn.",
     en: "You must accept the terms of purchase and the privacy policy.",
@@ -384,12 +400,16 @@ const ERRORS = {
     en: "The basket is empty or contains invalid products.",
   },
   paymentInitFailed: {
-    sv: "Betalningen kunde inte initieras.",
-    en: "Payment could not be started.",
+    sv: "Betalningen går inte att starta just nu. Inga pengar har dragits. Försök igen om en stund.",
+    en: "The payment can't be started right now. You haven't been charged. Please try again in a moment.",
   },
   checkoutFailed: {
-    sv: "Något gick fel vid kassan.",
-    en: "Something went wrong at checkout.",
+    sv: "Något gick fel i kassan. Inga pengar har dragits. Försök igen om en stund.",
+    en: "Something went wrong at checkout. You haven't been charged. Please try again in a moment.",
+  },
+  checkoutInProgress: {
+    sv: "Ditt köp förbereds redan. Vänta några sekunder och försök igen.",
+    en: "Your order is already being prepared. Wait a few seconds and try again.",
   },
   orderNotFound: {
     sv: "Order hittades inte.",
@@ -408,8 +428,8 @@ const ERRORS = {
     en: "Could not fetch order status.",
   },
   invalidQty: {
-    sv: "Ogiltig vara: qty måste vara ett heltal mellan 1 och 100.",
-    en: "Invalid item: quantity must be a whole number between 1 and 100.",
+    sv: "Antalet av varje vara måste vara mellan 1 och 100.",
+    en: "The quantity of each item must be between 1 and 100.",
   },
   sellerSlugRequired: {
     sv: "sellerSlug krävs.",
@@ -423,6 +443,10 @@ const ERRORS = {
   shopNotFound: {
     sv: "Shop hittades inte.",
     en: "Shop not found.",
+  },
+  shopPaused: {
+    sv: "Butiken tar inte emot beställningar just nu.",
+    en: "The shop is not taking orders right now.",
   },
   // Calculator
   calculatorFetchFailed: {
@@ -729,7 +753,11 @@ const ERRORS = {
     sv: "Försäljningsperioden är inte aktiv just nu. Beställningar tas emot under angiven säljperiod.",
     en: "The sales period is not active right now. Orders are accepted during the stated sales period.",
   },
-  productNotFoundPrefix: { sv: "Produkt hittades inte: ", en: "Product not found: " },
+  productUnavailable: { sv: "En av varorna säljs inte längre. Gå tillbaka till butiken och välj på nytt.", en: "One of the items is no longer for sale. Go back to the shop and choose again." },
+  checkoutFieldTooLong: { sv: "Fältet {field} får vara högst {max} tecken.", en: "The field {field} can be at most {max} characters." },
+  fieldName: { sv: "namn", en: "name" },
+  fieldEmail: { sv: "e-post", en: "email" },
+  fieldPhone: { sv: "telefon", en: "phone" },
   homeDeliveryFieldsRequired: {
     sv: "Vid hemleverans måste {fields} fyllas i.",
     en: "For home delivery, please fill in {fields}.",
@@ -749,6 +777,18 @@ const ERRORS = {
   shippingThresholdNeedsFee: {
     sv: "Sätt en fraktavgift innan du sätter en gräns för fri frakt.",
     en: "Set a shipping fee before setting a free shipping threshold.",
+  },
+  demoNoAccess: {
+    sv: "Demokontot visar inga personuppgifter och kan inte ändra något här. Logga in med ditt eget konto.",
+    en: "The demo account shows no personal data and cannot change anything here. Sign in with your own account.",
+  },
+  publicCalculatorCannotBeDeleted: {
+    sv: "Webbplatsens öppna kalkylator kan inte tas bort.",
+    en: "The open calculator on the website cannot be deleted.",
+  },
+  leadOwnerNotSales: {
+    sv: "Välj en säljare i listan.",
+    en: "Choose a sales person from the list.",
   },
   demoNoWarehouseAccess: {
     sv: "Demokonton har inte tillgång till kundordrar och lager. Logga in med ditt eget adminkonto.",
@@ -1033,6 +1073,30 @@ const ERRORS = {
   invitesWaitForApproval: {
     sv: "Inbjudan skickas automatiskt när vi har godkänt föreningen. Länken går att dela redan nu.",
     en: "The invite is sent automatically once we have approved the club. You can share the link already now.",
+  },
+  inviteEmailHasAccount: {
+    sv: "{email} har redan ett konto hos Roots. Ange en annan e-postadress till lagledaren. Ska samma person leda ett lag till, hör av er till hej@roots.nu.",
+    en: "{email} already has a Roots account. Use another email address for the team leader. If the same person should lead another team, contact hej@roots.nu.",
+  },
+  teamNameTaken: {
+    sv: "Det finns redan ett lag som heter {name} i kampanjen. Välj ett annat namn.",
+    en: "There is already a team called {name} in the campaign. Choose another name.",
+  },
+  couldNotRemoveInvite: {
+    sv: "Kunde inte ta bort inbjudan just nu.",
+    en: "Could not remove the invitation right now.",
+  },
+  couldNotRenameTeam: {
+    sv: "Kunde inte byta lagnamn just nu.",
+    en: "Could not rename the team right now.",
+  },
+  campaignDatesPast: {
+    sv: "Datumen kan inte ligga före i dag.",
+    en: "The dates cannot be before today.",
+  },
+  deliveryDateBeforeStart: {
+    sv: "Leveransdatumet kan inte ligga före kampanjens start.",
+    en: "The delivery date cannot be before the campaign starts.",
   },
   quickStartTeamCount: {
     sv: "Lägg till minst ett lag (högst 30 åt gången).",
