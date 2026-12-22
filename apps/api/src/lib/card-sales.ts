@@ -14,17 +14,16 @@ import { goodsSumSql } from "./order-money";
  *
  * Underlaget är detsamma som föreningarnas egna siffror och avräkningen:
  * betald enligt REVENUE_ORDER_STATUSES, och varuvärdet utan frakt och utan
- * återbetalt (`goodsOreSql`). Utanför står:
+ * återbetalt (`goodsOreSql`). Köp utanför säljperioden räknas också:
+ * `counts_toward_stats` är bara en upplysning. Utanför står:
  *
  *   - obetalda, avbrutna och helt återbetalda ordrar;
  *   - äldre ordrar som registrerats för hand (de pengarna gick aldrig genom
- *     plattformen);
- *   - ordrar som inte räknas i statistiken (`counts_toward_stats`).
+ *     plattformen).
  */
 export const cardSaleScope = and(
   inArray(customerOrders.status, REVENUE_ORDER_STATUSES),
-  eq(customerOrders.isManual, false),
-  eq(customerOrders.countsTowardStats, true)
+  eq(customerOrders.isManual, false)
 );
 
 /** När försäljningen skedde: betalningen. Tidsstämplarna i databasen är UTC. */

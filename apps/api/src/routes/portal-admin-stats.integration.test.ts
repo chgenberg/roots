@@ -33,14 +33,14 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
   const REFUNDED_PART = 10_000;
   const SHIPPED = 19_900; // skickad är fortfarande betald
   const EARLIER = 39_900; // betald för 45 dagar sedan
+  const OUTSIDE_PERIOD = 27_900; // köpt när säljperioden var slut
   // Det som inte ska räknas.
-  const OUTSIDE_STATS = 39_900;
   const UNPAID = 29_900;
   const REFUNDED = 39_900;
   const BY_HAND = 49_900;
   const WHOLESALE = 1_000_000_000;
 
-  const recent = PLAIN + WITH_SHIPPING + (PARTLY_REFUNDED - REFUNDED_PART) + SHIPPED;
+  const recent = PLAIN + WITH_SHIPPING + (PARTLY_REFUNDED - REFUNDED_PART) + SHIPPED + OUTSIDE_PERIOD;
   const all = recent + EARLIER;
 
   const scope = () => eq(fx.schema.customerOrders.campaignId, fx.ids.campaign);
@@ -94,7 +94,7 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
       paidAt: new Date(Date.now() - 45 * DAY),
     });
 
-    await fx.seedPaidCardOrder({ goodsOre: OUTSIDE_STATS, countsTowardStats: false });
+    await fx.seedPaidCardOrder({ goodsOre: OUTSIDE_PERIOD, countsTowardStats: false });
     const unpaid = await fx.seedPaidCardOrder({ goodsOre: UNPAID });
     await setOrder(unpaid, { status: "PENDING", paidAt: null });
     const refunded = await fx.seedPaidCardOrder({ goodsOre: REFUNDED });
@@ -136,7 +136,7 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
 
   it("räknar betalda kortordrar på varuvärdet, utan frakt och utan återbetalt", async () => {
     const total = await sales.cardSalesAggregate({}, scope());
-    expect(total.orderCount).toBe(5);
+    expect(total.orderCount).toBe(6);
     expect(total.revenueOre).toBe(all);
     expect(total.sellers).toBe(1);
   });
@@ -144,7 +144,7 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
   it("delar upp försäljningen på när ordern betalades", async () => {
     const now = Date.now();
     const last30 = await sales.cardSalesAggregate({ since: new Date(now - 30 * DAY) }, scope());
-    expect(last30.orderCount).toBe(4);
+    expect(last30.orderCount).toBe(5);
     expect(last30.revenueOre).toBe(recent);
 
     const before30 = await sales.cardSalesAggregate(
@@ -160,13 +160,13 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
     expect(months.every((m) => /^\d{4}-\d{2}$/.test(m.month))).toBe(true);
     expect([...months].sort((a, b) => b.month.localeCompare(a.month))).toEqual(months);
     expect(months.reduce((sum, m) => sum + m.revenueOre, 0)).toBe(all);
-    expect(months.reduce((sum, m) => sum + m.orderCount, 0)).toBe(5);
+    expect(months.reduce((sum, m) => sum + m.orderCount, 0)).toBe(6);
   });
 
   it("listar sålda produkter ur samma underlag", async () => {
     const top = await sales.cardSalesTopProducts(new Date(Date.now() - 90 * DAY), 5, scope());
     expect(top).toHaveLength(1);
-    expect(top[0]).toMatchObject({ productId: fx.ids.productA, soldUnits: 5 });
+    expect(top[0]).toMatchObject({ productId: fx.ids.productA, soldUnits: 6 });
     // Radernas pris: delåterbetalningen går inte att knyta till en rad.
     expect(top[0].revenueOre).toBe(all + REFUNDED_PART);
   });
@@ -226,7 +226,7 @@ describe.skipIf(!HAS_DB)("adminsiffror från kortförsäljningen (integration)",
     expect(stats.monthlyData.every((m) => m.orders === m.orderCount)).toBe(true);
 
     // De senaste 30 dagarna: fixturens fyra färska ordrar är med.
-    expect(stats.kpis.totalOrders).toBeGreaterThanOrEqual(4);
+    expect(stats.kpis.totalOrders).toBeGreaterThanOrEqual(5);
     expect(stats.kpis.totalRevenueOre).toBeGreaterThanOrEqual(recent);
     expect(stats.kpis.totalRevenueOre).toBeLessThan(WHOLESALE);
     expect(stats.kpis.activeMembersThisPeriod).toBeGreaterThanOrEqual(1);

@@ -220,7 +220,7 @@ export const fundraisingPages = {
       bestDays: "Bästa säljdagar",
       salesByWeekday: "Försäljning per veckodag",
       last90: "Senaste 90 dagarna",
-      paidOnlyNote: "Endast betalda ordrar som räknas mot statistiken visas.",
+      paidOnlyNote: "Endast betalda ordrar visas.",
       chartEmpty:
         "Ingen data ännu. Grafen fylls i automatiskt när ni får era första betalda ordrar.",
       weekdayMon: "Mån",
@@ -275,7 +275,7 @@ export const fundraisingPages = {
       bestDays: "Best selling days",
       salesByWeekday: "Sales by weekday",
       last90: "Last 90 days",
-      paidOnlyNote: "Only paid orders that count towards statistics are shown.",
+      paidOnlyNote: "Only paid orders are shown.",
       chartEmpty:
         "No data yet. The chart fills in automatically once you get your first paid orders.",
       weekdayMon: "Mon",
