@@ -4,6 +4,7 @@ import { guardianApprovals, sellers, users } from "@roots/db/schema";
 import { childLogger } from "./logger";
 import { auditLog } from "./audit";
 import { destroyUserSessions } from "./session";
+import { DELETED_SELLER_NAME } from "./stored-text";
 
 const log = childLogger("deletion-purge");
 
@@ -103,7 +104,7 @@ export async function purgeDueDeletions(cutoff: Date = new Date()): Promise<{
           await tx
             .update(sellers)
             .set({
-              displayName: "Borttagen säljare",
+              displayName: DELETED_SELLER_NAME,
               shopSlug: sql`'borttagen-' || ${sellers.id}::text`,
               publicAlias: null,
               personalMessage: null,

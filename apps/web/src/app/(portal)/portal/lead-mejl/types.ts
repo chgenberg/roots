@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+
 export type LeadStatus =
   | "draft"
   | "approved"
@@ -64,11 +66,14 @@ export const STATUS_STYLE: Record<LeadStatus, string> = {
   failed: "bg-destructive/10 text-destructive",
 };
 
-export const kr = (n: number) => `${n.toLocaleString("sv-SE")} kr`;
+export const numberFormat = (n: number, locale: Locale) => n.toLocaleString(locale === "en" ? "en-GB" : "sv-SE");
 
-export function formatWhen(iso: string | null): string {
+export const kr = (n: number, locale: Locale) =>
+  locale === "en" ? `SEK ${numberFormat(n, locale)}` : `${numberFormat(n, locale)} kr`;
+
+export function formatWhen(iso: string | null, locale: Locale): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("sv-SE", {
+  return new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
     day: "numeric",
     month: "short",
     hour: "2-digit",

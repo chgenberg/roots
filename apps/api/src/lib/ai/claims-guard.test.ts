@@ -13,6 +13,13 @@ describe("checkMedicalClaims", () => {
     "Det är kliniskt bevisad effekt mot håravfall.",
     "Du verkar ha seborroisk dermatit.",
     "Schampot förebygger håravfall.",
+    "Our shampoo cures dandruff.",
+    "It treats eczema and stops hair loss.",
+    "The conditioner gets rid of dandruff in a week.",
+    "Dandruff is best treated with our shampoo.",
+    "A gentle treatment for psoriasis.",
+    "It is clinically proven to make hair thicker.",
+    "You seem to have seborrhoeic dermatitis.",
   ];
 
   for (const text of blocked) {
@@ -28,6 +35,11 @@ describe("checkMedicalClaims", () => {
     "Vi har tre produkter: schampo, balsam och body wash.",
     "En flaska räcker ungefär två månader vid normal användning.",
     "Om du har problem med hårbotten är det bäst att prata med en frisör.",
+    "The shampoo is made for a dry scalp and contains aloe vera.",
+    "The conditioner makes your hair softer and easier to comb.",
+    "Leave it in for a minute, then rinse to remove any residue.",
+    "If your scalp is bothering you, a hairdresser or doctor is the right place to turn.",
+    "It is a mild shampoo for all hair types and works well as a treat after training.",
   ];
 
   for (const text of allowed) {

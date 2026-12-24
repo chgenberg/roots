@@ -253,6 +253,13 @@
       "when": 1792514000000,
       "tag": "0035_customer_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792517000000,
+      "tag": "0036_users_locale",
+      "breakpoints": true
     }
   ]
 }

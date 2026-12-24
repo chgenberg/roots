@@ -37,7 +37,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // success/default kvar på 4s, error på 7s. Ett längre besked får också 7s.
   const toast = useCallback((message: string, variant: ToastVariant = "default") => {
     const id = crypto.randomUUID();
-    setToasts((prev) => [...prev, { id, message, variant }]);
+    // Ett lyckat besked ersätter tidigare fel. Annars står "fel lösenord" kvar
+    // bredvid "lösenordet är bytt".
+    setToasts((prev) => [
+      ...(variant === "success" ? prev.filter((t) => t.variant !== "error") : prev),
+      { id, message, variant },
+    ]);
     const ttl = variant === "error" || message.length > 60 ? 7000 : 4000;
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));

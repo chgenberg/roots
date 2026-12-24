@@ -100,7 +100,9 @@ export async function GET(request: Request) {
               )}
             </div>
             <div style={{ display: "flex", fontSize: 28, fontWeight: 600, marginTop: 24 }}>
-              {tFill(t.shopSupport, { club })}
+              {club === t.previewFallbackClub
+                    ? t.shopSupportFallback
+                    : tFill(t.shopSupport, { club })}
             </div>
             <div style={{ display: "flex", height: 16, marginTop: 24, borderRadius: 999, background: "#EFE8DD" }}>
               <div style={{ display: "flex", width: "64%", borderRadius: 999, background: accent?.meter ?? "#6D614D" }} />

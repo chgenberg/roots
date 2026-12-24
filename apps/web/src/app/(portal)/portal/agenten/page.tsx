@@ -234,7 +234,7 @@ function CardColumn({
                     </p>
                     <div className="flex flex-wrap gap-1">
                       <Badge className={statusTone(card.status)}>
-                        {card.status}
+                        {t.statuses[card.status] ?? card.status}
                       </Badge>
                       <Badge className={gateTone(card.gate)}>
                         {t.gate}: {card.gate}

@@ -1,5 +1,4 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
-import { publicSellerName } from "@roots/contracts";
 import { db } from "@roots/db";
 import {
   campaigns,
@@ -19,6 +18,8 @@ import {
   sellerShopOpenEmail,
 } from "./email/templates";
 import { childLogger } from "./logger";
+import { mailLocale } from "./mail-locale";
+import { buyerFacingSellerName } from "./stored-text";
 import { isEmailPaused } from "./orchestrator/probes";
 import { issueOrderViewToken, ORDER_VIEW_TOKEN_TTL_S } from "./order-view-tokens";
 import { isOrgApprovedForPublicSales } from "./org-approval";
@@ -88,9 +89,6 @@ export type NoticeOutcome =
 
 type OrderRow = typeof customerOrders.$inferSelect;
 
-const orderLocale = (order: Pick<OrderRow, "locale">): UiLocale =>
-  order.locale === "en" ? "en" : "sv";
-
 /**
  * Säljaren, laget och leveransdagen som mejlen till köparen nämner. Länken
  * räknas från händelsen, så att ett omtag blir samma mejl och inte ett nytt.
@@ -111,7 +109,7 @@ async function orderMailContext(order: OrderRow, locale: UiLocale, happenedAt: D
   if (!row) throw new Error("order without seller, team or campaign");
   return {
     shopSlug: row.shopSlug,
-    sellerName: publicSellerName(row.sellerName) || null,
+    sellerName: buyerFacingSellerName(row.sellerName),
     teamName: localizeDemoTeamName(locale, row.teamName),
     deliveryDate: upcomingDeliveryDate(row.deliveryDate, stockholmDateIso()),
     viewToken: issueOrderViewToken(order.id, ORDER_VIEW_TOKEN_TTL_S, happenedAt ?? undefined),
@@ -174,7 +172,7 @@ export async function sendRefundNotice(refundId: string): Promise<NoticeOutcome>
         .where(eq(customerOrders.id, refund.orderId))
         .limit(1);
       if (!order) throw new Error("refund without order");
-      const locale = orderLocale(order);
+      const locale = mailLocale(order.locale);
       const { shopSlug, viewToken } = await orderMailContext(order, locale, refund.updatedAt);
       return {
         to: order.customerEmail,
@@ -228,7 +226,7 @@ export async function sendShippedNotice(orderId: string): Promise<NoticeOutcome>
     what: { orderId },
     key: `order-shipped-${orderId}`,
     send: async () => {
-      const locale = orderLocale(order);
+      const locale = mailLocale(order.locale);
       const direct = order.deliveryType === "DIRECT";
       return {
         to: order.customerEmail,
@@ -265,16 +263,15 @@ export async function sendShippedNotice(orderId: string): Promise<NoticeOutcome>
 /**
  * Till en säljare under 18 år: butiken är öppen, eller öppnar en bestämd
  * dag. Är den inte öppen av något annat skäl (försäljningen har inte
- * startat) skickas inget, och jobbet frågar igen senare.
+ * startat) skickas inget, och jobbet frågar igen senare. Mejlet kommer på
+ * barnets språk, även när vårdnadshavaren svarat på en annan sida.
  */
-export async function sendShopOpenNotice(
-  approvalId: string,
-  locale: UiLocale = "sv"
-): Promise<NoticeOutcome> {
+export async function sendShopOpenNotice(approvalId: string): Promise<NoticeOutcome> {
   if (isEmailPaused()) return "skipped";
   const [target] = await db
     .select({
       email: users.email,
+      locale: users.locale,
       sellerName: sellers.displayName,
       shopSlug: sellers.shopSlug,
       teamName: teams.name,
@@ -328,7 +325,7 @@ export async function sendShopOpenNotice(
         teamName: target.teamName,
         shopSlug: target.shopSlug,
         opensOn: reason === "BEFORE_SALES_PERIOD" ? target.campaign.startDate : null,
-        locale,
+        locale: mailLocale(target.locale),
       }),
     }),
     release: () =>

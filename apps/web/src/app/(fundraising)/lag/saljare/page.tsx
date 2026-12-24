@@ -203,9 +203,9 @@ export default function TeamSellersPage() {
     }
   }
 
-  function copyShopLink(slug: string) {
+  async function copyShopLink(slug: string) {
     try {
-      navigator.clipboard.writeText(
+      await navigator.clipboard.writeText(
         absoluteLocaleUrl(getPublicSiteUrl(), `/shop/${slug}`, locale)
       );
       setCopiedShop(slug);
@@ -269,7 +269,7 @@ export default function TeamSellersPage() {
         <div>
           <h1 className="text-2xl font-bold">{t.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {tFill(t.sellersInTeam, { count: sellers.length, team: data.team?.name ?? "" })}
+            {tFill(t.sellersInTeam, { sellers: pluralSv(sellers.length, c.sellerSingular, c.sellerPlural), team: data.team?.name ?? "" })}
           </p>
         </div>
       </div>

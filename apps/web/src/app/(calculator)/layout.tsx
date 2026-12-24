@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocaleLink } from "@/components/locale-link";
 import { LegalIdentityBlock } from "@/components/legal-identity-block";
 import { getPage } from "@/i18n/get-dictionary";
@@ -33,7 +34,8 @@ export default async function CalculatorLayout({
 
   return (
     <LocaleProvider key={locale} locale={locale}>
-      <div className="flex min-h-screen flex-col bg-brand-50/30">
+      <div className="relative flex min-h-screen flex-col bg-brand-50/30">
+        <LanguageSwitcher floating />
         <main id="main-content" className="flex-1">
           {children}
         </main>

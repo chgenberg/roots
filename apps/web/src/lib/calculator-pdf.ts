@@ -180,13 +180,13 @@ export async function downloadCalculatorPdf(opts: {
     [sv ? "Antal säljande medlemmar" : "Members selling", count(result.sellers, locale)],
     [sv ? "Försäljning per medlem" : "Sales per member", money(inputs.avgPerSellerKr, locale)],
     [sv ? "Total försäljning" : "Total sales", money(result.grossKr, locale)],
-    [sv ? "Föreningens andel" : "Club share", `${result.marginPercent} %`],
+    [sv ? "Föreningens andel" : "Club share", `${result.marginPercent}${sv ? " " : ""}%`],
     [sv ? "Till föreningen per medlem" : "To the club per member", money(result.earningsPerSellerKr, locale)],
   ];
   if (result.goalKr) {
     rows.push([
       sv ? "Föreningens mål" : "Club goal",
-      `${money(result.goalKr, locale)}  ·  ${result.goalPct ?? 0} %`,
+      `${money(result.goalKr, locale)}  ·  ${result.goalPct ?? 0}${sv ? " " : ""}%`,
     ]);
   }
   doc.setFontSize(8.5);
@@ -255,7 +255,7 @@ export async function downloadCalculatorPdf(opts: {
   font("InterRegular");
   color(BROWN);
   doc.setFontSize(7);
-  doc.text("Premium för föreningslivet", logoX + logoW / 2, logoY + logoH + 3.5, {
+  doc.text(sv ? "Premium för föreningslivet" : "Premium for club life", logoX + logoW / 2, logoY + logoH + 3.5, {
     align: "center",
   });
 

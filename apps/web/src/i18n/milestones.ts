@@ -35,7 +35,7 @@ export function milestoneLabel(
 /**
  * Best-effort localisation of API remaining strings like
  * "3 paket kvar" / "1 200 kr kvar". Also accepts already-localised
- * English ("3 packages left" / "SEK 1,200 left").
+ * English ("3 packs left" / "SEK 1,200 left").
  */
 export function milestoneRemaining(
   remaining: string | number,

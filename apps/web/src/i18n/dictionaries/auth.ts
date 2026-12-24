@@ -193,7 +193,7 @@ export const auth = {
       submit: "Save password",
       submitting: "Saving...",
       backToLogin: "Back to sign in",
-      missingTitle: "Missing or invalid link",
+      missingTitle: "Link missing",
       missingDescription: "Open the link from the email, or request a new one.",
       requestNewLink: "Send a new link",
       invalidTitle: "This link no longer works",
@@ -203,7 +203,7 @@ export const auth = {
         "It has already been used or has expired. If you have chosen a password you can sign in. Otherwise, ask the person who invited you to send a new link.",
       doneTitle: "Password updated",
       doneDescription:
-        "You've been signed out on all devices. Redirecting you to sign in…",
+        "You have been signed out on all devices. Taking you to sign in…",
       inviteMetaTitle: "Choose a password",
       inviteTitle: "Choose a password for your account",
       inviteDescription:
@@ -212,7 +212,7 @@ export const auth = {
         "Open the link in the invitation again. If it has expired, ask the person who invited you for a new one.",
       inviteDoneTitle: "Your account is ready",
       inviteDoneDescription:
-        "Your password has been saved. Redirecting you to sign in…",
+        "Your password has been saved. Taking you to sign in…",
       loginNow: "Sign in now",
       errorTooShort: "Password must be at least {minLength} characters.",
       errorMismatch: "Passwords do not match.",
@@ -304,12 +304,12 @@ export const auth = {
       teamDescription:
         "Want to start a sale? Contact us and we will help you get going.",
       chooserHint:
-        "Is the club already on Roots? Ask the club admin for an invite link.",
+        "Is the club already on Roots? Ask the club admin for an invitation link.",
       teamInfoTitle: "Sales start through the club",
       teamInfoBody:
         "A team or class always sells through its club, or together with Roots. That way someone follows the sale all the way, from start to payout.",
       teamInfoInvite:
-        "Is the club already on Roots? Ask the club admin for an invite link and you are up and running right away.",
+        "Is the club already on Roots? Ask the club admin for an invitation link and you are up and running right away.",
       teamInfoContactHeading: "Want to start a sale? Contact us.",
       teamInfoContactBody:
         "Leave your details here and we will get in touch and help you get started.",
@@ -337,7 +337,7 @@ export const auth = {
       contactNamePlaceholder: "First name Last name",
       phone: "Phone",
       phonePlaceholder: "070-XXX XX XX",
-      address: "Delivery address (for bulk delivery)",
+      address: "Delivery address (for delivery to the club)",
       addressPlaceholder: "Street address",
       postalCode: "Postcode",
       postalCodePlaceholder: "123 45",
@@ -353,7 +353,7 @@ export const auth = {
       singleTitle: "Create an account for your club",
       singleIntro:
         "Takes a minute. Then you add your teams straight away, and we approve the club as soon as we have looked at the details.",
-      orgNumberOptional: "Organisation number (optional)",
+      orgNumberOptional: "Company registration number (optional)",
       orgNumberHint: "Speeds up our review of the club.",
       phoneOptional: "Mobile (optional)",
       moreDetails: "More details about the club (optional)",
@@ -419,11 +419,11 @@ export const auth = {
       emailPlaceholder: "you@email.com",
       password: "Password",
       passwordDescription:
-        "At least {minLength} characters — a password manager is recommended.",
+        "At least {minLength} characters — we recommend a password manager.",
       passwordPlaceholder: "At least {minLength} characters",
       birthYear: "Year of birth",
       birthYearDescription:
-        "If you are under {age}, a guardian must approve that you sell.",
+        "If you are under {age}, a guardian has to approve you selling.",
       birthYearPlaceholder: "2011",
       phone: "Phone",
       phoneDescription:
@@ -439,7 +439,7 @@ export const auth = {
       submit: "Create account and start selling",
       submitting: "Creating account...",
       welcome: "Welcome, {firstName}!",
-      successBody: "Your personal shop is ready — you can start selling.",
+      successBody: "Your personal shop is ready to start selling.",
       shopLinkLabel: "Your shop link",
       viewShop: "View my shop",
       goToDashboard: "Go to my dashboard",
@@ -447,7 +447,7 @@ export const auth = {
       errorServer: "Could not reach the server. Please try again.",
       inviteInvalidTitle: "This link is no longer valid",
       inviteInvalidBody:
-        "This invite link no longer works. Ask your team leader for a new link.",
+        "This invitation link no longer works. Ask your team leader for a new link.",
       inviteInvalidLogin: "Already have an account? Sign in",
     },
   },

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -174,24 +173,27 @@ export function Header() {
               </LocaleLink>
               <SearchTrigger />
               <ThemeToggle />
-              <Link
+              <LocaleLink
                 href="/login"
                 className="group flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-200 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t.aria.login}
               >
                 <User className="h-[18px] w-[18px] text-muted-foreground transition-colors duration-200 group-hover:text-foreground" />
-              </Link>
+              </LocaleLink>
               <LanguageSwitcher />
             </div>
 
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="relative z-[60] inline-flex h-12 w-12 items-center justify-center rounded-full xl:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={menuOpen ? t.aria.closeMenu : t.aria.openMenu}
-              aria-expanded={menuOpen}
-            >
-              <MorphingBurger open={menuOpen} />
-            </button>
+            <div className="relative z-[60] flex items-center gap-1 xl:hidden">
+              <LanguageSwitcher />
+              <button
+                onClick={() => setMenuOpen(!menuOpen)}
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={menuOpen ? t.aria.closeMenu : t.aria.openMenu}
+                aria-expanded={menuOpen}
+              >
+                <MorphingBurger open={menuOpen} />
+              </button>
+            </div>
           </div>
         </header>
       </div>
@@ -280,13 +282,13 @@ export function Header() {
               {t.mobileMenu.bookDemo}
               <ArrowRight className="h-4 w-4" />
             </LocaleLink>
-            <Link
+            <LocaleLink
               href="/login"
               onClick={() => setMenuOpen(false)}
               className="rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t.mobileMenu.login}
-            </Link>
+            </LocaleLink>
             <LocaleLink
               href="/hjalp"
               onClick={() => setMenuOpen(false)}
@@ -296,7 +298,6 @@ export function Header() {
             </LocaleLink>
             <div className="mt-2 flex items-center gap-3">
               <ThemeToggle />
-              <LanguageSwitcher />
             </div>
           </div>
         </nav>

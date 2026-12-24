@@ -57,6 +57,7 @@ type HowItWorksCopy = {
     teamB: string;
     teamC: string;
     payout: string;
+    share: string;
     daily: string;
     refill: string;
     support: string;
@@ -182,6 +183,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       teamB: "F11",
       teamC: "P14",
       payout: "Utbetalning",
+      share: "35 %",
       daily: "Används varje dag",
       refill: "Kunden handlar igen",
       support: "Stöttar er igen",
@@ -338,7 +340,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
         title: "Everyone gets their own web shop",
         lead: "We help you get ready.",
         body: [
-          "We set up the sale and help you bring the participants on board. Every seller gets a personal web shop with a link to share. You get information, guides and material that make it easy to get started and get everyone on board.",
+          "We set up the sale and help you bring the participants on board. Every seller gets a personal web shop with a link to share. You get information, guides and material that make it easy to get started and get everyone involved.",
         ],
       },
       {
@@ -354,11 +356,11 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         flow: "delivery",
         title: "Delivery that suits you and your customers",
-        lead: "Collected to the club, team or class.",
-        body: ["Collected delivery is the main route. Home delivery may be offered as an option."],
+        lead: "Delivered together to the club, team or class.",
+        body: ["Delivery to the club, team or class is the main route. Home delivery may be offered as an option."],
         options: [
           {
-            title: "Collected delivery to the club, team or class",
+            title: "One delivery to the club, team or class",
             body: "We pack the products sorted by team and seller and send them to your shared delivery address. Clear delivery notes make it easy for sellers to hand out the right products to their customers.",
           },
           {
@@ -397,15 +399,16 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       audiences: ["Family", "Friends", "Neighbours", "Colleagues"],
       pays: "Pays in the web shop",
       order: "Order",
-      collected: "Collected delivery",
+      collected: "Delivery to the club",
       collectedSub: "Sorted by team and seller",
       home: "To the customer",
       homeSub: "When home delivery is offered",
       report: "Report per team",
-      teamA: "U12",
+      teamA: "B12",
       teamB: "G11",
-      teamC: "U14",
+      teamC: "B14",
       payout: "Payout",
+      share: "35%",
       daily: "Used every day",
       refill: "Customer buys again",
       support: "Supports you again",
@@ -432,7 +435,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         icon: "sorting",
         title: "No orders to sort and pack",
-        body: "With collected delivery, the products arrive sorted by team and seller, with clear notes for handing them out.",
+        body: "With delivery to the club, the products arrive sorted by team and seller, with clear notes for handing them out.",
       },
       {
         icon: "home",
@@ -455,7 +458,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       "You focus on the goal and on sharing the link. Roots handles orders, payments, delivery and reporting.",
     allTheWayTitle: "We are with you all the way",
     allTheWayBody:
-      "From the first call to delivery, follow-up and the next sale. We use modern technology to make the work simpler and personal contact to help you forward.",
+      "From the first call to delivery, follow-up and the next sale. We use modern technology to make the work simpler and personal contact to help you along.",
     allTheWayCta: "Get started with Roots",
     tipsTitle: "Tips for a successful sale",
     tipsIntro:
@@ -488,7 +491,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
     ],
     messageTitle: "An example message to share",
     message:
-      "Hi! We in [the club/team/class] are raising money for [your goal]. Through our Roots web shop you can buy shampoo, conditioner and body wash and support us at the same time. Order and pay easily here: [your personal link]. Thank you for helping us get closer to our goal!",
+      "Hi! We at [the club/team/class] are raising money for [your goal]. Through our Roots web shop you can buy shampoo, conditioner and body wash and support us at the same time. Order and pay easily here: [your personal link]. Thank you for helping us get closer to our goal!",
     copy: "Copy",
     copied: "Copied",
     faqTitle: "Frequently asked questions",
@@ -516,7 +519,7 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
       {
         question: "How does the customer get their products?",
         answer:
-          "The products are delivered collected to the club, team or class, and the sellers hand them out. Home delivery may also be offered. The customer then chooses it at checkout and pays the shipping.",
+          "The products are delivered together to the club, team or class, and the sellers hand them out. Home delivery may also be offered. The customer then chooses it at checkout and pays the shipping.",
       },
       {
         question: "How do we get an overview of the result?",

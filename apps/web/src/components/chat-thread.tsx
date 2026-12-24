@@ -139,7 +139,7 @@ export function ChatThread({
           rows={1}
           disabled={disabled}
           placeholder={resolvedPlaceholder}
-          className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
+          className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm placeholder:truncate focus:outline-none focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
         />
         <Button
           size="sm"

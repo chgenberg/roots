@@ -48,6 +48,7 @@ import {
   uiError,
   type UiLocale,
 } from "../lib/ui-locale";
+import { localizeStored } from "../lib/stored-text";
 
 const log = childLogger("notifications");
 
@@ -201,7 +202,7 @@ function formatSek(ore: number, locale: UiLocale): string {
   const amount = Math.round(ore / 100).toLocaleString(
     locale === "en" ? "en-GB" : "sv-SE"
   );
-  return locale === "en" ? `${amount} SEK` : `${amount} kr`;
+  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
 }
 
 /** Obetalda och avbrutna köp är inga beställningar och ger ingen notis. */
@@ -383,7 +384,7 @@ notifications.get("/", async (c) => {
               eq(teamMessages.senderUserId, sellers.userId)
             ),
             (latest, count) => ({
-              title: t.chatFromSeller(latest.sellerName, count),
+              title: t.chatFromSeller(localizeStored(locale, latest.sellerName), count),
               href: "/lag/chatt",
             })
           ))

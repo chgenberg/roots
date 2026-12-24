@@ -106,6 +106,7 @@ export default function InstallningarPage() {
   const [orgVerified, setOrgVerified] = useState(false);
   // Efter godkännandet kan föreningen inte byta organisationsnummer själv.
   const [orgNumberLocked, setOrgNumberLocked] = useState(false);
+  const [orgNumberLocksOnSave, setOrgNumberLocksOnSave] = useState(false);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [orgLoaded, setOrgLoaded] = useState(false);
   const [orgSaving, setOrgSaving] = useState(false);
@@ -147,6 +148,7 @@ export default function InstallningarPage() {
         if (meData.user?.role === "ASSOCIATION_ADMIN") {
           const orgRes = await apiFetch<{
             orgNumberLocked?: boolean;
+            orgNumberLocksOnSave?: boolean;
             review?: { status: string; reason?: string };
             organization?: {
               orgNumber?: string | null;
@@ -166,6 +168,7 @@ export default function InstallningarPage() {
             setMunicipality(o.municipality ?? "");
             setOrgVerified(!!o.verified);
             setOrgNumberLocked(Boolean(orgRes.data.orgNumberLocked));
+            setOrgNumberLocksOnSave(Boolean(orgRes.data.orgNumberLocksOnSave));
             setRejectionReason(
               orgRes.data.review?.status === "REJECTED"
                 ? (orgRes.data.review.reason ?? "")
@@ -189,6 +192,17 @@ export default function InstallningarPage() {
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
     if (orgSaving) return;
+    const locksNow = orgNumberLocksOnSave && !orgNumberLocked && orgNumber.trim() !== "";
+    if (
+      locksNow &&
+      !window.confirm(
+        tFill(associationFinance.payoutDetails[locale].confirmOrgNumberLock, {
+          number: orgNumber.trim(),
+        })
+      )
+    ) {
+      return;
+    }
     setOrgSaving(true);
     try {
       const res = await apiFetch<{
@@ -279,10 +293,10 @@ export default function InstallningarPage() {
     }
   }
 
-  function copyShopLink() {
+  async function copyShopLink() {
     if (!sellerShopSlug) return;
     try {
-      navigator.clipboard.writeText(
+      await navigator.clipboard.writeText(
         absoluteLocaleUrl(getPublicSiteUrl(), `/shop/${sellerShopSlug}`, locale)
       );
       setCopied(true);

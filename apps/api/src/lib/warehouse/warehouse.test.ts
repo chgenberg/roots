@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { judgePayment } from "./judge";
+import { judgePayment, localizeReconcileNote } from "./judge";
 import { buildPicklist, picklistToCsv, picklistToXlsx, shortOrderId } from "./picklist";
 import type { WarehouseOrder } from "./shipment";
 import type { StripePaymentState } from "../payments/stripe";
@@ -67,6 +67,42 @@ describe("avstämning mot Stripe", () => {
     );
     expect(judgePayment({ ...order, status: "REFUNDED" }, paid()).status).toBe("NOT_OPEN");
     expect(judgePayment({ ...order, status: "PENDING" }, paid()).status).toBe("NOT_OPEN");
+  });
+});
+
+describe("avstämningens förklaring på engelska", () => {
+  const en = (note: string | null) => localizeReconcileNote("en", note);
+
+  it("täcker varje förklaring som avstämningen kan spara", () => {
+    const notes = [
+      judgePayment({ ...order, status: "REFUNDED" }, paid()),
+      judgePayment({ ...order, stripeCheckoutSessionId: null }, null),
+      judgePayment(order, paid({ paid: false })),
+      judgePayment(order, paid({ currency: "EUR" })),
+      judgePayment(order, paid({ currency: null })),
+      judgePayment(order, paid({ amountTotalOre: 39_900 })),
+      judgePayment(order, paid({ amountTotalOre: null })),
+      judgePayment(order, paid({ amountRefundedOre: 10_000 })),
+      judgePayment({ ...order, refundedOre: 10_000 }, paid({ amountRefundedOre: 10_000 })),
+    ].map((v) => v.note);
+    expect(notes.every(Boolean)).toBe(true);
+    expect(notes.map(en)).toEqual([
+      "Order status REFUNDED",
+      "Payment method STRIPE, no payment at Stripe",
+      "Stripe shows no completed payment",
+      "Paid in EUR",
+      "Paid in an unknown currency",
+      "Stripe SEK 399.00, the order SEK 454.00",
+      "Stripe unknown amount, the order SEK 454.00",
+      "Refunded at Stripe SEK 100.00, with us SEK 0.00",
+      "Partly refunded: SEK 100.00 of SEK 454.00",
+    ]);
+  });
+
+  it("lämnar svenskan, okända texter och tomt orört", () => {
+    expect(localizeReconcileNote("sv", "Orderstatus REFUNDED")).toBe("Orderstatus REFUNDED");
+    expect(en("No such checkout.session")).toBe("No such checkout.session");
+    expect(en(null)).toBeNull();
   });
 });
 
@@ -199,6 +235,41 @@ describe("plocklistan", () => {
     );
     expect(list.rows[0]!.Mottagare).toBe("Kullaviks IF, P13");
     expect(list.rows[0]!.Anmärkning).toBe("Adress saknas. Kontakta föreningen.");
+  });
+
+  it("finns på engelska med samma rader och antal", async () => {
+    const mixed = [
+      warehouseOrder({ refundedOre: 10_000 }),
+      warehouseOrder({ status: "REFUNDED", refundedOre: 45_400 }),
+      warehouseOrder({ deliveryType: "BULK", teamId: "team-utan-adress" }),
+    ];
+    const sv = buildPicklist(7, mixed, bulk);
+    const list = buildPicklist(7, mixed, bulk, "en");
+    expect(list.totals).toEqual(sv.totals);
+    expect(list.rows.map((r) => r.Leverans)).toEqual([
+      "Home delivery",
+      "Home delivery",
+      "Delivery to the club",
+    ]);
+    expect(list.rows.map((r) => r.Anmärkning)).toEqual([
+      "Partly refunded SEK 100.00. Check what should be shipped.",
+      "Refunded or cancelled. Do not ship.",
+      "Address missing. Contact the club.",
+    ]);
+
+    const header = picklistToCsv(list, "en").replace(/^\ufeff/, "").split("\r\n")[0];
+    expect(header).toBe(
+      "Shipment;Order;Paid;Delivery;Recipient;Address;Address 2;Postcode;Town;Phone;Email;" +
+        "Item number;Product;Quantity;Club;Team;Campaign;Seller;Customer;Message from customer;Note"
+    );
+
+    const workbook = new ExcelJS.Workbook();
+    const buffer = await picklistToXlsx(list, "en");
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const sheet = workbook.getWorksheet("Picking list")!;
+    expect(sheet.getRow(1).getCell(4).value).toBe("Delivery");
+    expect(sheet.getRow(2).getCell(4).value).toBe("Home delivery");
+    expect(workbook.getWorksheet("Total per item")!.getRow(1).getCell(1).value).toBe("Item number");
   });
 
   it("lämnar telefonnummer med plus orörda", () => {

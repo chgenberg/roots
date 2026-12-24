@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ImagePlus, X } from "lucide-react";
 import { apiFetch, getCsrfToken, rootsFetch } from "@/lib/api";
+import { useLocale } from "@/i18n/locale-context";
+import { feedback } from "@/i18n/dictionaries/feedback";
+import { tFill } from "@/i18n/format";
 import { ReviewerShell } from "./ReviewerShell";
 
 type ChatMsg = {
@@ -28,6 +31,8 @@ function mediaSrc(url: string): string {
 }
 
 export function ReviewerChat({ name }: { name: string }) {
+  const { locale } = useLocale();
+  const t = feedback[locale];
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
@@ -132,8 +137,8 @@ export function ReviewerChat({ name }: { name: string }) {
             role: "assistant",
             body:
               data.error === "RATE_LIMITED"
-                ? "Vänta en stund och försök igen."
-                : "Något gick fel. Försök igen.",
+                ? t.rateLimited
+                : t.turnFailed,
             imageUrls: [],
           },
         ]);
@@ -167,8 +172,8 @@ export function ReviewerChat({ name }: { name: string }) {
             role: "assistant",
             body:
               data.error === "RATE_LIMITED"
-                ? "Vänta en stund och försök igen."
-                : "Kunde inte skicka just nu. Försök igen.",
+                ? t.rateLimited
+                : t.submitFailed,
             imageUrls: [],
           },
         ]);
@@ -182,7 +187,7 @@ export function ReviewerChat({ name }: { name: string }) {
   }
 
   const empty = messages.length === 0 && !busy;
-  const firstName = name.split(" ")[0] || "där";
+  const firstName = name.split(" ")[0] || t.there;
   const closed = thread?.status === "submitted" || thread?.status === "done";
   const userTurns = messages.filter((m) => m.role === "user").length;
   const canSubmit = !closed && userTurns >= 1 && (thread?.status === "ready" || userTurns >= 2);
@@ -194,11 +199,10 @@ export function ReviewerChat({ name }: { name: string }) {
           {empty ? (
             <div className="flex min-h-[46vh] flex-col items-center justify-center text-center">
               <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Vad ska vi ändra?
+                {t.emptyChatTitle}
               </h1>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-                Hej {firstName}. Skriv feedback eller klistra in en skärmdump. Agenten
-                ställer följdfrågor tills det är tydligt.
+                {tFill(t.emptyChatText, { name: firstName })}
               </p>
             </div>
           ) : (
@@ -234,8 +238,8 @@ export function ReviewerChat({ name }: { name: string }) {
                   </div>
                 </article>
               ))}
-              {busy && <p className="text-sm text-muted-foreground">Agenten läser…</p>}
-              {sending && <p className="text-sm text-muted-foreground">Skickar…</p>}
+              {busy && <p className="text-sm text-muted-foreground">{t.agentReading}</p>}
+              {sending && <p className="text-sm text-muted-foreground">{t.sending}</p>}
               <div ref={bottomRef} />
             </div>
           )}
@@ -245,14 +249,14 @@ export function ReviewerChat({ name }: { name: string }) {
           {closed ? (
             <div className="rounded-3xl border border-border bg-background px-4 py-4 text-center">
               <p className="text-sm text-muted-foreground">
-                Skickat. Starta en ny chatt om något mer ska ändras.
+                {t.sent}
               </p>
               <button
                 type="button"
                 onClick={() => void newChat()}
                 className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-inverse-surface px-4 text-sm font-semibold text-inverse-on-surface"
               >
-                Ny chatt
+                {t.newChat}
               </button>
             </div>
           ) : (
@@ -260,7 +264,7 @@ export function ReviewerChat({ name }: { name: string }) {
               {canSubmit && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background px-4 py-3">
                   <p className="text-sm text-muted-foreground">
-                    När det stämmer — skicka så hamnar det hos Christopher.
+                    {t.readyToSend}
                   </p>
                   <button
                     type="button"
@@ -268,7 +272,7 @@ export function ReviewerChat({ name }: { name: string }) {
                     onClick={() => void submit()}
                     className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-inverse-surface px-4 text-sm font-semibold text-inverse-on-surface disabled:opacity-40"
                   >
-                    {sending ? "Skickar…" : "Skicka"}
+                    {sending ? t.sending : t.send}
                   </button>
                 </div>
               )}
@@ -282,7 +286,7 @@ export function ReviewerChat({ name }: { name: string }) {
                         type="button"
                         onClick={() => setPending((prev) => prev.filter((x) => x.id !== p.id))}
                         className="absolute -right-1 -top-1 rounded-full bg-inverse-surface p-0.5 text-inverse-on-surface"
-                        aria-label="Ta bort"
+                        aria-label={t.removeImage}
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -317,7 +321,7 @@ export function ReviewerChat({ name }: { name: string }) {
                     }
                   }}
                   rows={1}
-                  placeholder="Berätta vad som ska ändras…"
+                  placeholder={t.placeholder}
                   className="max-h-40 min-h-[44px] w-full resize-none bg-transparent px-3 py-2.5 text-[15px] text-foreground outline-none"
                 />
                 <div className="flex items-center justify-between px-1 pb-0.5">
@@ -337,7 +341,7 @@ export function ReviewerChat({ name }: { name: string }) {
                       type="button"
                       onClick={() => fileRef.current?.click()}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                      aria-label="Bifoga skärmdump"
+                      aria-label={t.attach}
                     >
                       <ImagePlus className="h-5 w-5" />
                     </button>
@@ -350,7 +354,7 @@ export function ReviewerChat({ name }: { name: string }) {
                       (!draft.trim() && pending.filter((p) => p.url).length === 0)
                     }
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-inverse-surface text-inverse-on-surface disabled:opacity-30"
-                    aria-label="Skicka meddelande"
+                    aria-label={t.sendMessage}
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>

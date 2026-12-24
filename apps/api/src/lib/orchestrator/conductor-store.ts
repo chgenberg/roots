@@ -1,3 +1,4 @@
+import { shortTitle } from "./short-title";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@roots/db";
 import {
@@ -235,7 +236,7 @@ export async function createRule(data: {
   const [row] = await db
     .insert(conductorRules)
     .values({
-      title: data.title.slice(0, 80),
+      title: shortTitle(data.title),
       trigger: data.trigger,
       action: data.action,
       gate: data.gate,

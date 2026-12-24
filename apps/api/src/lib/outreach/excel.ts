@@ -7,6 +7,7 @@
  * något sparas.
  */
 
+import { stockholmWallClock } from "../date";
 import ExcelJS from "exceljs";
 
 export const LEAD_FIELDS = ["orgName", "contactName", "email", "website", "memberCount"] as const;
@@ -54,9 +55,9 @@ function norm(header: string): string {
 const PATTERNS: Array<[LeadField, RegExp]> = [
   ["email", /^(epost|epostadress|email|mail|mejl|mejladress)$/],
   ["website", /^(url|webbplats|hemsida|webb|website|webbadress|webbsida|lank|länk)$/],
-  ["memberCount", /^(antaldeltagare|deltagare|antalmedlemmar|medlemmar|antalsäljandemedlemmar|säljandemedlemmar|antalmedl|medlemsantal)$/],
-  ["contactName", /^(kontaktperson|kontakt|kontaktnamn|förnamn|fornamn)$/],
-  ["orgName", /^(förening|forening|föreningsnamn|foreningsnamn|kundnamn|klubb|klubbnamn|organisation|organisationsnamn)$/],
+  ["memberCount", /^(antaldeltagare|deltagare|antalmedlemmar|medlemmar|antalsäljandemedlemmar|säljandemedlemmar|antalmedl|medlemsantal|members|numberofmembers|membercount)$/],
+  ["contactName", /^(kontaktperson|kontakt|kontaktnamn|förnamn|fornamn|contact|contactperson|contactname|firstname)$/],
+  ["orgName", /^(förening|forening|föreningsnamn|foreningsnamn|kundnamn|klubb|klubbnamn|organisation|organisationsnamn|club|clubname)$/],
 ];
 
 export function suggestMapping(headers: string[]): ColumnMapping {
@@ -203,28 +204,39 @@ export interface ExportRow {
   note: string | null;
 }
 
-export async function buildExport(senderName: string, rows: ExportRow[]): Promise<Buffer> {
+export async function buildExport(
+  senderName: string,
+  rows: ExportRow[],
+  locale: "sv" | "en" = "sv"
+): Promise<Buffer> {
+  const en = locale === "en";
   const wb = new ExcelJS.Workbook();
   wb.creator = "Roots";
   const ws = wb.addWorksheet("Leads");
   ws.columns = [
-    { header: "Förening", key: "orgName", width: 32 },
-    { header: "Kontaktperson", key: "contactName", width: 24 },
-    { header: "E-post", key: "email", width: 30 },
-    { header: "Webbplats", key: "website", width: 30 },
-    { header: "Antal medlemmar", key: "memberCount", width: 16 },
-    { header: "Räknad försäljning (kr)", key: "totalKr", width: 22 },
-    { header: "Till föreningen (kr)", key: "associationKr", width: 20 },
-    { header: "Förslagslänk", key: "proposalUrl", width: 34 },
+    { header: en ? "Club" : "Förening", key: "orgName", width: 32 },
+    { header: en ? "Contact person" : "Kontaktperson", key: "contactName", width: 24 },
+    { header: en ? "Email" : "E-post", key: "email", width: 30 },
+    { header: en ? "Website" : "Webbplats", key: "website", width: 30 },
+    { header: en ? "Number of members" : "Antal medlemmar", key: "memberCount", width: 16 },
+    { header: en ? "Calculated sales (SEK)" : "Räknad försäljning (kr)", key: "totalKr", width: 22 },
+    { header: en ? "To the club (SEK)" : "Till föreningen (kr)", key: "associationKr", width: 20 },
+    { header: en ? "Proposal link" : "Förslagslänk", key: "proposalUrl", width: 34 },
     { header: "Status", key: "status", width: 16 },
-    { header: "Skickat", key: "sentAt", width: 18 },
-    { header: "Öppnat förslaget (ggr)", key: "proposalOpenCount", width: 20 },
-    { header: "Senast öppnat", key: "proposalOpenedAt", width: 18 },
-    { header: "Anteckning", key: "note", width: 40 },
+    { header: en ? "Sent" : "Skickat", key: "sentAt", width: 18 },
+    { header: en ? "Proposal opened (times)" : "Öppnat förslaget (ggr)", key: "proposalOpenCount", width: 20 },
+    { header: en ? "Last opened" : "Senast öppnat", key: "proposalOpenedAt", width: 18 },
+    { header: en ? "Note" : "Anteckning", key: "note", width: 40 },
   ];
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
-  for (const r of rows) ws.addRow(r);
+  for (const r of rows) {
+    ws.addRow({
+      ...r,
+      sentAt: r.sentAt && stockholmWallClock(r.sentAt),
+      proposalOpenedAt: r.proposalOpenedAt && stockholmWallClock(r.proposalOpenedAt),
+    });
+  }
   ws.getColumn("sentAt").numFmt = "yyyy-mm-dd hh:mm";
   ws.getColumn("proposalOpenedAt").numFmt = "yyyy-mm-dd hh:mm";
   wb.title = `Leads – ${senderName}`;

@@ -16,6 +16,7 @@ import { portalFetch } from "@/lib/portal-api";
 import { publicProductHref } from "@/lib/product-catalog";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
+import { formatPercent } from "@/lib/format";
 import { usePortalUser } from "@/lib/portal-context";
 import { portalPages } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -219,7 +220,7 @@ export default function StatistikPage() {
           const formatted =
             k.changePercent === null
               ? null
-              : `${positive ? "+" : ""}${formatDecimal(k.changePercent, locale)} %`;
+              : formatPercent(`${positive ? "+" : ""}${formatDecimal(k.changePercent, locale)}`, locale);
           return (
             <Card key={k.label}>
               <CardContent className="p-5">
@@ -339,7 +340,7 @@ export default function StatistikPage() {
                       />
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {formatDecimal(p.sharePercent, locale)} %
+                      {formatPercent(formatDecimal(p.sharePercent, locale), locale)}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">

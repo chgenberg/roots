@@ -101,6 +101,25 @@ describe.skipIf(!HAS_DB)("lagets och säljarens vyer (integration)", () => {
     expect(stats.daily.find((d) => d.day === next)?.salesOre).toBe(10_000);
   });
 
+  it("visar lagets andel avrundad per order, samma öre som avräkningen", async () => {
+    const own = await createSalesFixture({ label: "lagoren" });
+    try {
+      // 35 % av 199,50 är 69,825. Per order 69,83, på summan 139,65.
+      await own.seedPaidCardOrder({ goodsOre: 19950 });
+      await own.seedPaidCardOrder({ goodsOre: 19950 });
+      const { cookie } = await own.asUser(own.ids.leaderUser);
+      const res = await own.request(`/v1/dashboard/team/${own.ids.team}`, { headers: { cookie } });
+      const { stats } = (await res.json()) as { stats: Record<string, number> };
+      expect(stats).toMatchObject({ totalSalesOre: 39900, teamEarningsOre: 13966 });
+
+      const { computeTeamSettlement } = await import("../lib/settlement/compute");
+      const settled = await computeTeamSettlement(own.db, own.ids.campaign, own.ids.team);
+      expect(settled.teamShareOre).toBe(stats.teamEarningsOre);
+    } finally {
+      await own.cleanup();
+    }
+  });
+
   it("räknar lagets eget mål före föreningens", async () => {
     await fx.db
       .update(fx.schema.campaigns)

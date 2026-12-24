@@ -26,7 +26,7 @@ import { LoadError } from "@/components/load-error";
 import { ClubOrdersClosedNotice } from "@/components/club-orders-closed-notice";
 import { PortalOrderDialog } from "@/components/portal-order-dialog";
 import { downloadPortalOrdersCsv } from "@/lib/orders-csv";
-import { formatKrValue } from "@/lib/format";
+import { formatKr } from "@/lib/format";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
@@ -124,7 +124,7 @@ export default function BestallningarPage() {
             id: o.id,
             date: o.createdAt?.split("T")[0] ?? "",
             items: o.itemsSummary ?? "",
-            total: `${formatKrValue(o.totalOre, locale)} ${shared.kr}`,
+            total: formatKr(o.totalOre, locale),
             status: mapApiStatus(o.status),
             createdAt: o.createdAt,
             totalOre: o.totalOre,
@@ -136,7 +136,7 @@ export default function BestallningarPage() {
         setOrdersError(t.loadError);
       })
       .finally(() => setLoadingOrders(false));
-  }, [locale, shared.kr, t.loadError]);
+  }, [locale, t.loadError]);
 
   useEffect(() => {
     loadOrders();

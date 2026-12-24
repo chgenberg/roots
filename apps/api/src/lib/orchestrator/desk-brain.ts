@@ -4,6 +4,7 @@
  * och lyft av mejlpaus finns inte.
  */
 
+import { shortTitle } from "./short-title";
 import { chatCompletion, isAiConfigured } from "../ai/openclaw-client";
 import { flags } from "../flags";
 import { childLogger } from "../logger";
@@ -12,6 +13,7 @@ import {
   compactHistory,
   stampBlocks,
 } from "./briefing-blocks";
+import type { UiLocale } from "../ui-locale";
 import {
   CONDUCTOR_EVENTS,
   actionsForDesk,
@@ -87,6 +89,14 @@ Regler:
 - Varje text: ${REPLY_SHAPE}
 - Svara ENDAST JSON: {"replies":[{"name":"...","text":"..."}],"questions":["..."],"ready":false,"drafts":[]}`;
 
+/** Bara språket ändras. Alla regler ovan gäller som de står. */
+const ENGLISH =
+  "SPRÅK: användaren har valt engelska. Skriv reply, text, blurb, questions och title i drafts på brittisk engelska, i stället för svenska. Alla andra regler gäller oförändrade. Skriv aldrig AI eller modellnamn; säg \"I\", ditt namn eller \"the agent\". I briefing behåller du blockrubrikerna JAG / GÖR / VET / SAKNAS / LÄRDOM / KLART och orden KLART: ja / KLART: nej exakt som de är.";
+
+export function systemFor(system: string, locale: UiLocale): string {
+  return locale === "en" ? `${system}\n\n${ENGLISH}` : system;
+}
+
 export function deskBrainEnabled(): boolean {
   return flags.aiEnabled() && isAiConfigured();
 }
@@ -102,10 +112,11 @@ export function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-export function scrubDeskText(text: string): string {
+export function scrubDeskText(text: string, locale: UiLocale = "sv"): string {
+  const agent = locale === "en" ? "the agent" : "agenten";
   return text
-    .replace(/\b(?:Grok|Fable|Claude|GPT-?\d*(?:\.\d+)?(?:-mini)?)\b/gi, "agenten")
-    .replace(/\bAI:n\b/gi, "agenten")
+    .replace(/\b(?:Grok|Fable|Claude|GPT-?\d*(?:\.\d+)?(?:-mini)?)\b/gi, agent)
+    .replace(/\bAI:n\b/gi, agent)
     .replace(/\bAI-?\b/gi, "")
     .replace(/[^\S\n]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
@@ -115,7 +126,7 @@ export function scrubDeskText(text: string): string {
 export function asDraft(row: unknown): DeskBrainDraft | null {
   if (!row || typeof row !== "object") return null;
   const o = row as Record<string, unknown>;
-  const title = typeof o.title === "string" ? o.title.trim().slice(0, 80) : "";
+  const title = typeof o.title === "string" ? shortTitle(o.title) : "";
   const trigger = typeof o.trigger === "string" ? o.trigger : "";
   const action = typeof o.action === "string" ? o.action : "";
   if (!title || !isConductorEvent(trigger) || !isConductorAction(action)) {
@@ -124,11 +135,11 @@ export function asDraft(row: unknown): DeskBrainDraft | null {
   return { title, trigger, action };
 }
 
-function asQuestions(v: unknown): string[] {
+function asQuestions(v: unknown, locale: UiLocale): string[] {
   if (!Array.isArray(v)) return [];
   return v
     .filter((row): row is string => typeof row === "string" && row.trim().length > 6)
-    .map((row) => scrubDeskText(row).replace(/\?+$/, "").slice(0, 200))
+    .map((row) => scrubDeskText(row, locale).replace(/\?+$/, "").slice(0, 200))
     .filter(Boolean)
     .slice(0, 6);
 }
@@ -165,25 +176,26 @@ export function parseDeskOut(
   fallbackBrief: string,
   allowed: string[],
   meta: { model: string; tokens: number },
-  topic: DeskTopic
+  topic: DeskTopic,
+  locale: UiLocale = "sv"
 ): DeskBrainOut | null {
   if (!obj) return null;
-  const reply = typeof obj.reply === "string" ? scrubDeskText(obj.reply).slice(0, 1600) : "";
+  const reply = typeof obj.reply === "string" ? scrubDeskText(obj.reply, locale).slice(0, 1600) : "";
   if (reply.length < 8) return null;
   const blurb =
     typeof obj.blurb === "string" && obj.blurb.trim()
-      ? scrubDeskText(obj.blurb).slice(0, 160)
+      ? scrubDeskText(obj.blurb, locale).slice(0, 160)
       : null;
   const rawBriefing =
     typeof obj.briefing === "string" && obj.briefing.trim()
-      ? scrubDeskText(obj.briefing).slice(0, 2400)
+      ? scrubDeskText(obj.briefing, locale).slice(0, 2400)
       : null;
-  const asked = asQuestions(obj.questions);
+  const asked = asQuestions(obj.questions, locale);
   const ready = obj.ready === true && asked.length === 0;
   const questions =
     ready || asked.length > 0
       ? asked
-      : topicQuestions(topic).map((q) => q.replace(/\?+$/, ""));
+      : topicQuestions(topic, locale).map((q) => q.replace(/\?+$/, ""));
   const briefing = stampOpenBriefing(rawBriefing, questions, ready, fallbackBrief);
   const drafts =
     ready && Array.isArray(obj.drafts)
@@ -204,8 +216,12 @@ export function parseDeskOut(
   };
 }
 
-function scaleForJob(text: string): number {
+function scaleForJob(text: string, locale: UiLocale): number {
   const lower = text.toLowerCase();
+  if (locale === "en") {
+    if (/everyone|all of you|the whole ring|all (the )?(staff|desks)/.test(lower)) return 3;
+    if (/\band\b|\bboth\b|\btwo /.test(lower)) return 2;
+  }
   if (/alla|hela ringen|alla anställda/.test(lower)) return 3;
   if (/\boch\b|både |två /.test(lower)) return 2;
   return 1;
@@ -245,12 +261,14 @@ export async function thinkDeskTurn(input: {
   history: { role: "you" | "agent"; text: string }[];
   rules: { title: string; approved: boolean }[];
   mode?: "train" | "task";
+  locale?: UiLocale;
 }): Promise<DeskBrainOut | null> {
+  const locale = input.locale ?? "sv";
   const allowed = actionsForDesk(input.desk.key, input.desk.name);
   const mode = input.mode ?? "task";
-  const topic = topicFor(input.text || "", input.desk);
+  const topic = topicFor(input.text || "", input.desk, locale);
   const call = await completeJson(
-    mode === "train" ? TRAIN_SYSTEM : TASK_SYSTEM,
+    systemFor(mode === "train" ? TRAIN_SYSTEM : TASK_SYSTEM, locale),
     JSON.stringify({
       anstalld: {
         name: input.desk.name,
@@ -264,7 +282,7 @@ export async function thinkDeskTurn(input: {
       chatt: compactHistory(input.history, 4),
       meddelande: input.text || null,
       katalog: { events: CONDUCTOR_EVENTS, actions: allowed },
-      fragor_tills_klart: topicQuestions(topic),
+      fragor_tills_klart: topicQuestions(topic, locale),
     })
   );
   const fallback = [input.desk.briefing, input.text].filter(Boolean).join("\n").slice(0, 800);
@@ -273,18 +291,21 @@ export async function thinkDeskTurn(input: {
     fallback,
     allowed,
     { model: call.model, tokens: call.tokens },
-    topic
+    topic,
+    locale
   );
 }
 
 export async function thinkGroupTurn(input: {
   desks: { name: string; key: string; blurb: string; briefing?: string }[];
   text: string;
+  locale?: UiLocale;
 }): Promise<GroupBrainOut | null> {
-  const cap = scaleForJob(input.text);
-  const topic = topicFor(input.text);
+  const locale = input.locale ?? "sv";
+  const cap = scaleForJob(input.text, locale);
+  const topic = topicFor(input.text, undefined, locale);
   const call = await completeJson(
-    GROUP_SYSTEM,
+    systemFor(GROUP_SYSTEM, locale),
     JSON.stringify({
       anstallda: input.desks.map((d) => ({
         name: d.name,
@@ -297,7 +318,7 @@ export async function thinkGroupTurn(input: {
       max_anstallda: cap,
       meddelande: input.text,
       katalog: { events: CONDUCTOR_EVENTS },
-      fragor_tills_klart: topicQuestions(topic),
+      fragor_tills_klart: topicQuestions(topic, locale),
     })
   );
   const obj = call.obj;
@@ -309,19 +330,19 @@ export async function thinkGroupTurn(input: {
       if (!row || typeof row !== "object") continue;
       const o = row as Record<string, unknown>;
       const name = typeof o.name === "string" ? o.name.trim() : "";
-      const text = typeof o.text === "string" ? scrubDeskText(o.text).slice(0, 600) : "";
+      const text = typeof o.text === "string" ? scrubDeskText(o.text, locale).slice(0, 600) : "";
       if (!name || !names.has(name) || text.length < 8) continue;
       replies.push({ name, text });
       if (replies.length >= cap) break;
     }
   }
   if (replies.length === 0) return null;
-  const asked = asQuestions(obj.questions);
+  const asked = asQuestions(obj.questions, locale);
   const ready = obj.ready === true && asked.length === 0;
   const questions =
     ready || asked.length > 0
       ? asked
-      : topicQuestions(topic).map((q) => q.replace(/\?+$/, ""));
+      : topicQuestions(topic, locale).map((q) => q.replace(/\?+$/, ""));
   if (replies[0] && !ready) {
     replies[0] = {
       ...replies[0],

@@ -87,7 +87,10 @@ function LoginPageInner() {
 
   /** Sidan personen var på väg till (`?next=`), annars rollens startsida. */
   function goOn(user: { role: string; email?: string } | undefined) {
-    const next = safeInternalPath(searchParams.get("next"), window.location.origin);
+    const { origin } = window.location;
+    const wanted = safeInternalPath(searchParams.get("next"), origin);
+    // Kontrolleras igen: språkbytet i `href` skriver om sökvägen.
+    const next = wanted && safeInternalPath(href(wanted), origin);
     router.push(
       isReviewerEmail(user?.email)
         ? href(REVIEWER_HOME)

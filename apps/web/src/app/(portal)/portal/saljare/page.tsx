@@ -61,7 +61,7 @@ export default function SaljarePage() {
   };
 
   function formatSellerSek(ore: number): string {
-    if (!ore || ore <= 0) return `0 ${shared.kr}`;
+    if (!ore || ore <= 0) return formatKr(0, locale);
     return formatKr(ore, locale);
   }
 

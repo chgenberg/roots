@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { RootsLogo } from "@/components/brand";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import type { Locale } from "@/i18n/config";
 import { getInterest } from "@/i18n/get-dictionary";
 import { cn } from "@/lib/utils";
@@ -25,8 +26,9 @@ export function InterestSplit({
   return (
     <div
       data-marketing={standalone ? "" : undefined}
-      className={cn("bg-background lg:grid lg:grid-cols-2", standalone && "min-h-[100dvh]")}
+      className={cn("bg-background lg:grid lg:grid-cols-2", standalone && "relative min-h-[100dvh]")}
     >
+      {standalone && <LanguageSwitcher floating />}
       <div
         className={cn(
           "relative h-52 sm:h-72 lg:order-2 lg:sticky",

@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { GoalGauge } from "@/components/charts";
 import { cn } from "@/lib/utils";
 import { Download, ImageDown, Lock } from "lucide-react";
-import { formatKr } from "@/lib/format";
+import { formatKr, formatPercent } from "@/lib/format";
 import { downloadCalculatorPdf } from "@/lib/calculator-pdf";
 import { useLocale } from "@/i18n/locale-context";
 import { marketingUi } from "@/i18n/dictionaries/marketing-ui";
@@ -28,7 +28,8 @@ const AVG_PRESETS = [1000, 1500, 2000, 2500, 3000, 4000] as const;
 
 function krLabel(kr: number, locale: string, suffix: string): string {
   const tag = locale === "en" ? "en-GB" : "sv-SE";
-  return `${Math.round(kr).toLocaleString(tag)} ${suffix}`;
+  const amount = Math.round(kr).toLocaleString(tag);
+  return locale === "en" ? `${suffix} ${amount}` : `${amount} ${suffix}`;
 }
 
 interface SliderFieldProps {
@@ -96,12 +97,14 @@ function SliderField({
       />
       <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
         <span>
-          {min.toLocaleString(numberLocale)}
-          {suffix ? ` ${suffix}` : ""}
+          {suffix
+            ? krLabel(min, locale, suffix)
+            : min.toLocaleString(numberLocale)}
         </span>
         <span>
-          {max.toLocaleString(numberLocale)}
-          {suffix ? ` ${suffix}` : ""}
+          {suffix
+            ? krLabel(max, locale, suffix)
+            : max.toLocaleString(numberLocale)}
         </span>
       </div>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -294,9 +297,7 @@ export function RevenueCalculator({
               <PresetRow
                 label={t.quickPick}
                 values={AVG_PRESETS}
-                format={(v) =>
-                  `${v.toLocaleString(locale === "en" ? "en-GB" : "sv-SE")} ${t.currencySuffix}`
-                }
+                format={money}
                 active={inputs.avgPerSellerKr}
                 onPick={(v) => set("avgPerSellerKr", v)}
               />
@@ -342,7 +343,7 @@ export function RevenueCalculator({
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1 text-sm font-semibold tabular-nums text-white">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                {LOCKED_MARGIN_PERCENT}%
+                {formatPercent(LOCKED_MARGIN_PERCENT, locale)}
               </span>
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
@@ -387,7 +388,7 @@ export function RevenueCalculator({
             </p>
             <p className="mt-3 text-sm text-[#7F715B]">
               {t.ofGross.replace("{gross}", money(result.grossKr))} ·{" "}
-              {result.marginPercent}%
+              {formatPercent(result.marginPercent, locale)}
             </p>
             {!knownClubName && (
               <div className="mt-6 max-w-sm space-y-1.5">
@@ -438,7 +439,7 @@ export function RevenueCalculator({
                     club: clubForShare,
                     amount: money(result.earningsKr),
                   })}
-                  subject={share.calcShareButton}
+                  subject={share.calcShareSubject}
                   label={share.calcShareButton}
                   labels={share}
                   disabled={!shareUrl}

@@ -333,7 +333,32 @@ describe.skipIf(!HAS_DB)("avräkningsnotan stämmer med avräkningen (integratio
       `/v1/settlement/statement/${fx.ids.campaign}?format=csv&locale=en`,
       { headers: { cookie: association.cookie } }
     );
-    expect(await english.text()).toMatch(/^Payout statement\r\n/);
+    expect(await english.text()).toMatch(/^Settlement statement\r\n/);
+  });
+
+  it("skriver standardnamnet på engelska i den engelska notan, och rör inte det sparade", async () => {
+    const { db, schema, eq } = fx;
+    const own = eq(schema.campaigns.id, fx.ids.campaign);
+    const name = async () =>
+      (await db.select({ name: schema.campaigns.name }).from(schema.campaigns).where(own))[0]!.name;
+    const before = await name();
+    const swedish = "Roots-försäljning hösten 2026";
+    await db.update(schema.campaigns).set({ name: swedish }).where(own);
+    try {
+      const csv = async (locale: string) =>
+        (
+          await fx.request(`/v1/settlement/statement/${fx.ids.campaign}?format=csv`, {
+            headers: { cookie: association.cookie, "x-roots-locale": locale },
+          })
+        ).text();
+      const english = await csv("en");
+      expect(english).toContain("Roots sale autumn 2026");
+      expect(english).not.toContain(swedish);
+      expect(await csv("sv")).toContain(swedish);
+      expect(await name()).toBe(swedish);
+    } finally {
+      await db.update(schema.campaigns).set({ name: before }).where(own);
+    }
   });
 
   it("visar utbetalningens status, och säger till när en order återbetalats efter utbetalningen", async () => {

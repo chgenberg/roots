@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/i18n/locale-context";
+import { outreach } from "@/i18n/dictionaries/outreach";
 
 export function Modal({
   title,
@@ -18,6 +20,7 @@ export function Modal({
   side?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { locale } = useLocale();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +56,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Stäng"
+            aria-label={outreach[locale].close}
             className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-5 w-5" />

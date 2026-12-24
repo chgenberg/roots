@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Inbox } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/locale-context";
+import { feedback } from "@/i18n/dictionaries/feedback";
+import { tFill } from "@/i18n/format";
 
 type Msg = { id: string; role: string; body: string; imageUrls: string[] };
 
@@ -16,10 +20,10 @@ type Item = {
   messages: Msg[];
 };
 
-function formatWhen(iso: string) {
+function formatWhen(iso: string, locale: Locale) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("sv-SE", {
+  return d.toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -34,6 +38,8 @@ function mediaSrc(url: string): string {
 }
 
 export function AdminFeedbackClient() {
+  const { locale } = useLocale();
+  const t = feedback[locale];
   const [items, setItems] = useState<Item[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -45,7 +51,7 @@ export function AdminFeedbackClient() {
       "/v1/admin/feedback"
     );
     if (!ok) {
-      setError(data?.error || "Kunde inte hämta feedbacken.");
+      setError(data?.error || t.loadFailed);
       setLoading(false);
       return;
     }
@@ -80,25 +86,28 @@ export function AdminFeedbackClient() {
 
   const open = items.find((i) => i.id === openId) ?? null;
   const inbox = items.filter((i) => i.status === "submitted").length;
+  // Rubriken "Skärmdump" sätts av servern när chatten börjar med bara en bild.
+  const titleOf = (item: Item) =>
+    item.title === "Skärmdump" ? t.screenshotTitle : item.title || t.untitled;
 
   return (
     <>
       <header className="mb-6">
         <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
+          {t.eyebrow}
         </p>
         <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-foreground sm:text-[32px]">
-          Feedback
+          {t.heading}
         </h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">
           {inbox
-            ? `${inbox} ${inbox === 1 ? "ny att kopiera" : "nya att kopiera"}`
-            : "Prompten från granskaren hamnar här när hen klickar Skicka."}
+            ? tFill(inbox === 1 ? t.inboxOne : t.inboxMany, { n: inbox })
+            : t.inboxEmpty}
         </p>
       </header>
 
       {loading ? (
-        <p className="mt-8 text-sm text-muted-foreground">Laddar…</p>
+        <p className="mt-8 text-sm text-muted-foreground">{t.loading}</p>
       ) : error ? (
         <p className="mt-8 text-sm text-muted-foreground" role="alert">
           {error}
@@ -106,9 +115,9 @@ export function AdminFeedbackClient() {
       ) : items.length === 0 ? (
         <div className="mt-8 rounded-3xl bg-background p-10 text-center ring-1 ring-inset ring-border">
           <Inbox className="mx-auto h-8 w-8 text-muted-foreground" />
-          <p className="mt-3 text-[15px] font-semibold text-foreground">Inget skickat än</p>
+          <p className="mt-3 text-[15px] font-semibold text-foreground">{t.emptyTitle}</p>
           <p className="mt-1 text-[13.5px] text-muted-foreground">
-            När granskaren skickar en färdig ändring syns promptet här.
+            {t.emptyText}
           </p>
         </div>
       ) : (
@@ -125,14 +134,14 @@ export function AdminFeedbackClient() {
                       : "hover:bg-background"
                   }`}
                 >
-                  <p className="truncate text-sm font-medium">{item.title || "Utan titel"}</p>
+                  <p className="truncate text-sm font-medium">{titleOf(item)}</p>
                   <p
                     className={`mt-0.5 text-xs ${
                       item.id === openId ? "text-inverse-on-surface/70" : "text-muted-foreground"
                     }`}
                   >
-                    {item.fromName} · {formatWhen(item.updatedAt)}
-                    {item.status === "submitted" ? " · Ny" : ""}
+                    {item.fromName} · {formatWhen(item.updatedAt, locale)}
+                    {item.status === "submitted" ? ` · ${t.newTag}` : ""}
                   </p>
                 </button>
               </li>
@@ -144,10 +153,10 @@ export function AdminFeedbackClient() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold tracking-tight text-foreground">
-                    {open.title || "Utan titel"}
+                    {titleOf(open)}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {open.fromName} · {formatWhen(open.updatedAt)}
+                    {open.fromName} · {formatWhen(open.updatedAt, locale)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -158,11 +167,11 @@ export function AdminFeedbackClient() {
                   >
                     {copied === open.id ? (
                       <>
-                        <Check className="h-4 w-4" /> Kopierad
+                        <Check className="h-4 w-4" /> {t.copied}
                       </>
                     ) : (
                       <>
-                        <Copy className="h-4 w-4" /> Kopiera prompt
+                        <Copy className="h-4 w-4" /> {t.copyPrompt}
                       </>
                     )}
                   </button>
@@ -172,7 +181,7 @@ export function AdminFeedbackClient() {
                       onClick={() => void markDone(open.id)}
                       className="inline-flex h-9 items-center rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-inset ring-border"
                     >
-                      Markera som klar
+                      {t.markDone}
                     </button>
                   )}
                 </div>
@@ -185,13 +194,13 @@ export function AdminFeedbackClient() {
               {open.messages.length > 0 && (
                 <details className="mt-5">
                   <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                    Visa chatten
+                    {t.showChat}
                   </summary>
                   <div className="mt-3 space-y-3">
                     {open.messages.map((m) => (
                       <div key={m.id} className="text-sm">
                         <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          {m.role === "user" ? open.fromName : "Agenten"}
+                          {m.role === "user" ? open.fromName : t.agent}
                         </p>
                         {m.imageUrls.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-2">

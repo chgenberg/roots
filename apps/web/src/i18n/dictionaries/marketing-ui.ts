@@ -10,7 +10,7 @@ export const marketingUi = {
       body: "Vi kommer från föreningslivet, tekniken och produkten. Nu bygger vi det vi saknade när vi själva satt i styrelsen.",
       groupAlt: "Roots-teamet samlat utomhus",
       groupCaption:
-        "Roots-teamet: Kent Gustafson, Fredrik Lindqvist, Johan Lindqvist, Christopher Genberg, Ola Nordlund, Johan Fogell, Niclas Corse och Matilda Stukat Grauers.",
+        "Roots-teamet: Kent Gustafsson, Fredrik Lindqvist, Johan Lindqvist, Christopher Genberg, Ola Nordlund, Johan Fogell, Niclas Corse och Matilda Stukat Grauers.",
       roles: {
         clubRep: "Föreningsrepresentant",
         networkSales: "Nätverkssäljare",
@@ -120,10 +120,10 @@ export const marketingUi = {
     team: {
       badge: "The team",
       title: "8 people. One goal.",
-      body: "We come from clubs, tech and product. Now we're building what we missed when we sat on the board.",
+      body: "We come from club life, technology and product. Now we're building what we missed when we were on the board ourselves.",
       groupAlt: "The Roots team outdoors",
       groupCaption:
-        "The Roots team: Kent Gustafson, Fredrik Lindqvist, Johan Lindqvist, Christopher Genberg, Ola Nordlund, Johan Fogell, Niclas Corse and Matilda Stukat Grauers.",
+        "The Roots team: Kent Gustafsson, Fredrik Lindqvist, Johan Lindqvist, Christopher Genberg, Ola Nordlund, Johan Fogell, Niclas Corse and Matilda Stukat Grauers.",
       roles: {
         clubRep: "Club representative",
         networkSales: "Network sales",
@@ -176,7 +176,7 @@ export const marketingUi = {
       thinking: "Thinking…",
       placeholder: "Type your message…",
       send: "Send message",
-      stop: "Stop reply",
+      stop: "Stop the reply",
       disclaimer: "The agent can make mistakes. Double-check important details.",
       error: "Something went wrong. Try again or email hej@roots.nu.",
       open: "Open chat",
@@ -210,7 +210,7 @@ export const marketingUi = {
       goal: "Fundraising goal (optional)",
       profit: "Your club earns",
       ofGross: "of {gross} in total sales",
-      perSellerLabel: "Per seller to you",
+      perSellerLabel: "To your club per seller",
       totalSales: "Total sales",
       setGoal: "Add a goal above and see how close you get.",
       disclaimer:
@@ -219,11 +219,11 @@ export const marketingUi = {
       pdfClubLabel: "Club name in the PDF (optional)",
       pdfClubPlaceholder: "E.g. Hällesåker IF",
       yourNumbers: "Your numbers",
-      numbersIntro: "Two sliders. The green number updates live.",
+      numbersIntro: "Two sliders. The figure updates instantly.",
       quickPick: "Quick pick",
       currencySuffix: "SEK",
-      packsApprox: "≈ {n} premium packs at SEK 399",
-      packsApproxDefault: "≈ {n} premium packs at SEK 399",
+      packsApprox: "≈ {n} Premium packs at SEK 399",
+      packsApproxDefault: "≈ {n} Premium packs at SEK 399",
       hideGoal: "Hide goal",
       addGoal: "Add a fundraising goal (optional)",
     },

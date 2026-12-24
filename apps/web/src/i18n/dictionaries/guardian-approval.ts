@@ -109,9 +109,9 @@ export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
   en: {
     metaTitle: "Approve seller account",
     metaDescription:
-      "The guardian approves that the child sells Roots Schampoo for their club.",
+      "The guardian approves their child selling Roots Schampoo for their club.",
     ariaHome: "Roots home page",
-    title: "Approve that your child sells",
+    title: "Approve your child selling",
     greeting: "Hi {name}!",
     sellerWithYear: "{name} (born {year})",
     intro: "{seller} wants to sell Roots Schampoo for {club}.",
@@ -143,9 +143,9 @@ export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
       "Changed your mind? Email hej@roots.nu and we will close the account.",
     alreadyApprovedTitle: "The account is already approved",
     alreadyApproved:
-      "Someone has already said yes, so your no does not count. Want to close the account? Email hej@roots.nu.",
+      "Someone has already said yes, so your refusal has no effect. Do you want the account closed? Email hej@roots.nu.",
     alreadyDeclined:
-      "The account was already declined, so your approval does not count. Is this a mistake? Email hej@roots.nu.",
+      "The account had already been declined, so your approval has no effect. Has something gone wrong? Email hej@roots.nu.",
     declinedTitle: "The account is closed",
     declinedBody:
       "You have declined. The account is closed and the details are deleted.",

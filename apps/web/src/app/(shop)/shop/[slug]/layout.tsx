@@ -4,6 +4,7 @@ import { getShop } from "@/i18n/get-dictionary";
 import { tFill } from "@/i18n/format";
 import { getRequestLocale, LOCALE_HEADER } from "@/i18n/request-locale";
 import { withLocale } from "@/i18n/paths";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 
 /**
  * MASTERPLAN_01 KC7.2: per-shop OG/canonical-metadata.
@@ -116,14 +117,14 @@ export async function generateMetadata({
       url: canonical,
       title,
       description,
-      // Root-layoutens default-image används om vi inte specificerar
-      // en egen — det blir en konsekvent Roots-photo istället för
-      // en personlig avatar som vi ännu inte lagrar.
+      // Samma Roots-bild för alla butiker. Säljarens eget foto visas aldrig.
+      images: [{ url: DEFAULT_OG_IMAGE }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }

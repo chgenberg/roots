@@ -24,6 +24,7 @@ import {
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
+import { withCurrency } from "@/lib/format";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 
@@ -69,11 +70,12 @@ const INVOICE_STATUS_COLORS: Record<string, string> = {
   CANCELLED: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-function formatSek(ore: number, dateLocale: string, kr: string): string {
-  return `${(ore / 100).toLocaleString(dateLocale, {
+function formatSek(ore: number, dateLocale: string, locale: "sv" | "en"): string {
+  const amount = (ore / 100).toLocaleString(dateLocale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  })} ${kr}`;
+  });
+  return withCurrency(amount, locale);
 }
 
 function formatDateTime(iso: string, dateLocale: string): string {
@@ -297,10 +299,10 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
                               {l.qty}
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
-                              {formatSek(l.unitPriceOre, shared.dateLocale, shared.kr)}
+                              {formatSek(l.unitPriceOre, shared.dateLocale, locale)}
                             </td>
                             <td className="px-3 py-2 text-right font-medium tabular-nums">
-                              {formatSek(l.lineTotalOre, shared.dateLocale, shared.kr)}
+                              {formatSek(l.lineTotalOre, shared.dateLocale, locale)}
                             </td>
                           </tr>
                         ))
@@ -313,13 +315,13 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
                   <div className="flex justify-between text-muted-foreground">
                     <span>{t.subtotal}</span>
                     <span className="tabular-nums">
-                      {formatSek(subtotalOre, shared.dateLocale, shared.kr)}
+                      {formatSek(subtotalOre, shared.dateLocale, locale)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2 text-base font-semibold">
                     <span>{t.total}</span>
                     <span className="tabular-nums">
-                      {formatSek(detail.order.totalOre, shared.dateLocale, shared.kr)}
+                      {formatSek(detail.order.totalOre, shared.dateLocale, locale)}
                     </span>
                   </div>
                 </div>

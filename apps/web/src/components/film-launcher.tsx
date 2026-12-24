@@ -42,8 +42,8 @@ export function FilmLauncher() {
         onClick={() => setFormat(pickFormat())}
         aria-label={t.tabLabel}
         className={cn(
-          "group fixed right-0 top-[58%] z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-xl",
-          "bg-brand-700 px-1.5 py-2.5 text-white shadow-lg transition-all duration-200 sm:px-2 sm:py-3",
+          "group fixed right-0 top-[36%] z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-xl",
+          "bg-brand-700 px-1.5 py-2.5 text-white shadow-lg transition-all duration-200 sm:top-[58%] sm:px-2 sm:py-3",
           "hover:bg-brand-800 hover:pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2",
           "motion-reduce:transition-none",
           open && "pointer-events-none opacity-0"
@@ -127,7 +127,18 @@ function FilmPlayer({ format, locale }: { format: Format; locale: keyof typeof f
         onEnded={() => setEnded(true)}
         onPlay={() => setEnded(false)}
         onError={() => setFailed(true)}
-      />
+      >
+        {/* Texten i själva filmen är på svenska. */}
+        {locale === "en" ? (
+          <track
+            default
+            kind="subtitles"
+            src="/film/roots-film-v3-en.vtt"
+            srcLang="en"
+            label="English"
+          />
+        ) : null}
+      </video>
       {failed ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 p-6 text-center text-sm text-white">
           {t.loadFailed}

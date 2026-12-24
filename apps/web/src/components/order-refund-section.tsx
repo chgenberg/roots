@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { outstandingDirection } from "@/lib/payout-review";
 import { useLocale } from "@/i18n/locale-context";
+import { withCurrency } from "@/lib/format";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { tFill } from "@/i18n/format";
@@ -114,10 +115,13 @@ export function OrderRefundSection({
 
   // Belopp visas med ören när de finns: en återbetalning ska stämma på öret.
   const money = (ore: number) =>
-    `${(ore / 100).toLocaleString(dateLocale, {
-      minimumFractionDigits: ore % 100 === 0 ? 0 : 2,
-      maximumFractionDigits: 2,
-    })} ${c.kr}`;
+    withCurrency(
+      (ore / 100).toLocaleString(dateLocale, {
+        minimumFractionDigits: ore % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+      }),
+      locale
+    );
 
   const [step, setStep] = useState<"closed" | "form" | "confirm">("closed");
   const [mode, setMode] = useState<"full" | "partial">("full");

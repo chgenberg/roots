@@ -60,7 +60,7 @@ import { apiFetch, rootsFetch } from "@/lib/api";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
-import { formatKr } from "@/lib/format";
+import { formatKr, withCurrency } from "@/lib/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { tFill } from "@/i18n/format";
 
@@ -139,13 +139,14 @@ export interface OrderDetail {
   }>;
 }
 
-function formatSek(ore: number, dateLocale: string, currencyLabel: string): string {
+function formatSek(ore: number, dateLocale: string, locale: "sv" | "en"): string {
   // Ören visas när de finns, så att en återbetalning stämmer med Stripe.
   const digits = ore % 100 === 0 ? 0 : 2;
-  return `${(ore / 100).toLocaleString(dateLocale, {
+  const amount = (ore / 100).toLocaleString(dateLocale, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  })} ${currencyLabel}`;
+  });
+  return withCurrency(amount, locale);
 }
 function formatDateTime(iso: string, dateLocale: string): string {
   try {
@@ -734,7 +735,7 @@ export function OrderDetailDialog({
               {!isClosed && (detail.order.refundedOre ?? 0) > 0 && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                   {t.partiallyRefunded}:{" "}
-                  {formatSek(detail.order.refundedOre ?? 0, dateLocale, c.kr)}
+                  {formatSek(detail.order.refundedOre ?? 0, dateLocale, locale)}
                 </p>
               )}
 
@@ -753,7 +754,7 @@ export function OrderDetailDialog({
                   role="alert"
                 >
                   {tFill(t.refundUnfinished, {
-                    amount: formatSek(detail.unfinishedRefund.amountOre, dateLocale, c.kr),
+                    amount: formatSek(detail.unfinishedRefund.amountOre, dateLocale, locale),
                   })}
                 </p>
               )}
@@ -809,13 +810,13 @@ export function OrderDetailDialog({
                             {formatDateTime(r.createdAt, dateLocale)}
                           </span>
                           <span className="tabular-nums font-medium">
-                            {formatSek(r.amountOre, dateLocale, c.kr)}
+                            {formatSek(r.amountOre, dateLocale, locale)}
                           </span>
                         </div>
                         {r.shippingOre > 0 && (
                           <p className="text-xs text-muted-foreground">
                             {tFill(t.refundRowShipping, {
-                              amount: formatSek(r.shippingOre, dateLocale, c.kr),
+                              amount: formatSek(r.shippingOre, dateLocale, locale),
                             })}
                           </p>
                         )}
@@ -1044,10 +1045,10 @@ export function OrderDetailDialog({
                               {l.qty}
                             </td>
                             <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground sm:table-cell">
-                              {formatSek(l.unitPriceOre, dateLocale, c.kr)}
+                              {formatSek(l.unitPriceOre, dateLocale, locale)}
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
-                              {formatSek(l.lineTotalOre, dateLocale, c.kr)}
+                              {formatSek(l.lineTotalOre, dateLocale, locale)}
                             </td>
                           </tr>
                         ))
@@ -1060,28 +1061,28 @@ export function OrderDetailDialog({
                   <div className="flex justify-between text-muted-foreground">
                     <span>{t.subtotal}</span>
                     <span className="tabular-nums">
-                      {formatSek(subtotalOre, dateLocale, c.kr)}
+                      {formatSek(subtotalOre, dateLocale, locale)}
                     </span>
                   </div>
                   {detail.order.shippingOre > 0 && (
                     <div className="flex justify-between text-muted-foreground">
                       <span>{t.shipping}</span>
                       <span className="tabular-nums">
-                        {formatSek(detail.order.shippingOre, dateLocale, c.kr)}
+                        {formatSek(detail.order.shippingOre, dateLocale, locale)}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between border-t pt-2 text-base font-semibold">
                     <span>{t.total}</span>
                     <span className="tabular-nums">
-                      {formatSek(detail.order.totalOre, dateLocale, c.kr)}
+                      {formatSek(detail.order.totalOre, dateLocale, locale)}
                     </span>
                   </div>
                   {(detail.order.refundedOre ?? 0) > 0 && (
                     <div className="flex justify-between text-destructive">
                       <span>{t.refundedTotal}</span>
                       <span className="tabular-nums">
-                        −{formatSek(detail.order.refundedOre ?? 0, dateLocale, c.kr)}
+                        −{formatSek(detail.order.refundedOre ?? 0, dateLocale, locale)}
                       </span>
                     </div>
                   )}

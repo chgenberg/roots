@@ -245,7 +245,7 @@ const ANSWER_LABELS_EN: Record<string, Record<string, string>> = {
 function answersForPrompt(answers: HairAnswers, locale: "sv" | "en"): unknown {
   if (locale !== "en") return answers;
   const map = (group: string, value: string | undefined) =>
-    (value && ANSWER_LABELS_EN[group]?.[value]) || value;
+    value === "okänt" ? "Unknown" : (value && ANSWER_LABELS_EN[group]?.[value]) || value;
   return {
     washFrequency: map("washFrequency", answers.washFrequency),
     hairType: map("hairType", answers.hairType),
@@ -253,7 +253,7 @@ function answersForPrompt(answers: HairAnswers, locale: "sv" | "en"): unknown {
     heatTools: map("heatTools", answers.heatTools),
     chemicalTreatment: map("chemicalTreatment", answers.chemicalTreatment),
     swimFrequency: map("swimFrequency", answers.swimFrequency),
-    stressSleep: answers.stressSleep,
+    stressSleep: map("stressSleep", answers.stressSleep),
     notes: answers.notes,
   };
 }

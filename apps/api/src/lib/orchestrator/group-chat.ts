@@ -13,6 +13,7 @@ import {
   followUpForText,
   greetingForDesk,
   intakeFallback,
+  localizeDesk,
   looksLikeAutomation,
   replyForDraft,
 } from "./desks";
@@ -24,14 +25,19 @@ import {
   listRulesForDesk,
   writeDeskTrace,
 } from "./conductor-store";
+import type { UiLocale } from "../ui-locale";
 
 export async function ingestGroupChat(args: {
   userId: string;
   text?: string;
   greet?: boolean;
+  locale?: UiLocale;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
+  const locale = args.locale ?? "sv";
+  const en = locale === "en";
   const text = args.text?.trim().slice(0, 400) ?? "";
-  const desks = await listDesks();
+  const stored = await listDesks();
+  const desks = stored.map((d) => localizeDesk(d, locale));
   if (desks.length === 0) {
     return { status: 200, body: { ok: true, messages: [] } };
   }
@@ -42,8 +48,10 @@ export async function ingestGroupChat(args: {
     }
     const lead = desks[0];
     const rules = await listRulesForDesk(lead.id);
-    const reply = `Vi är ${desks.map((d) => d.name).join(", ")}. ${greetingForDesk({
-      name: "gruppen",
+    const we = en ? "We are" : "Vi är";
+    const reply = `${we} ${desks.map((d) => d.name).join(", ")}. ${greetingForDesk({
+      locale,
+      name: en ? "the group" : "gruppen",
       on: rules.filter((r) => r.enabled && r.approvedAt).length,
       waiting: rules.filter((r) => !r.approvedAt).length,
       titles: [],
@@ -70,14 +78,15 @@ export async function ingestGroupChat(args: {
         briefing: d.briefing,
       })),
       text,
+      locale,
     });
     if (brain) {
-      const guarded = guardDrafts(brain.drafts);
+      const guarded = guardDrafts(brain.drafts, locale);
       const usable = brain.ready && guarded.ok ? brain.drafts : [];
       if (brain.ready && !guarded.ok && brain.replies[0]) {
         brain.replies[0] = {
           ...brain.replies[0],
-          text: `${brain.replies[0].text}\n\nJag lade inget utkast. ${guarded.reason}`.slice(
+          text: `${brain.replies[0].text}\n\n${en ? "I did not add a draft." : "Jag lade inget utkast."} ${guarded.reason}`.slice(
             0,
             1600
           ),
@@ -97,7 +106,7 @@ export async function ingestGroupChat(args: {
         await writeDeskTrace({
           deskId: speaker.id,
           deskKey: speaker.key,
-          deskName: speaker.name,
+          deskName: (stored.find((d) => d.id === speaker.id) ?? speaker).name,
           model: brain.model,
           tokens: brain.tokens,
           purpose: "task",
@@ -114,15 +123,21 @@ export async function ingestGroupChat(args: {
       for (const draft of usable) {
         const speaker = desks.find((d) => d.name === draft.name);
         if (!speaker) continue;
-        const rule = await createDraftRule(speaker, args.userId, draft.title, draft);
+        const rule = await createDraftRule(
+          speaker,
+          args.userId,
+          draft.title,
+          draft,
+          locale
+        );
         firstRule ??= rule;
       }
       return { status: 200, body: { ok: true, messages, rule: firstRule } };
     }
   }
 
-  const follow = followUpForText(text);
-  if (follow && !looksLikeAutomation(text)) {
+  const follow = followUpForText(text, locale);
+  if (follow && !looksLikeAutomation(text, locale)) {
     const message = await insertMessage({
       deskId: desks[0].id,
       thread: "group",
@@ -132,18 +147,18 @@ export async function ingestGroupChat(args: {
     return { status: 200, body: { ok: true, messages: [message] } };
   }
 
-  if (looksLikeAutomation(text) || /när /.test(text.toLowerCase())) {
-    const blocked = guardDrafts([{ title: text }]);
+  if (looksLikeAutomation(text, locale) || /när /.test(text.toLowerCase())) {
+    const blocked = guardDrafts([{ title: text }], locale);
     if (!blocked.ok) {
       const message = await insertMessage({
         deskId: desks[0].id,
         thread: "group",
         role: "agent",
-        text: `Jag kan inte ta det. ${blocked.reason}`,
+        text: `${en ? "I cannot take that on." : "Jag kan inte ta det."} ${blocked.reason}`,
       });
       return { status: 200, body: { ok: true, messages: [message] } };
     }
-    const draft = draftRuleFromText(text);
+    const draft = draftRuleFromText(text, locale);
     const key = deskKeyForRule(draft.trigger, draft.action);
     const desk = desks.find((d) => d.key === key) ?? desks[0];
     let action = isConductorAction(draft.action) ? draft.action : "card.open";
@@ -164,7 +179,7 @@ export async function ingestGroupChat(args: {
       deskId: desk.id,
       thread: "group",
       role: "agent",
-      text: `${desk.name}: ${replyForDraft({ title: rule.title, trigger, action })}`,
+      text: `${desk.name}: ${replyForDraft({ title: rule.title, trigger, action, locale })}`,
     });
     return { status: 200, body: { ok: true, messages: [message], rule } };
   }
@@ -173,7 +188,7 @@ export async function ingestGroupChat(args: {
     deskId: desks[0].id,
     thread: "group",
     role: "agent",
-    text: intakeFallback("gruppen", text),
+    text: intakeFallback(en ? "the group" : "gruppen", text, undefined, locale),
   });
   return { status: 200, body: { ok: true, messages: [message] } };
 }

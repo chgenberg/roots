@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  associationApprovedEmail,
   guardianApprovalRequestEmail,
   orderConfirmationEmail,
   payoutPaidEmail,
@@ -11,7 +12,7 @@ describe("welcomeEmail", () => {
     const waiting = welcomeEmail("Maja", "SELLER", "sv", { awaitingGuardian: true }).html;
     expect(waiting).toContain("Din butik öppnar när din vårdnadshavare har godkänt.");
     expect(waiting).not.toContain("Du hittar din personliga butik");
-    expect(waiting).toContain(">Min butik</a>");
+    expect(waiting).toContain(">Min shop</a>");
     const open = welcomeEmail("Maja", "SELLER").html;
     expect(open).toContain("Du hittar din personliga butik");
     expect(open).not.toContain("vårdnadshavare");
@@ -22,6 +23,42 @@ describe("welcomeEmail", () => {
 
   it("bryter långa ord så att mejlet ryms på en telefon", () => {
     expect(welcomeEmail("Maja", "SELLER").html).toContain("overflow-wrap:anywhere");
+  });
+});
+
+describe("associationApprovedEmail", () => {
+  const base = {
+    contactName: "Anna Testsson",
+    orgName: "IK Test",
+    dashboardUrl: "https://roots.nu/en/forening",
+    invitesSent: 2,
+    campaignActivated: true,
+    teamCount: 0,
+    unsentInvites: 1,
+  };
+
+  it("är på svenska när inget språk anges", () => {
+    const mail = associationApprovedEmail(base);
+    expect(mail.subject).toBe("IK Test är godkänd – nu kan ni sälja Roots");
+    expect(mail.html).toContain("Vi har skickat inbjudan till 2 lagledare");
+  });
+
+  it("finns på engelska i alla lägen", () => {
+    const mail = associationApprovedEmail({ ...base, locale: "en" });
+    expect(mail.subject).toBe("IK Test is approved – you can now sell Roots");
+    expect(mail.html).toContain('lang="en"');
+    expect(mail.html).toContain("We have sent an invitation to 2 team leaders");
+    expect(mail.html).toContain('href="https://roots.nu/en/forening"');
+    for (const over of [
+      { invitesSent: 1, unsentInvites: 0 },
+      { invitesSent: 0, unsentInvites: 2, campaignActivated: false },
+      { invitesSent: 0, unsentInvites: 0, teamCount: 1 },
+      { invitesSent: 0, unsentInvites: 0, contactName: null },
+    ]) {
+      const { html } = associationApprovedEmail({ ...base, ...over, locale: "en" });
+      // Foten har bolagets adress, som aldrig översätts.
+      expect(html.split("Ourroots AB")[0]).not.toMatch(/[åäöÅÄÖ]|\bHej\b|\blag\b/);
+    }
   });
 });
 
@@ -60,7 +97,7 @@ describe("payoutPaidEmail", () => {
     expect(sv).toContain("det konto ni angav under Inställningar");
     expect(sv).not.toContain("vid registreringen");
     const en = payoutPaidEmail({ ...base, locale: "en" }).html;
-    expect(en).toContain("558.25 SEK");
+    expect(en).toContain("SEK 558.25");
     expect(en).toContain("under\n        Settings");
   });
 });
@@ -138,7 +175,7 @@ describe("orderConfirmationEmail", () => {
       teamName: "P12",
       deliveryDate: "2027-01-15",
     }).html;
-    expect(html).toContain("319.20 SEK");
+    expect(html).toContain("SEK 319.20");
     expect(html).toContain("Group delivery via the team");
     expect(html).toContain("15 January 2027");
     expect(html).toContain("Total paid");

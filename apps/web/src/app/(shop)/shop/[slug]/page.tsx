@@ -292,7 +292,7 @@ export default function SellerShopPage() {
   const deliveryDay = upcomingDeliveryDay(deliveryDate, locale);
 
   return (
-    <div className="min-h-screen bg-brand-50/30" style={clubThemeVars(brand)}>
+    <div className="flex min-h-screen flex-col bg-brand-50/30" style={clubThemeVars(brand)}>
       <BreadcrumbJsonLd
         items={[
           { name: t.breadcrumbHome, url: href("/") },
@@ -321,11 +321,7 @@ export default function SellerShopPage() {
           />
         );
       })}
-      <main
-        className={`mx-auto max-w-3xl px-4 py-8 ${
-          totalItems > 0 && acceptsOrders ? "pb-32" : ""
-        }`}
-      >
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-16 lg:pt-8">
         {/* Skälet visas överst i stället för ett fel först i kassan. */}
         {!acceptsOrders && (
           <div
@@ -619,24 +615,25 @@ export default function SellerShopPage() {
         </div>
       </main>
 
-      {/* Sticky cart bar */}
+      {/* Följer med längst ned men stannar ovanför sidfoten, så att villkor och
+          kontakt går att nå med varor i korgen. */}
       {totalItems > 0 && acceptsOrders && (
         <div
-          className="fixed inset-x-0 bottom-0 border-t bg-background/95 backdrop-blur-sm"
+          className="sticky bottom-0 z-10 border-t bg-background/95 backdrop-blur-sm"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
             <div>
               <p className="text-sm text-muted-foreground">
                 {tFill(totalItems === 1 ? t.productOne : t.productMany, {
                   count: totalItems,
                 })}
               </p>
-              <p className="text-lg font-semibold">
+              <p className="whitespace-nowrap text-lg font-semibold">
                 {formatKr(totalOre, locale)}
               </p>
             </div>
-            <Button size="lg" asChild>
+            <Button size="lg" className="max-[359px]:px-5" asChild>
               <LocaleLink href={`/shop/${slug}/kassa?${toQueryString()}`}>
                 <ShoppingBag className="mr-2 h-4 w-4" />
                 {t.checkout}

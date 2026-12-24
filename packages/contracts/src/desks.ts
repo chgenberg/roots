@@ -86,6 +86,15 @@ export const CADENCE_LABELS: Record<ConductorCadence, string> = {
   weekly: "En gång per vecka",
 };
 
+export const CADENCE_LABELS_EN: Record<ConductorCadence, string> = {
+  always: "All the time",
+  hourly: "Every hour",
+  every_6h: "Every 6 hours",
+  every_12h: "Every 12 hours",
+  daily: "Once a day",
+  weekly: "Once a week",
+};
+
 export function isConductorCadence(v: string): v is ConductorCadence {
   return (CONDUCTOR_CADENCES as readonly string[]).includes(v);
 }

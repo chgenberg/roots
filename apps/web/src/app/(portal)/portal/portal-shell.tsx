@@ -273,7 +273,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   // (pipeline, medlemmar, fakturor …). Utan deras rubriker föll titeln på
   // "/portal" och alla de sidorna hette "Idag".
   const titleItems = useMemo(
-    () => [...navItems, ...buildClubNav(t), ...buildSalesNav(t)],
+    () => [
+      ...navItems,
+      ...buildClubNav(t),
+      ...buildSalesNav(t),
+      { href: "/portal/intakter", label: t.navRevenue },
+    ],
     [navItems, t]
   );
   const pageTitle = titleFromNav(pathname || "/", titleItems, "Portal");
@@ -345,7 +350,6 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <LanguageSwitcher />
               {/* Tills tvåfaktor är på svarar API:et 403 på notiserna. */}
               {!user.mfaEnrollmentRequired && <NotificationBell />}
-              <ThemeToggle />
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
@@ -402,6 +406,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   {user.orgName ? `${roleLabel} · ${user.orgName}` : roleLabel}
                 </p>
               </div>
+              <ThemeToggle />
               <button
                 type="button"
                 onClick={handleLogout}

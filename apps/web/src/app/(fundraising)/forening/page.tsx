@@ -38,7 +38,8 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import type { AssociationDashboard as AssociationDashboardData, CustomerOrder } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
-import { formatKr, pluralSv } from "@/lib/format";
+import { formatKr, formatPercent, pluralSv } from "@/lib/format";
+import { formatKrExact } from "@/lib/team-view";
 import {
   currentCampaign,
   fetchAssociationOverview,
@@ -432,7 +433,7 @@ function AssociationDashboardInner() {
 
       <ForestHero
         label={t.clubShare}
-        value={formatKr(clubShareOre, locale)}
+        value={formatKrExact(clubShareOre, locale)}
         hint={tFill(o.clubShareHint, { pct: LOCKED_MARGIN_PERCENT })}
       >
         {nextStep === "campaign" && teams.length === 0 ? (
@@ -477,7 +478,7 @@ function AssociationDashboardInner() {
           <CardContent className="p-4 sm:p-5">
             <p className="text-xs text-muted-foreground sm:text-sm">{c.totalSales}</p>
             <p className="mt-1 text-xl font-bold sm:text-2xl">
-              {formatKr(totalSales, locale)}
+              {formatKrExact(totalSales, locale)}
             </p>
           </CardContent>
         </Card>
@@ -543,7 +544,7 @@ function AssociationDashboardInner() {
                     </div>
                   </div>
                   <p className="text-sm font-semibold">
-                    {formatKr(order.totalOre, locale)}
+                    {formatKrExact(order.totalOre, locale)}
                   </p>
                 </button>
               ))}
@@ -565,7 +566,7 @@ function AssociationDashboardInner() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium">{o.goalTitle}</p>
-              <span className="text-sm font-bold">{progress}%</span>
+              <span className="text-sm font-bold">{formatPercent(progress, locale)}</span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-brand-100">
               <div
@@ -613,7 +614,7 @@ function AssociationDashboardInner() {
                         </p>
                       </div>
                       <p className="text-sm font-semibold">
-                        {formatKr(team.salesOre, locale)}
+                        {formatKrExact(team.salesOre, locale)}
                       </p>
                     </div>
                     <div className="mt-2 pl-8">
@@ -733,7 +734,7 @@ function AssociationDashboardInner() {
                   id="margin"
                   className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm"
                 >
-                  {LOCKED_MARGIN_PERCENT} %
+                  {formatPercent(LOCKED_MARGIN_PERCENT, locale)}
                 </p>
               </div>
             </div>

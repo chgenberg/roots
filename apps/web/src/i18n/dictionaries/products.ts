@@ -114,7 +114,7 @@ export const products: Record<
       subtitle: "Conditioner · 250 ml",
       tagline: "Soft, smooth hair.",
       description:
-        "After washing, hair needs moisture and movement — not a layer that weighs it down. Roots Conditioner cares with pro-vitamin B5 (Panthenol) and a light emollient complex. Vitamin E and antioxidants from black pepper (Piper Nigrum) and Inga bark protect. SyriCalm® soothes the scalp. Hair is left soft, easy to detangle and free to move. The scent is discreet and neutral.",
+        "After washing, hair needs moisture and suppleness — not a layer that weighs it down. Roots Conditioner conditions with pro-vitamin B5 (Panthenol) and a light emollient complex. Vitamin E and antioxidants from black pepper (Piper Nigrum) and Inga bark protect. SyriCalm® soothes the scalp. Hair is left soft, easy to detangle and moves as it should. The scent is discreet and neutral.",
       priceSek: 199,
       priceOre: 19900,
       volume: "250 ml",
@@ -188,7 +188,7 @@ export const products: Record<
       subtitle: "Shampoo and conditioner",
       tagline: "The foundation for your hair.",
       description:
-        "Shampoo and conditioner made to be used together. The shampoo cleanses gently with sugar-based surfactants. The conditioner adds moisture and movement without the weight. SyriCalm®, from reed and mushroom, is in both. The scent is discreet and neutral. As a pack: SEK 299 instead of SEK 398 bought separately.",
+        "Shampoo and conditioner made to be used together. The shampoo cleanses gently with sugar-based surfactants. The conditioner adds moisture and suppleness without the weight. SyriCalm®, from reed and mushroom, is in both. The scent is discreet and neutral. As a pack: SEK 299 instead of SEK 398 bought separately.",
       priceSek: 299,
       priceOre: 29900,
       volume: "2 × 250 ml",
@@ -232,7 +232,7 @@ export const products: Record<
       subtitle: "Shampoo, conditioner and body wash",
       tagline: "Three bottles. One routine.",
       description:
-        "Shampoo, conditioner and body wash made to be used together. They cleanse gently, care for what needs care and leave hair and skin alone. SyriCalm®, from reed and mushroom, runs through all three. The scent is discreet and neutral. As a pack: SEK 399 instead of SEK 577 bought separately.",
+        "Shampoo, conditioner and body wash made to be used together. They cleanse gently, care for what needs care and leave the natural balance of hair and skin undisturbed. SyriCalm®, from reed and mushroom, runs through all three. The scent is discreet and neutral. As a pack: SEK 399 instead of SEK 577 bought separately.",
       priceSek: 399,
       priceOre: 39900,
       volume: "3 × 250 ml",
@@ -247,7 +247,7 @@ export const products: Record<
         { slug: "conditioner", label: "Roots Conditioner, 250 ml" },
         { slug: "body-wash", label: "Roots Body Wash, 250 ml" },
       ],
-      category: "Premium pack",
+      category: "Pack",
       ui: { ...sharedUi.en },
     },
   },
@@ -281,7 +281,7 @@ export const products: Record<
       subtitle: "Two shampoos, conditioner and body wash",
       tagline: "The whole routine, with a spare shampoo.",
       description:
-        "The whole routine plus an extra shampoo, for the household where shampoo runs out first. Shampoo, conditioner and body wash made to be used together. They cleanse gently, care for what needs care and leave hair and skin alone. SyriCalm®, from reed and mushroom, runs through them all. As a pack: SEK 499 instead of SEK 776 bought separately.",
+        "The whole routine plus an extra shampoo, for the household where shampoo runs out first. Shampoo, conditioner and body wash made to be used together. They cleanse gently, care for what needs care and leave the natural balance of hair and skin undisturbed. SyriCalm®, from reed and mushroom, runs through them all. As a pack: SEK 499 instead of SEK 776 bought separately.",
       priceSek: 499,
       priceOre: 49900,
       volume: "4 × 250 ml",
@@ -327,7 +327,7 @@ export const productListingExtras: Record<
     },
     en: {
       listingTagline:
-        "Moisture and movement without the weight. Panthenol, vitamin E and SyriCalm®.",
+        "Moisture and suppleness without the weight. Panthenol, vitamin E and SyriCalm®.",
       listingHighlights: ["Panthenol", "Vitamin E", "Never heavy"],
     },
   },
@@ -339,7 +339,7 @@ export const productListingExtras: Record<
     },
     en: {
       listingTagline:
-        "Cleanses without drying. Panthenol and SyriCalm® leave skin soft.",
+        "Cleanses without drying out. Panthenol and SyriCalm® leave skin soft.",
       listingHighlights: ["Mild surfactants", "SyriCalm®", "Neutral scent"],
     },
   },

@@ -36,8 +36,10 @@ function getRoleMeta(
 ) {
   if (role === "CLUB_ADMIN" || role === "CLUB_MEMBER")
     return { label: t.roleClub, description: t.roleClubDesc, color: "bg-brand-50 text-brand-600" };
-  if (role === "SALES_REP" || role === "SALES_ADMIN")
-    return { label: role === "SALES_ADMIN" ? t.roleSalesAdmin : t.roleSeller, description: t.roleSellerDesc, color: "bg-brand-50 text-brand-600" };
+  if (role === "SALES_ADMIN")
+    return { label: t.roleSalesAdmin, description: t.roleSalesAdminDesc, color: "bg-brand-50 text-brand-600" };
+  if (role === "SALES_REP")
+    return { label: t.roleSeller, description: t.roleSellerDesc, color: "bg-brand-50 text-brand-600" };
   return { label: t.roleAdmin, description: t.roleAdminDesc, color: "bg-brand-50 text-brand-600" };
 }
 

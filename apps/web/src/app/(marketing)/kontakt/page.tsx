@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MapPin, Phone, Send } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { LEGAL_IDENTITY } from "@/lib/legal-identity";
+import { LEGAL_IDENTITY, countryName } from "@/lib/legal-identity";
 import { useLocale } from "@/i18n/locale-context";
 import { pages } from "@/i18n/dictionaries/pages";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 export default function KontaktPage() {
   const { locale } = useLocale();
@@ -78,7 +79,7 @@ export default function KontaktPage() {
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form ref={keepOnLanguageSwitch} onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="name">{t.form.name}</Label>
@@ -195,7 +196,7 @@ export default function KontaktPage() {
                       <br />
                       {LEGAL_IDENTITY.address.postalCode}{" "}
                       {LEGAL_IDENTITY.address.city},{" "}
-                      {LEGAL_IDENTITY.address.country}
+                      {countryName(locale)}
                     </address>
                     <p className="mt-2 text-xs text-muted-foreground">
                       {t.orgNumberLabel} {LEGAL_IDENTITY.orgNumber}

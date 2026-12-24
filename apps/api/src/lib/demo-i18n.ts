@@ -50,10 +50,16 @@ const STRING_OVERLAY: Record<string, string> = {
     "Demo IF Sundsvall is raising money for a shared youth cup. Every pack gives the club a 35% contribution — funds go to travel, accommodation and match fees.",
 };
 
+/** Standardnamnet från snabbstarten ("Roots-försäljning hösten 2026"). */
+function defaultCampaignNameEn(value: string): string | null {
+  const m = /^Roots-försäljning (våren|hösten) (\d{4})$/.exec(value);
+  return m ? `Roots sale ${m[1] === "våren" ? "spring" : "autumn"} ${m[2]}` : null;
+}
+
 function overlayString(locale: UiLocale, value: string | null | undefined): string {
   if (!value) return value ?? "";
   if (locale !== "en") return value;
-  return STRING_OVERLAY[value] ?? value;
+  return STRING_OVERLAY[value] ?? defaultCampaignNameEn(value) ?? value;
 }
 
 export function localizeDemoOrgName(

@@ -27,6 +27,11 @@ export const users = pgTable("users", {
   addressLine2: varchar("address_line2", { length: 255 }),
   city: varchar("city", { length: 100 }),
   postalCode: varchar("postal_code", { length: 20 }),
+  /**
+   * "sv" eller "en". Styr språket i mejlen till kontot. Tomt betyder svenska.
+   * Sätts när kontot skapas och följer sedan språket vid inloggning.
+   */
+  locale: varchar("locale", { length: 5 }),
   // TOTP-hemligheten sätts när användaren börjar registrera sin app.
   // `mfaEnabledAt` är det som avgör om kravet är uppfyllt — annars hade en
   // stängd flik mitt i QR-skanningen låst ute användaren.

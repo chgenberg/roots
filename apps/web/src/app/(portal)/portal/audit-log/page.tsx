@@ -334,19 +334,19 @@ export default function AuditLogPage() {
                   <div key={it.id} className="p-4">
                     <button
                       type="button"
-                      className="flex w-full items-start gap-3 text-left"
+                      className="flex w-full flex-wrap items-start gap-x-3 gap-y-1.5 text-left sm:flex-nowrap"
                       onClick={() =>
                         setExpandedId(expanded ? null : it.id)
                       }
                     >
                       <Badge
                         variant="outline"
-                        className={`shrink-0 font-mono text-[10px] ${actionTone(it.action)}`}
+                        className={`max-w-full break-all font-mono text-[10px] sm:shrink-0 ${actionTone(it.action)}`}
                       >
                         {it.action}
                       </Badge>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-muted-foreground">
+                      <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
+                        <p className="break-words text-xs text-muted-foreground">
                           {formatDateTime(it.createdAt, shared.dateLocale)}
                           {it.entityType && (
                             <>
@@ -369,7 +369,7 @@ export default function AuditLogPage() {
                         )}
                       </div>
                       <ChevronRight
-                        className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                        className={`ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
                           expanded ? "rotate-90" : ""
                         }`}
                       />

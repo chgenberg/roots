@@ -53,7 +53,7 @@ export const connectedClubs: ClubLogo[] = [
           "A racket club that both fills and owns its own venue, Öbacka Sportcenter in Härnösand.",
         body: [
           "Härnösands Racketklubb was formed in 2021 when VåRö Tennisklubb and the local badminton club merged. Today the club brings tennis, badminton, table tennis, padel, pickleball and touch tennis together under one roof.",
-          "What sets the club apart is that the members own the hall. A full-time tennis coach and a large group of volunteers run training, courses and tournaments, from the racket school for the youngest to the club championships and VåRö Open.",
+          "What sets the club apart is that the members own the hall. An employed tennis coach and a large group of volunteers run training, courses and tournaments, from the racket school for the youngest to the club championships and VåRö Open.",
         ],
         facts: [
           "Owns and runs Öbacka Sportcenter",
@@ -214,8 +214,8 @@ export const connectedClubs: ClubLogo[] = [
         summary:
           "An inclusive riding club with a riding school, competition riding and around 400 members.",
         body: [
-          "Vännäs Ryttarförening has existed since 1980 and is based at Norrmalm, just outside Vännäs by the Ume river. The facility has two indoor arenas, several stables, paddocks and outdoor arenas, close to the riding trails in Pengfors.",
-          "The riding school is the heart of the club, with around 125 riders and 14 horses and ponies. There are pony sessions for the youngest, beginner groups for children and adults, dressage and jumping groups and adapted riding. The club also has competition riders, western and working equitation.",
+          "Vännäs Ryttarförening has existed since 1980 and is based at Norrmalm, just outside Vännäs by the River Ume. The facility has two indoor arenas, several stables, paddocks and outdoor arenas, close to the riding trails in Pengfors.",
+          "The riding school is the heart of the club, with around 125 riders and 14 horses and ponies. There are pony sessions for the youngest, beginner groups for children and adults, dressage and jumping groups and adapted riding. The club also has competition riders, western riding and working equitation.",
         ],
         facts: [
           "Founded in 1980, around 400 members",

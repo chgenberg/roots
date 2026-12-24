@@ -828,6 +828,8 @@ portal.post("/members/invite", async (c) => {
         role: requestedRole,
         orgId,
         contactName: contactName || null,
+        // Den inbjudnas språk är okänt än; mejlet och kontot följer den som bjuder in.
+        locale,
       })
       .returning({
         id: users.id,

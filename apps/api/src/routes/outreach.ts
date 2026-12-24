@@ -19,6 +19,17 @@ import { isDemoSession, type SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { getEmailSender, isRealEmailSend, type SendEmailResult } from "../lib/email";
 import { childLogger } from "../lib/logger";
+import { resolveUiLocale, type UiLocale } from "../lib/ui-locale";
+import {
+  SEND_INTERRUPTED,
+  SEND_PAUSED_REASON,
+  SEND_UNKNOWN_REASON,
+  STATUS_LABELS,
+  lastErrorText,
+  missingText,
+  outreachText,
+  statusLabels,
+} from "../lib/outreach/messages";
 import { redis } from "../lib/redis";
 import {
   DEFAULT_BODY_TEMPLATE,
@@ -52,40 +63,27 @@ const SEND_BUDGET_MS = 15_000;
 /** Längre än en omgång kan ta (budget + ett sista mejl), så låset inte löper ut mitt i. */
 const SEND_LOCK_TTL_S = 120;
 
-export const STATUS_LABELS: Record<string, string> = {
-  draft: "Utkast",
-  approved: "Godkänd",
-  sending: "Skickas",
-  sent: "Skickad",
-  replied: "Har svarat",
-  meeting: "Möte bokat",
-  declined: "Inte intresserad",
-  failed: "Misslyckades",
-};
-
 type Guard =
   | { ok: true; session: SessionData }
   | { ok: false; res: Response };
 
 async function guard(c: Context): Promise<Guard> {
   const session = await requireSession(c);
-  if (!session) return { ok: false, res: c.json({ error: "Ej inloggad" }, 401) };
+  if (!session) return { ok: false, res: c.json({ error: outreachText(resolveUiLocale(c), "notLoggedIn") }, 401) };
   if (!ROLES.has(session.role)) {
-    return { ok: false, res: c.json({ error: "Behörighet saknas" }, 403) };
+    return { ok: false, res: c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403) };
   }
   return { ok: true, session };
 }
-
-const DEMO_DENIED = "Demokontot visar bara antal, inga namn eller adresser.";
 
 function canSee(session: SessionData, sender: Sender): boolean {
   return MANAGER_ROLES.has(session.role) || sender.userId === session.userId;
 }
 
 async function loadSender(c: Context, session: SessionData, id: string): Promise<Sender | Response> {
-  if (!z.string().uuid().safeParse(id).success) return c.json({ error: "Okänd avsändare" }, 404);
+  if (!z.string().uuid().safeParse(id).success) return c.json({ error: outreachText(resolveUiLocale(c), "unknownSender") }, 404);
   const [sender] = await db.select().from(outreachSenders).where(eq(outreachSenders.id, id)).limit(1);
-  if (!sender || !canSee(session, sender)) return c.json({ error: "Okänd avsändare" }, 404);
+  if (!sender || !canSee(session, sender)) return c.json({ error: outreachText(resolveUiLocale(c), "unknownSender") }, 404);
   return sender;
 }
 
@@ -123,7 +121,7 @@ function render(sender: Sender, lead: Lead) {
   });
 }
 
-function serializeLead(sender: Sender, lead: Lead) {
+function serializeLead(sender: Sender, lead: Lead, locale: UiLocale) {
   const calc = calculateLead(lead);
   return {
     id: lead.id,
@@ -139,11 +137,11 @@ function serializeLead(sender: Sender, lead: Lead) {
     status: lead.status,
     hasOverride: Boolean(lead.subjectOverride || lead.bodyOverride),
     note: lead.note,
-    missing: render(sender, lead).missing,
+    missing: missingText(locale, render(sender, lead).missing),
     proposalUrl: proposalUrl(lead.token),
     sentAt: lead.sentAt?.toISOString() ?? null,
     approvedAt: lead.approvedAt?.toISOString() ?? null,
-    lastError: lead.lastError,
+    lastError: lastErrorText(locale, lead.lastError),
     proposalOpenCount: lead.proposalOpenCount,
     proposalOpenedAt: lead.proposalOpenedAt?.toISOString() ?? null,
   };
@@ -199,10 +197,10 @@ outreach.get("/senders", async (c) => {
   return c.json({
     emailEnabled: emailEnabled(),
     canManage: MANAGER_ROLES.has(g.session.role),
-    statusLabels: STATUS_LABELS,
+    statusLabels: statusLabels(resolveUiLocale(c)),
     senders: senders.map((s, i) => ({
       ...serializeSender(s),
-      ...(demo ? { name: `Avsändare ${i + 1}`, email: "", phone: null, userId: null } : {}),
+      ...(demo ? { name: outreachText(resolveUiLocale(c), "demoSender", { n: i + 1 }), email: "", phone: null, userId: null } : {}),
       sentToday: today[i],
       // Ett nej kan sparas före utskicket, så status räcker inte för att räkna skickade.
       sentTotal: everSent.find((r) => r.senderId === s.id)?.n ?? 0,
@@ -236,8 +234,8 @@ const SenderSchema = z.object({
   userEmail: z.string().trim().toLowerCase().email().optional().nullable(),
 });
 
-function senderError(): string {
-  return `Fyll i namn (utan tecken som < > " , ;) och en e-postadress som slutar på @${sendingDomain()}`;
+function senderError(c: Context): string {
+  return outreachText(resolveUiLocale(c), "senderInvalid", { domain: sendingDomain() });
 }
 
 async function userIdFor(email: string | null | undefined): Promise<string | null | "missing"> {
@@ -250,12 +248,12 @@ outreach.post("/senders", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
   if (!MANAGER_ROLES.has(g.session.role) || isDemoSession(g.session)) {
-    return c.json({ error: "Behörighet saknas" }, 403);
+    return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   }
   const parsed = SenderSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: senderError() }, 400);
+  if (!parsed.success) return c.json({ error: senderError(c) }, 400);
   const userId = await userIdFor(parsed.data.userEmail);
-  if (userId === "missing") return c.json({ error: "Det finns inget konto med den e-postadressen" }, 400);
+  if (userId === "missing") return c.json({ error: outreachText(resolveUiLocale(c), "noAccount") }, 400);
   const [row] = await db
     .insert(outreachSenders)
     .values({
@@ -275,24 +273,24 @@ outreach.post("/senders", async (c) => {
 outreach.patch("/senders/:id", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
   const parsed = SenderSchema.partial().safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: senderError() }, 400);
+  if (!parsed.success) return c.json({ error: senderError(c) }, 400);
   const { userEmail, ...rest } = parsed.data;
   if (rest.email !== undefined && rest.email !== sender.email && !MANAGER_ROLES.has(g.session.role)) {
-    return c.json({ error: "Bara admin kan byta avsändaradress" }, 403);
+    return c.json({ error: outreachText(resolveUiLocale(c), "adminOnlyAddress") }, 403);
   }
   // Dagstaket skyddar avsändardomänen. Den som skickar får inte höja sitt eget.
   if (rest.dailyCap !== undefined && rest.dailyCap !== sender.dailyCap && !MANAGER_ROLES.has(g.session.role)) {
-    return c.json({ error: "Bara admin kan ändra antal mejl per dag" }, 403);
+    return c.json({ error: outreachText(resolveUiLocale(c), "adminOnlyCap") }, 403);
   }
   let userId: string | null | undefined;
   if (userEmail !== undefined) {
-    if (!MANAGER_ROLES.has(g.session.role)) return c.json({ error: "Behörighet saknas" }, 403);
+    if (!MANAGER_ROLES.has(g.session.role)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
     const found = await userIdFor(userEmail);
-    if (found === "missing") return c.json({ error: "Det finns inget konto med den e-postadressen" }, 400);
+    if (found === "missing") return c.json({ error: outreachText(resolveUiLocale(c), "noAccount") }, 400);
     userId = found;
   }
   const [row] = await db
@@ -328,7 +326,7 @@ outreach.patch("/senders/:id", async (c) => {
 outreach.get("/senders/:id/leads", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "demoDenied") }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
 
@@ -364,7 +362,7 @@ outreach.get("/senders/:id/leads", async (c) => {
     .select({ n: count() })
     .from(outreachLeads)
     .where(and(eq(outreachLeads.senderId, sender.id), gt(outreachLeads.proposalOpenCount, 0)));
-  return c.json({ leads: rows.map((l) => serializeLead(sender, l)), total: total?.n ?? 0, opened: opened?.n ?? 0 });
+  return c.json({ leads: rows.map((l) => serializeLead(sender, l, resolveUiLocale(c))), total: total?.n ?? 0, opened: opened?.n ?? 0 });
 });
 
 /** Adresser som tackat nej, oavsett vilken avsändare de sa det till. */
@@ -391,17 +389,17 @@ const ImportSchema = z.object({
 outreach.post("/senders/:id/import", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
   const parsed = ImportSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: "Filen kunde inte läsas" }, 400);
+  if (!parsed.success) return c.json({ error: outreachText(resolveUiLocale(c), "fileUnreadable") }, 400);
 
   let wb;
   try {
     wb = await loadWorkbook(Buffer.from(parsed.data.fileBase64, "base64"));
   } catch {
-    return c.json({ error: "Filen är inte en Excel-fil (.xlsx)" }, 400);
+    return c.json({ error: outreachText(resolveUiLocale(c), "notExcel") }, 400);
   }
 
   const dryRun = c.req.query("preview") === "1";
@@ -411,13 +409,13 @@ outreach.post("/senders/:id/import", async (c) => {
 
   const mapping = parsed.data.mapping as ColumnMapping;
   if (mapping.orgName == null || mapping.email == null) {
-    return c.json({ error: "Välj vilken kolumn som är förening och vilken som är e-post" }, 400);
+    return c.json({ error: outreachText(resolveUiLocale(c), "chooseColumns") }, 400);
   }
   let result;
   try {
     result = parseLeads(wb, parsed.data.sheet, mapping);
   } catch {
-    return c.json({ error: "Bladet finns inte i filen" }, 400);
+    return c.json({ error: outreachText(resolveUiLocale(c), "sheetMissing") }, 400);
   }
 
   let created = 0;
@@ -478,22 +476,22 @@ const LeadPatchSchema = z.object({
 outreach.patch("/leads/:id", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const [found] = await loadLeads(c, g.session, [c.req.param("id")]);
-  if (!found) return c.json({ error: "Okänd förening" }, 404);
+  if (!found) return c.json({ error: outreachText(resolveUiLocale(c), "unknownLead") }, 404);
   const parsed = LeadPatchSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: "Ogiltiga uppgifter" }, 400);
+  if (!parsed.success) return c.json({ error: outreachText(resolveUiLocale(c), "invalidDetails") }, 400);
   const patch = parsed.data;
 
   const contentChanged = Object.keys(patch).some((k) => k !== "note" && k !== "status");
   const locked = ["sent", "sending", "replied", "meeting", "declined"].includes(found.lead.status);
   if (contentChanged && locked) {
-    return c.json({ error: "Mejlet är redan skickat och kan inte ändras" }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "alreadySent") }, 409);
   }
   // Ett nej kan komma per telefon före utskicket, och ett felklick går att ångra då.
   const unsentDeclined = found.lead.status === "declined" && !found.lead.sentAt;
   if (patch.status === "draft" && found.lead.status !== "approved" && found.lead.status !== "failed" && !unsentDeclined) {
-    return c.json({ error: "Bara godkända eller misslyckade mejl kan göras om till utkast" }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "onlyApprovedToDraft") }, 409);
   }
   // Nejet stoppade adressen hos alla avsändare. Att ångra det släpper den hos
   // alla, så det får inte ta bort ett nej som någon annan har fått.
@@ -508,26 +506,26 @@ outreach.patch("/leads/:id", async (c) => {
       .from(outreachLeads)
       .where(sql`lower(${outreachLeads.email}) = ${found.lead.email.toLowerCase()}`);
     if (sameAddress.some((r) => r.sentAt && ["declined", "replied", "meeting"].includes(r.status))) {
-      return c.json({ error: "Mottagaren har redan svarat på ett tidigare mejl. Nejet går inte att ångra." }, 409);
+      return c.json({ error: outreachText(resolveUiLocale(c), "alreadyReplied") }, 409);
     }
     const others = sameAddress.some((r) => r.senderId !== found.lead.senderId && r.status === "declined");
     if (others && !MANAGER_ROLES.has(g.session.role)) {
       return c.json(
-        { error: "Adressen finns hos flera avsändare. Be en administratör ångra nejet." },
+        { error: outreachText(resolveUiLocale(c), "severalSenders") },
         409
       );
     }
   }
   if (patch.status === "declined" && found.lead.status === "sending") {
-    return c.json({ error: "Mejlet håller på att skickas. Försök igen om en stund." }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "beingSent") }, 409);
   }
   if (patch.status && patch.status !== "draft" && patch.status !== "declined" && !found.lead.sentAt) {
-    return c.json({ error: "Markera svar och möten först när mejlet är skickat" }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "notSentYet") }, 409);
   }
 
   if (patch.website) {
     const website = parseWebsite(patch.website);
-    if (!website) return c.json({ error: "Webbplatsen ser inte ut som en adress" }, 400);
+    if (!website) return c.json({ error: outreachText(resolveUiLocale(c), "badWebsite") }, 400);
     patch.website = website;
   }
 
@@ -551,7 +549,7 @@ outreach.patch("/leads/:id", async (c) => {
     // Utskicket kan ha tagit raden sedan den lästes.
     .where(and(eq(outreachLeads.id, found.lead.id), eq(outreachLeads.status, found.lead.status)))
     .returning();
-  if (!row) return c.json({ error: "Raden ändrades just. Ladda om och försök igen." }, 409);
+  if (!row) return c.json({ error: outreachText(resolveUiLocale(c), "rowChanged") }, 409);
   // Nejet gäller adressen: väntande mejl till den stoppas hos alla avsändare.
   if (patch.status === "declined") {
     await db
@@ -576,18 +574,18 @@ outreach.patch("/leads/:id", async (c) => {
         )
       );
   }
-  return c.json({ lead: serializeLead(found.sender, row) });
+  return c.json({ lead: serializeLead(found.sender, row, resolveUiLocale(c)) });
 });
 
 outreach.delete("/leads/:id", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const [found] = await loadLeads(c, g.session, [c.req.param("id")]);
-  if (!found) return c.json({ error: "Okänd förening" }, 404);
-  if (found.lead.sentAt) return c.json({ error: "Skickade mejl tas inte bort" }, 409);
+  if (!found) return c.json({ error: outreachText(resolveUiLocale(c), "unknownLead") }, 404);
+  if (found.lead.sentAt) return c.json({ error: outreachText(resolveUiLocale(c), "sentNotRemoved") }, 409);
   if (found.lead.status === "declined") {
-    return c.json({ error: "Ett nej sparas, så att adressen inte importeras igen." }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "declinedKept") }, 409);
   }
   await db.delete(outreachLeads).where(eq(outreachLeads.id, found.lead.id));
   return c.json({ ok: true });
@@ -596,9 +594,9 @@ outreach.delete("/leads/:id", async (c) => {
 outreach.get("/leads/:id/preview", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "demoDenied") }, 403);
   const [found] = await loadLeads(c, g.session, [c.req.param("id")]);
-  if (!found) return c.json({ error: "Okänd förening" }, 404);
+  if (!found) return c.json({ error: outreachText(resolveUiLocale(c), "unknownLead") }, 404);
   const mail = render(found.sender, found.lead);
   return c.json({
     from: `${found.sender.name} <${found.sender.email}>`,
@@ -606,7 +604,7 @@ outreach.get("/leads/:id/preview", async (c) => {
     subject: mail.subject,
     html: mail.html,
     text: mail.text,
-    missing: mail.missing,
+    missing: missingText(resolveUiLocale(c), mail.missing),
     subjectTemplate: found.lead.subjectOverride ?? found.sender.subjectTemplate,
     bodyTemplate: found.lead.bodyOverride ?? found.sender.bodyTemplate,
     hasOverride: Boolean(found.lead.subjectOverride || found.lead.bodyOverride),
@@ -618,9 +616,9 @@ const IdsSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(2000) })
 outreach.post("/leads/approve", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const parsed = IdsSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: "Inga föreningar valda" }, 400);
+  if (!parsed.success) return c.json({ error: outreachText(resolveUiLocale(c), "noneSelected") }, 400);
   const found = await loadLeads(c, g.session, parsed.data.ids);
   const declined = await declinedEmails(found.map((r) => r.lead.email));
   const ready = found
@@ -662,11 +660,11 @@ export async function claimNextApproved(senderId: string): Promise<Lead | null> 
 outreach.post("/senders/:id/send", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: "Behörighet saknas" }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "forbidden") }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
   if (!emailEnabled()) {
-    return c.json({ error: "Mejl är pausade. Inget skickades.", code: "EMAIL_PAUSED" }, 409);
+    return c.json({ error: outreachText(resolveUiLocale(c), "emailPaused"), code: "EMAIL_PAUSED" }, 409);
   }
 
   // Ett utskick i taget per avsändare. Dagstaket räknas en gång per körning,
@@ -680,12 +678,12 @@ outreach.post("/senders/:id/send", async (c) => {
   } catch (err) {
     log.error({ err, senderId: sender.id }, "outreach send lock unavailable (redis)");
     if (process.env.NODE_ENV === "production") {
-      return c.json({ error: "Utskicket kunde inte starta just nu. Försök igen om en stund." }, 503);
+      return c.json({ error: outreachText(resolveUiLocale(c), "sendUnavailable") }, 503);
     }
   }
   if (locked === null) {
     return c.json(
-      { error: "Ett utskick pågår redan för den här avsändaren.", code: "SEND_IN_PROGRESS" },
+      { error: outreachText(resolveUiLocale(c), "sendInProgress"), code: "SEND_IN_PROGRESS" },
       409
     );
   }
@@ -714,7 +712,7 @@ async function sendBatch(c: Context, sender: Sender): Promise<Response> {
     .update(outreachLeads)
     .set({
       status: "failed",
-      lastError: "Utskicket avbröts. Kolla i Skickat om mejlet gick iväg innan du godkänner igen.",
+      lastError: SEND_INTERRUPTED,
       updatedAt: new Date(),
     })
     .where(
@@ -770,7 +768,7 @@ async function sendBatch(c: Context, sender: Sender): Promise<Response> {
       sent++;
     } else {
       const reason =
-        result.mocked ? "Mejl är pausade" : (result.error ?? "Okänt fel").slice(0, 500);
+        result.mocked ? SEND_PAUSED_REASON : (result.error ?? SEND_UNKNOWN_REASON).slice(0, 500);
       await db
         .update(outreachLeads)
         .set({ status: "failed", lastError: reason, updatedAt: new Date() })
@@ -800,7 +798,7 @@ async function sendBatch(c: Context, sender: Sender): Promise<Response> {
 outreach.get("/senders/:id/export", async (c) => {
   const g = await guard(c);
   if (!g.ok) return g.res;
-  if (isDemoSession(g.session)) return c.json({ error: DEMO_DENIED }, 403);
+  if (isDemoSession(g.session)) return c.json({ error: outreachText(resolveUiLocale(c), "demoDenied") }, 403);
   const sender = await loadSender(c, g.session, c.req.param("id"));
   if (sender instanceof Response) return sender;
   const rows = await db
@@ -808,6 +806,8 @@ outreach.get("/senders/:id/export", async (c) => {
     .from(outreachLeads)
     .where(eq(outreachLeads.senderId, sender.id))
     .orderBy(asc(outreachLeads.orgName));
+  // Länken öppnas utan språkhuvud, så språket följer med i adressen.
+  const locale: UiLocale = c.req.query("locale") === "en" ? "en" : "sv";
   const buf = await buildExport(
     sender.name,
     rows.map((l) => {
@@ -821,13 +821,14 @@ outreach.get("/senders/:id/export", async (c) => {
         totalKr: calc?.totalKr ?? null,
         associationKr: calc?.associationKr ?? null,
         proposalUrl: proposalUrl(l.token),
-        status: STATUS_LABELS[l.status] ?? l.status,
+        status: statusLabels(locale)[l.status] ?? l.status,
         sentAt: l.sentAt,
         proposalOpenCount: l.proposalOpenCount,
         proposalOpenedAt: l.proposalOpenedAt,
         note: l.note,
       };
-    })
+    }),
+    locale
   );
   const file = `leads-${sender.name.toLowerCase().replace(/[^a-z0-9åäö]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   return new Response(new Uint8Array(buf), {

@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { ComponentType } from "react";
 import { useLocale } from "@/i18n/locale-context";
+import { formatPercent } from "@/lib/format";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 
 interface StatCardProps {
@@ -39,8 +40,13 @@ export function StatCard({
               variant={positive ? "success" : "destructive"}
               className="text-[10px]"
             >
-              {positive ? "+" : ""}
-              {changePercent.toFixed(1)} %
+              {formatPercent(
+                `${positive ? "+" : ""}${changePercent.toLocaleString(
+                  locale === "en" ? "en-GB" : "sv-SE",
+                  { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+                )}`,
+                locale
+              )}
             </Badge>
             <span className="text-xs text-muted-foreground">{vsPrevious}</span>
           </div>

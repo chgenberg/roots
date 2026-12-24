@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,7 @@ import {
   ClubBrandPicker,
   type BrandDraft,
 } from "@/components/club-brand/club-brand-picker";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 type RegistrationType = "association" | "team" | null;
 
@@ -50,11 +51,22 @@ export default function RegisterPage() {
   const router = useRouter();
   const { locale, href } = useLocale();
   const t = auth.register[locale];
-  const [type, setType] = useState<RegistrationType>(null);
+  const [type, setTypeState] = useState<RegistrationType>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
+
+  // Valet står i ankaret, så att det finns kvar när språkbytet laddar om sidan.
+  useEffect(() => {
+    const chosen = window.location.hash.slice(1);
+    if (chosen === "association" || chosen === "team") setTypeState(chosen);
+  }, []);
+  function setType(next: RegistrationType) {
+    setTypeState(next);
+    const { pathname, search } = window.location;
+    window.history.replaceState(window.history.state, "", next ? `#${next}` : `${pathname}${search}`);
+  }
 
   // Shared fields
   const [email, setEmail] = useState("");
@@ -295,6 +307,7 @@ export default function RegisterPage() {
 
       <CardContent>
         <form
+          ref={keepOnLanguageSwitch}
           className="space-y-4"
           noValidate
           onSubmit={(e) => {

@@ -310,10 +310,12 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
           {branded && user.orgName && (
             <span className="ml-3 mr-auto flex min-w-0 items-center gap-2 border-l pl-3">
               <ClubMark brand={brand} name={user.orgName} className="h-7 w-7 rounded-lg" />
-              <span className="club-ink truncate text-xs font-semibold">{user.orgName}</span>
+              {/* Under 420 px ryms bara märket bredvid knapparna. */}
+              <span className="club-ink truncate text-xs font-semibold max-[419px]:sr-only">{user.orgName}</span>
             </span>
           )}
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
+            <LanguageSwitcher />
             <NotificationBell />
             <LocaleLink
               href="/installningar"
@@ -396,7 +398,6 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
               {c.logout}
             </button>
             <div className="flex items-center gap-2 px-2 pt-2">
-              <LanguageSwitcher />
               <ThemeToggle />
             </div>
           </nav>

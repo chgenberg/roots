@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useLocale } from "@/i18n/locale-context";
+import { outreach } from "@/i18n/dictionaries/outreach";
+import { tFill } from "@/i18n/format";
 import { Modal, btn, field } from "./Modal";
 import type { Sender } from "./types";
 
@@ -31,6 +34,8 @@ export function SenderForm({
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
+  const { locale } = useLocale();
+  const t = outreach[locale];
   const [name, setName] = useState(sender?.name ?? "");
   const [title, setTitle] = useState(sender?.title ?? "Föreningsrepresentant");
   const [phone, setPhone] = useState(sender?.phone ?? "");
@@ -64,27 +69,27 @@ export function SenderForm({
     );
     setBusy(false);
     if (!ok || !data.sender) {
-      setError(data.error ?? "Kunde inte spara.");
+      setError(data.error ?? t.saveFailed);
       return;
     }
     onSaved(data.sender.id);
   }
 
   return (
-    <Modal title={sender ? `Avsändare och mall – ${sender.name}` : "Ny avsändare"} onClose={onClose} wide>
+    <Modal title={sender ? tFill(t.senderEditTitle, { name: sender.name }) : t.newSender} onClose={onClose} wide>
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Namn</span>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.name}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} className={field} placeholder="Niclas Corse" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Titel</span>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.title}</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-muted-foreground">
-              E-post (avsändare, svaren hamnar här)
+              {t.senderEmail}
             </span>
             <input
               type="email"
@@ -96,11 +101,11 @@ export function SenderForm({
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Telefon</span>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.phone}</span>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} placeholder="070-123 45 67" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Max antal mejl per dag</span>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.dailyCap}</span>
             <input
               inputMode="numeric"
               value={dailyCap}
@@ -112,14 +117,14 @@ export function SenderForm({
           {canManage && (
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                Säljarkonto som får se listan (valfritt)
+                {t.salesAccount}
               </span>
               <input
                 type="email"
                 value={userEmail}
                 onChange={(e) => setUserEmail(e.target.value)}
                 className={field}
-                placeholder={sender?.userId ? "Kopplat — fyll i för att byta" : "e-post för säljarens inloggning"}
+                placeholder={sender?.userId ? t.linkedPlaceholder : t.loginPlaceholder}
               />
             </label>
           )}
@@ -128,11 +133,11 @@ export function SenderForm({
         {sender ? (
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Ämnesrad</span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.subjectLine}</span>
               <input value={subjectTemplate} onChange={(e) => setSubjectTemplate(e.target.value)} className={field} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Mejltext</span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">{t.mailText}</span>
               <textarea
                 value={bodyTemplate}
                 onChange={(e) => setBodyTemplate(e.target.value)}
@@ -142,7 +147,7 @@ export function SenderForm({
             </label>
             <div>
               <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-                Fält som fylls i automatiskt. Tom rad mellan stycken, punkter börjar med •.
+                {t.autoFields}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {FIELDS.map((f) => (
@@ -155,8 +160,7 @@ export function SenderForm({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Den nya avsändaren får Roots färdiga mall. Namn, titel, telefon och e-post härifrån fylls
-            i automatiskt i mejlen. Du kan ändra ämnesraden och mejltexten efteråt.
+            {t.newSenderHint}
           </p>
         )}
 
@@ -167,10 +171,10 @@ export function SenderForm({
         )}
         <div className="flex gap-2">
           <button type="button" className={btn.primary} disabled={busy} onClick={() => void save()}>
-            {busy ? "Sparar…" : "Spara"}
+            {busy ? t.saving : t.save}
           </button>
           <button type="button" className={btn.ghost} onClick={onClose}>
-            Avbryt
+            {t.cancel}
           </button>
         </div>
       </div>

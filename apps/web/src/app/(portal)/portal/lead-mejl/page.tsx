@@ -4,24 +4,29 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Download, Plus, Search, Send, Settings2, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/i18n/locale-context";
+import { outreach } from "@/i18n/dictionaries/outreach";
+import { tFill } from "@/i18n/format";
 import { ImportDialog } from "./ImportDialog";
 import { LeadDrawer } from "./LeadDrawer";
 import { SenderForm } from "./SenderForm";
 import { btn } from "./Modal";
-import { STATUS_STYLE, formatWhen, hostOf, kr, type Lead, type LeadStatus, type SendersResponse } from "./types";
+import { STATUS_STYLE, formatWhen, hostOf, kr, numberFormat, type Lead, type LeadStatus, type SendersResponse } from "./types";
 
-const FILTERS: { id: LeadStatus | "all"; label: string }[] = [
-  { id: "all", label: "Alla" },
-  { id: "draft", label: "Utkast" },
-  { id: "approved", label: "Godkända" },
-  { id: "sent", label: "Skickade" },
-  { id: "replied", label: "Har svarat" },
-  { id: "meeting", label: "Möte bokat" },
-  { id: "declined", label: "Inte intresserade" },
-  { id: "failed", label: "Misslyckades" },
-];
+const FILTERS = [
+  { id: "all", label: "filterAll" },
+  { id: "draft", label: "filterDraft" },
+  { id: "approved", label: "filterApproved" },
+  { id: "sent", label: "filterSent" },
+  { id: "replied", label: "filterReplied" },
+  { id: "meeting", label: "filterMeeting" },
+  { id: "declined", label: "filterDeclined" },
+  { id: "failed", label: "filterFailed" },
+] as const;
 
 export default function LeadMailPage() {
+  const { locale } = useLocale();
+  const t = outreach[locale];
   const [meta, setMeta] = useState<SendersResponse | null>(null);
   const [senderId, setSenderId] = useState<string | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -46,14 +51,14 @@ export default function LeadMailPage() {
   const loadMeta = useCallback(async (preferId?: string) => {
     const { ok, status, data } = await apiFetch<SendersResponse>("/v1/outreach/senders");
     if (!ok) {
-      setLoadError(status === 403 ? "Du har inte behörighet till lead-mejlen." : "Kunde inte hämta avsändarna.");
+      setLoadError(status === 403 ? t.noAccess : t.loadSendersFailed);
       setLoading(false);
       return;
     }
     setMeta(data);
     setSenderId((cur) => preferId ?? (cur && data.senders.some((s) => s.id === cur) ? cur : data.senders[0]?.id ?? null));
     if (data.senders.length === 0) setLoading(false);
-  }, []);
+  }, [t]);
 
   const loadLeads = useCallback(async () => {
     if (!senderId) return;
@@ -69,17 +74,17 @@ export default function LeadMailPage() {
       setTotal(data.total);
       setOpened(data.opened);
     }
-    setDenied(status === 403 ? (data.error ?? "Behörighet saknas.") : "");
+    setDenied(status === 403 ? (data.error ?? t.denied) : "");
     setLoading(false);
-  }, [senderId, filter, qDebounced]);
+  }, [senderId, filter, qDebounced, t]);
 
   useEffect(() => {
     void loadMeta();
   }, [loadMeta]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setQDebounced(q.trim()), 250);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setQDebounced(q.trim()), 250);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   useEffect(() => {
@@ -111,7 +116,7 @@ export default function LeadMailPage() {
     });
     if (ok) {
       setNotice(
-        `${data.approved} mejl godkända${data.skipped ? ` · ${data.skipped} kunde inte godkännas (saknar uppgifter eller redan skickade)` : ""}.`
+        `${tFill(data.approved === 1 ? t.approvedNoticeOne : t.approvedNotice, { n: data.approved })}${data.skipped ? tFill(t.skippedNotice, { n: data.skipped }) : ""}.`
       );
       setSelected(new Set());
       refreshAll();
@@ -133,16 +138,16 @@ export default function LeadMailPage() {
         error?: string;
       }>(`/v1/outreach/senders/${sender.id}/send`, { method: "POST" });
       if (!ok) {
-        setNotice(data.error ?? "Utskicket avbröts.");
+        setNotice(data.error ?? t.sendAborted);
         break;
       }
       sentTotal += data.sent ?? 0;
       failedTotal += data.failed ?? 0;
-      setNotice(`Skickar… ${sentTotal} skickade hittills.`);
+      setNotice(tFill(t.sendingProgress, { n: sentTotal }));
       if (!data.more) {
         setNotice(
-          `${sentTotal} mejl skickade${failedTotal ? ` · ${failedTotal} misslyckades` : ""}${
-            data.capReached ? " · dagens tak är nått, resten går att skicka i morgon" : ""
+          `${tFill(sentTotal === 1 ? t.sentNoticeOne : t.sentNotice, { n: sentTotal })}${failedTotal ? tFill(t.failedNotice, { n: failedTotal }) : ""}${
+            data.capReached ? t.capNotice : ""
           }.`
         );
         break;
@@ -169,22 +174,20 @@ export default function LeadMailPage() {
     <>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Försäljning</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-foreground sm:text-[32px]">Lead-mejl</h1>
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t.eyebrow}</p>
+          <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-foreground sm:text-[32px]">{t.heading}</h1>
           <p className="mt-1 max-w-2xl text-[13.5px] text-muted-foreground">
-            Importera en lista med föreningar, granska varje mejl och skicka från avsändarens egen adress.
-            Agenten fyller i namn, räkneexempel och en förslagslänk med föreningens logotyp. Svaren hamnar
-            direkt i avsändarens inkorg.
+            {t.intro}
           </p>
         </div>
         {sender && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btn.ghost} onClick={() => setDialog("import")}>
-              <Upload className="h-4 w-4" /> Importera Excel
+              <Upload className="h-4 w-4" /> {t.importExcel}
             </button>
             {!denied && (
-              <a href={`/api/v1/outreach/senders/${sender.id}/export`} className={btn.ghost}>
-                <Download className="h-4 w-4" /> Ladda ner Excel
+              <a href={`/api/v1/outreach/senders/${sender.id}/export${locale === "en" ? "?locale=en" : ""}`} className={btn.ghost}>
+                <Download className="h-4 w-4" /> {t.downloadExcel}
               </a>
             )}
           </div>
@@ -195,8 +198,7 @@ export default function LeadMailPage() {
         <p className="mb-5 flex items-start gap-2 rounded-2xl bg-warning-surface px-4 py-3 text-sm text-foreground ring-1 ring-inset ring-warning-edge">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
-            <strong>Utskick är pausade.</strong> Du kan importera, granska och godkänna mejl. Inget skickas
-            förrän mejl är påslaget (Resend med roots.nu som verifierad domän).
+            <strong>{t.pausedStrong}</strong> {t.pausedText}
           </span>
         </p>
       )}
@@ -223,12 +225,12 @@ export default function LeadMailPage() {
         ))}
         {sender && (
           <button type="button" className={btn.ghost} onClick={() => setDialog("sender")}>
-            <Settings2 className="h-4 w-4" /> Avsändare och mall
+            <Settings2 className="h-4 w-4" /> {t.senderAndTemplate}
           </button>
         )}
         {meta?.canManage && (
           <button type="button" className={btn.ghost} onClick={() => setDialog("newSender")}>
-            <Plus className="h-4 w-4" /> Ny avsändare
+            <Plus className="h-4 w-4" /> {t.newSender}
           </button>
         )}
       </div>
@@ -238,16 +240,16 @@ export default function LeadMailPage() {
           <Send className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden />
           {meta.canManage ? (
             <>
-              <p className="mt-3 font-semibold text-foreground">Börja med att lägga till en avsändare</p>
+              <p className="mt-3 font-semibold text-foreground">{t.firstSenderTitle}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                T.ex. Niclas eller Kent, med namn, titel, telefon och roots.nu-adress. Sedan importerar du deras lista.
+                {t.firstSenderText}
               </p>
             </>
           ) : (
             <>
-              <p className="mt-3 font-semibold text-foreground">Ingen avsändare är kopplad till ditt konto än</p>
+              <p className="mt-3 font-semibold text-foreground">{t.noSenderTitle}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Be en admin lägga upp dig som avsändare, så dyker din lista upp här.
+                {t.noSenderText}
               </p>
             </>
           )}
@@ -258,14 +260,14 @@ export default function LeadMailPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: "Föreningar i listan", value: allCount },
-              { label: "Godkända, väntar på utskick", value: approvedCount },
-              { label: "Skickade", value: sender.sentTotal ?? 0 },
-              { label: "Möte bokat", value: counts.meeting ?? 0 },
+              { label: t.statClubs, value: allCount },
+              { label: t.statApproved, value: approvedCount },
+              { label: t.statSent, value: sender.sentTotal ?? 0 },
+              { label: t.statMeeting, value: counts.meeting ?? 0 },
             ].map((s) => (
               <div key={s.label} className="rounded-2xl bg-background p-4 ring-1 ring-inset ring-border">
                 <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{s.value.toLocaleString("sv-SE")}</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{numberFormat(s.value, locale)}</p>
               </div>
             ))}
           </div>
@@ -287,7 +289,7 @@ export default function LeadMailPage() {
                       : "bg-background text-foreground ring-1 ring-inset ring-border hover:bg-muted"
                   )}
                 >
-                  {f.label} · {n.toLocaleString("sv-SE")}
+                  {t[f.label]} · {numberFormat(n, locale)}
                 </button>
               );
             })}
@@ -303,38 +305,38 @@ export default function LeadMailPage() {
                     : "bg-background text-foreground ring-1 ring-inset ring-border hover:bg-muted"
                 )}
               >
-                Har öppnat förslaget · {opened.toLocaleString("sv-SE")}
+                {t.filterOpened} · {numberFormat(opened, locale)}
               </button>
             )}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="relative block w-full sm:w-72">
-              <span className="sr-only">Sök förening, kontakt eller e-post</span>
+              <span className="sr-only">{t.search}</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Sök förening, kontakt eller e-post"
+                placeholder={t.search}
                 className="h-9 w-full rounded-full bg-background pl-9 pr-4 text-sm text-foreground ring-1 ring-inset ring-border placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
             <button type="button" className={btn.ghost} disabled={selected.size === 0} onClick={() => void approveSelected()}>
-              <Check className="h-4 w-4" /> Godkänn valda{selected.size ? ` (${selected.size})` : ""}
+              <Check className="h-4 w-4" /> {t.approveSelected}{selected.size ? ` (${selected.size})` : ""}
             </button>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">
-                {sender.sentToday} av {sender.dailyCap} skickade i dag
+                {tFill(t.sentTodayOf, { sent: sender.sentToday, cap: sender.dailyCap })}
               </span>
               <button
                 type="button"
                 className={btn.primary}
                 disabled={!meta?.emailEnabled || approvedCount === 0 || sending || remainingToday === 0}
-                title={!meta?.emailEnabled ? "Utskick är pausade" : undefined}
+                title={!meta?.emailEnabled ? t.sendingPaused : undefined}
                 onClick={() => setConfirmSend(true)}
               >
                 <Send className="h-4 w-4" />
-                {sending ? "Skickar…" : `Skicka godkända (${Math.min(approvedCount, remainingToday)})`}
+                {sending ? t.sending : tFill(t.sendApproved, { n: Math.min(approvedCount, remainingToday) })}
               </button>
             </div>
           </div>
@@ -342,17 +344,19 @@ export default function LeadMailPage() {
           {confirmSend && (
             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-brand-100/70 px-4 py-3 text-sm ring-1 ring-inset ring-border">
               <span className="text-foreground">
-                Skicka {Math.min(approvedCount, remainingToday)} mejl från{" "}
+                {tFill(Math.min(approvedCount, remainingToday) === 1 ? t.confirmBeforeOne : t.confirmBefore, {
+                  n: Math.min(approvedCount, remainingToday),
+                })}{" "}
                 <strong>
                   {sender.name} &lt;{sender.email}&gt;
                 </strong>
-                ? Det går inte att ångra.
+                {t.confirmAfter}
               </span>
               <button type="button" className={btn.primary} onClick={() => void sendApproved()}>
-                Ja, skicka
+                {t.confirmYes}
               </button>
               <button type="button" className={btn.ghost} onClick={() => setConfirmSend(false)}>
-                Avbryt
+                {t.cancel}
               </button>
             </div>
           )}
@@ -371,8 +375,8 @@ export default function LeadMailPage() {
 
           <p className="mt-4 text-[13px] text-muted-foreground">
             {loading
-              ? "Laddar…"
-              : `${total.toLocaleString("sv-SE")} föreningar${total > leads.length ? ` · visar ${leads.length}, ${filter === "opened" ? "de senast öppnade" : "de med medlemsantal"} först. Sök för att hitta fler` : ""}`}
+              ? t.loading
+              : `${tFill(total === 1 ? t.totalClubsOne : t.totalClubs, { total: numberFormat(total, locale) })}${total > leads.length ? tFill(filter === "opened" ? t.showingOpened : t.showingMembers, { n: leads.length }) : ""}`}
           </p>
 
           <div className="mt-2 overflow-x-auto rounded-2xl bg-background ring-1 ring-inset ring-border">
@@ -382,17 +386,17 @@ export default function LeadMailPage() {
                   <th className="w-10 px-4 py-3">
                     <input
                       type="checkbox"
-                      aria-label="Välj alla som kan godkännas"
+                      aria-label={t.selectAll}
                       checked={selectable.length > 0 && selectable.every((l) => selected.has(l.id))}
                       onChange={(e) => setSelected(e.target.checked ? new Set(selectable.map((l) => l.id)) : new Set())}
                     />
                   </th>
-                  <th className="px-3 py-3 font-semibold">Förening</th>
-                  <th className="px-3 py-3 font-semibold">Kontakt</th>
-                  <th className="px-3 py-3 text-right font-semibold">Medlemmar</th>
-                  <th className="px-3 py-3 text-right font-semibold">Till föreningen</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold">Förslaget</th>
+                  <th className="px-3 py-3 font-semibold">{t.colClub}</th>
+                  <th className="px-3 py-3 font-semibold">{t.colContact}</th>
+                  <th className="px-3 py-3 text-right font-semibold">{t.colMembers}</th>
+                  <th className="px-3 py-3 text-right font-semibold">{t.colToClub}</th>
+                  <th className="px-3 py-3 font-semibold">{t.colStatus}</th>
+                  <th className="px-3 py-3 font-semibold">{t.colProposal}</th>
                 </tr>
               </thead>
               <tbody>
@@ -407,7 +411,7 @@ export default function LeadMailPage() {
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          aria-label={`Välj ${l.orgName}`}
+                          aria-label={tFill(t.selectRow, { name: l.orgName })}
                           disabled={!canSelect}
                           checked={selected.has(l.id)}
                           onChange={() => toggle(l.id)}
@@ -424,22 +428,22 @@ export default function LeadMailPage() {
                         <div className="mt-0.5 max-w-[220px] truncate text-xs text-muted-foreground">{l.email}</div>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {l.memberCount ?? <span className="text-xs font-medium text-destructive">Saknas</span>}
+                        {l.memberCount ?? <span className="text-xs font-medium text-destructive">{t.missingValue}</span>}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-foreground">
-                        {l.associationKr !== null ? kr(l.associationKr) : "—"}
+                        {l.associationKr !== null ? kr(l.associationKr, locale) : "—"}
                       </td>
                       <td className="px-3 py-3">
                         <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_STYLE[l.status])}>
                           {labels[l.status] ?? l.status}
                         </span>
-                        {l.sentAt && <div className="mt-0.5 text-xs text-muted-foreground">{formatWhen(l.sentAt)}</div>}
-                        {l.hasOverride && <div className="mt-0.5 text-xs text-muted-foreground">Egen text</div>}
+                        {l.sentAt && <div className="mt-0.5 text-xs text-muted-foreground">{formatWhen(l.sentAt, locale)}</div>}
+                        {l.hasOverride && <div className="mt-0.5 text-xs text-muted-foreground">{t.ownText}</div>}
                       </td>
                       <td className="px-3 py-3 text-xs">
                         {l.proposalOpenCount > 0 ? (
                           <span className="font-medium text-success">
-                            Öppnat {l.proposalOpenCount}× · {formatWhen(l.proposalOpenedAt)}
+                            {tFill(t.openedTimes, { n: l.proposalOpenCount })} · {formatWhen(l.proposalOpenedAt, locale)}
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -452,8 +456,8 @@ export default function LeadMailPage() {
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
                       {allCount === 0
-                        ? "Inga föreningar än. Importera en Excel-lista för att komma igång."
-                        : "Inga föreningar i urvalet."}
+                        ? t.emptyList
+                        : t.emptyFilter}
                     </td>
                   </tr>
                 )}

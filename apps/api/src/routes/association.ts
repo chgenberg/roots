@@ -95,6 +95,7 @@ import {
   teamLeaderClaimedEmail,
   withLocalePath,
 } from "../lib/email/templates";
+import { mailLocale, pageLocale } from "../lib/mail-locale";
 import { resolveUiLocale, uiError, uiErrorFill, type UiLocale } from "../lib/ui-locale";
 import { loadOrgBrand } from "../lib/club-brand";
 import {
@@ -359,7 +360,7 @@ association.get("/onboarding-status", async (c) => {
           ? "Get a team leader in place"
           : "Få en lagansvarig på plats",
         description: en
-          ? "When someone clicks your invite link and registers, you get a team leader."
+          ? "When someone clicks your invitation link and registers, you get a team leader."
           : "När någon klickar på er inbjudningslänk och registrerar sig får ni en lagansvarig.",
         completed: hasTeamLeader,
         ctaHref: "/forening/lag",
@@ -396,7 +397,7 @@ association.get("/onboarding-status", async (c) => {
           ? "Add bank details for the payout"
           : "Lägg in bankuppgifter för utbetalningen",
         description: en
-          ? "We need to know where to pay the club share after the payout statement. This can wait until the campaign is coming to an end."
+          ? "We need to know where to pay the club share after the settlement. This can wait until the campaign is coming to an end."
           : "Vi behöver veta vart föreningens andel ska betalas efter avräkningen. Det kan vänta tills kampanjen närmar sig slutet.",
         completed: hasPayoutDetails,
         ctaHref: "/installningar#utbetalning",
@@ -643,7 +644,7 @@ association.post("/team-invites", async (c) => {
         emailSent = await sendTeamLeaderInvite({
           inviteId: invite.id,
           inviterUserId: session.userId,
-          locale,
+          causedBy: locale,
         });
       } else {
         emailQueued = true;
@@ -909,6 +910,7 @@ association.post("/team-invites/claim", async (c) => {
             orgId: invite.orgId,
             contactName,
             phone,
+            locale: pageLocale(c, (body as { locale?: unknown }).locale),
           })
           .returning();
 
@@ -993,7 +995,11 @@ association.post("/team-invites/claim", async (c) => {
       void (async () => {
         try {
           const [admin] = await db
-            .select({ email: users.email, contactName: users.contactName })
+            .select({
+              email: users.email,
+              contactName: users.contactName,
+              locale: users.locale,
+            })
             .from(users)
             .where(eq(users.id, invite.createdByUserId!))
             .limit(1);
@@ -1005,9 +1011,9 @@ association.post("/team-invites/claim", async (c) => {
             .where(eq(campaigns.id, invite.campaignId))
             .limit(1);
 
-          // Notify the club admin in Swedish by default — SE market
-          // clubs; do not inherit the claimer's UI locale.
-          const recipientLocale: UiLocale = "sv";
+          // Föreningsadminens eget språk, inte lagledarens som just
+          // registrerade sig.
+          const recipientLocale = mailLocale(admin.locale);
 
           await getEmailSender().sendEmail({
             to: admin.email,
@@ -1015,11 +1021,13 @@ association.post("/team-invites/claim", async (c) => {
               adminName:
                 admin.contactName?.split(" ")[0] ||
                 admin.email.split("@")[0] ||
-                "där",
+                (recipientLocale === "en" ? "there" : "där"),
               leaderName: contactName,
               leaderEmail: email,
               teamName: invite.teamName,
-              campaignName: campaign?.name ?? "kampanjen",
+              campaignName:
+                localizeDemoCampaignName(recipientLocale, campaign?.name) ||
+                (recipientLocale === "en" ? "the campaign" : "kampanjen"),
               teamUrl: `${SITE_URL}${withLocalePath("/forening", recipientLocale)}`,
               locale: recipientLocale,
             }),
@@ -1629,7 +1637,7 @@ association.post("/quick-start", async (c) => {
         emailSent = await sendTeamLeaderInvite({
           inviteId: invite.id,
           inviterUserId: session.userId,
-          locale,
+          causedBy: locale,
         });
       }
       results.push({
@@ -1893,6 +1901,8 @@ association.get("/org", async (c) => {
       // själv: det är numret Roots granskade och betalar ut till. Låset
       // står kvar om godkännandet återkallas.
       orgNumberLocked: everApproved && Boolean(org.orgNumber),
+      // Ett första nummer låses direkt när det sparas. Sidan frågar innan.
+      orgNumberLocksOnSave: everApproved && !org.orgNumber,
       // Bara om de finns. Själva uppgifterna hämtas från /payout-details.
       payoutDetailsSaved: Boolean(payoutDetails),
       review,
@@ -2519,7 +2529,11 @@ association.patch("/campaigns/:id", async (c) => {
       if (name.length < 3 || name.length > 255) {
         return c.json({ error: uiError(locale, "campaignNameLength") }, 400);
       }
-      patch.name = name;
+      // Dialogen visar standardnamnet översatt på engelska och skickar alltid
+      // med fältet. Ett orört namn ska inte skriva över det svenska.
+      if (name !== localizeDemoCampaignName(locale, current.name, current.slug)) {
+        patch.name = name;
+      }
     }
     if (body.endDate !== undefined) {
       const endDate = typeof body.endDate === "string" ? body.endDate : "";

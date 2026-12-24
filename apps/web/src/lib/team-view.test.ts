@@ -40,7 +40,7 @@ test("CSV-filen har BOM, svensk status och dag, och inga körbara namn", () => {
   assert.equal(row, "a;2026-12-01;'=HYPERLINK(1);Betald;399;399");
 });
 
-test("engelska säger 1 package", () => {
-  assert.equal(milestoneRemaining("1 paket kvar", "en"), "1 package left");
-  assert.equal(milestoneRemaining("4 paket kvar", "en"), "4 packages left");
+test("engelska säger 1 pack", () => {
+  assert.equal(milestoneRemaining("1 paket kvar", "en"), "1 pack left");
+  assert.equal(milestoneRemaining("4 paket kvar", "en"), "4 packs left");
 });

@@ -11,7 +11,10 @@ import {
   users,
   warehouseBatches,
 } from "@roots/db/schema";
+import { localizeDemoCampaignName } from "../demo-i18n";
 import { localizedProductName } from "../product-i18n";
+import { localizeStored } from "../stored-text";
+import { uiError, type UiLocale } from "../ui-locale";
 import { isCompleteDeliveryAddress, loadOrgDeliveryAddresses } from "./delivery-address";
 import type { BulkRecipient, WarehouseOrder } from "./shipment";
 
@@ -19,8 +22,9 @@ export { toShipmentOrder, type BulkRecipient, type WarehouseOrder } from "./ship
 
 export async function loadWarehouseOrders(
   where: SQL | undefined,
-  opts: { limit?: number; orderBy?: SQL[] } = {}
+  opts: { limit?: number; orderBy?: SQL[]; locale?: UiLocale } = {}
 ): Promise<WarehouseOrder[]> {
+  const locale = opts.locale ?? "sv";
   const query = db
     .select({
       order: customerOrders,
@@ -68,10 +72,10 @@ export async function loadWarehouseOrders(
       sku: line.sku,
       // Samma namn som kunden såg i butiken och på kvittot. Produktraden i
       // databasen kan ha ett äldre namn.
-      productName: localizedProductName("sv", {
+      productName: localizedProductName(locale, {
         slug: line.slug,
         sku: line.sku,
-        fallback: line.productName ?? "Okänd produkt",
+        fallback: line.productName ?? uiError(locale, "unknownProduct"),
       }),
       qty: line.qty,
       unitPriceOre: line.unitPriceOre,
@@ -99,12 +103,12 @@ export async function loadWarehouseOrders(
       postalCode: o.shippingPostalCode,
       city: o.shippingCity,
     },
-    campaign: { id: o.campaignId, name: rest.campaignName },
+    campaign: { id: o.campaignId, name: localizeDemoCampaignName(locale, rest.campaignName) },
     orgId: o.orgId,
     orgName: rest.orgDisplayName ?? rest.orgName,
     teamId: o.teamId,
     teamName: rest.teamName,
-    sellerName: rest.sellerName,
+    sellerName: localizeStored(locale, rest.sellerName),
     reconcile: { status: o.reconcileStatus, at: o.reconciledAt, note: o.reconcileNote },
     sentToWarehouseAt: o.sentToWarehouseAt,
     batch:

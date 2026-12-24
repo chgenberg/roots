@@ -22,7 +22,7 @@ export function LegalIdentityBlock({
   showContact = false,
 }: LegalIdentityBlockProps) {
   const { locale } = useLocale();
-  const orgLabel = locale === "en" ? "Org no." : "Org.nr";
+  const orgLabel = locale === "en" ? "Company reg. no." : "Org.nr";
   const phone = LEGAL_IDENTITY.contact.phone;
   const phoneDigits = LEGAL_IDENTITY.contact.phoneE164;
 
@@ -71,7 +71,7 @@ export function LegalIdentityBlock({
 
   return (
     <span className={className ?? "text-xs text-muted-foreground"}>
-      {LEGAL_IDENTITY.legalName} · {formatAddressSingleLine()} · {orgLabel}{" "}
+      {LEGAL_IDENTITY.legalName} · {formatAddressSingleLine(locale)} · {orgLabel}{" "}
       {LEGAL_IDENTITY.orgNumber}
       {showContact && (
         <>

@@ -46,7 +46,7 @@ export function withLocalePath(path: string, locale: EmailLocale): string {
 function fmtMoney(ore: number, locale: EmailLocale): string {
   const amount = ore / 100;
   if (locale === "en") {
-    return `${amount.toLocaleString("en-GB")} SEK`;
+    return `SEK ${amount.toLocaleString("en-GB")}`;
   }
   return `${amount.toLocaleString("sv-SE")} kr`;
 }
@@ -62,7 +62,7 @@ function fmtAmountExact(ore: number, locale: EmailLocale): string {
 /** Belopp med ören och enhet, för moms och belopp exkl. moms: 319,20 kr. */
 function fmtMoneyExact(ore: number, locale: EmailLocale): string {
   const amount = fmtAmountExact(ore, locale);
-  return locale === "en" ? `${amount} SEK` : `${amount} kr`;
+  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
 }
 
 /** Ett kalenderdatum (ÅÅÅÅ-MM-DD) som "15 januari 2027", utan tidszonsglidning. */
@@ -186,7 +186,7 @@ export function welcomeEmail(
                ? "Din butik öppnar när din vårdnadshavare har godkänt. Vi mejlar hen en länk. Du ser läget på"
                : "Du hittar din personliga butik på"
            }
-           <a href="${siteUrl()}/min-shop" style="color:${BRAND_COLOR}">Min butik</a>.
+           <a href="${siteUrl()}/min-shop" style="color:${BRAND_COLOR}">Min shop</a>.
          </p>`
       : "";
 
@@ -563,7 +563,7 @@ export function payoutPaidEmail(params: {
   const locale = params.locale ?? "sv";
   // Med ören: det är exakt det beloppet som förts över.
   const amountSek = fmtAmountExact(params.amountOre, locale);
-  const amountLabel = locale === "en" ? `${amountSek} SEK` : `${amountSek} kr`;
+  const amountLabel = fmtMoneyExact(params.amountOre, locale);
   const dateFmt = fmtDate(params.paidAt, locale);
   const about = [params.teamName, params.campaignName].filter(Boolean).join(", ");
   const teamRow = params.teamName
@@ -1119,19 +1119,35 @@ export function associationApprovedEmail(params: {
   teamCount?: number;
   /** Öppna inbjudningar som inte mejlats: utan adress, eller mejlet gick inte iväg. */
   unsentInvites?: number;
+  locale?: EmailLocale;
 }): { subject: string; html: string } {
+  const locale = params.locale ?? "sv";
+  const en = locale === "en";
+  const hello = en ? "Hello" : "Hej";
   const greeting = params.contactName
-    ? `Hej ${esc(params.contactName.split(" ")[0])}!`
-    : "Hej!";
+    ? `${hello} ${esc(params.contactName.split(" ")[0])}!`
+    : `${hello}!`;
   const teamCount = params.teamCount ?? 0;
   const unsentInvites = params.unsentInvites ?? 0;
   const paragraph = (text: string) =>
     `<p style="color:#444;line-height:1.6;margin:0 0 16px">${text}</p>`;
   // Nästa steg efter läget: mejlade inbjudningar, länkar som föreningen
   // själv delar, lag som redan finns, eller inga lag alls än.
-  const sentence =
+  const sentenceEn =
     params.invitesSent > 0
-      ? `Vi har skickat inbjudan till ${params.invitesSent === 1 ? "lagledaren" : `${params.invitesSent} lagledare`}. När de har skapat sina konton bjuder de in sina spelare.${
+      ? `We have sent an invitation to ${params.invitesSent === 1 ? "the team leader" : `${params.invitesSent} team leaders`}. Once they have created their ${params.invitesSent === 1 ? "account" : "accounts"}, they invite their players.${
+          unsentInvites > 0
+            ? " Teams without an email address get their invitation link from you. You will find the links under Teams."
+            : ""
+        }`
+      : unsentInvites > 0
+        ? "The teams are set up. Share the invitation link with each team leader. You will find the links under Teams."
+        : teamCount > 0
+          ? "The teams are already in place. The team leaders can now invite their players."
+          : "The next step is to add the teams that will sell and invite the team leaders.";
+  const sentenceSv =
+    params.invitesSent > 0
+      ? `Vi har skickat inbjudan till ${params.invitesSent === 1 ? "lagledaren" : `${params.invitesSent} lagledare`}. ${params.invitesSent === 1 ? "När lagledaren har skapat sitt konto bjuder hen in sina spelare." : "När de har skapat sina konton bjuder de in sina spelare."}${
           unsentInvites > 0
             ? " Lag utan e-postadress får sin inbjudningslänk av er. Ni hittar länkarna under Lag."
             : ""
@@ -1141,7 +1157,29 @@ export function associationApprovedEmail(params: {
         : teamCount > 0
           ? "Lagen är redan på plats. Nu kan lagledarna bjuda in sina spelare."
           : "Nästa steg är att lägga upp lagen som ska sälja och bjuda in lagledarna.";
-  const invitesLine = paragraph(sentence);
+  const invitesLine = paragraph(en ? sentenceEn : sentenceSv);
+  if (en) {
+    return {
+      subject: `${params.orgName} is approved – you can now sell Roots`,
+      html: wrap(
+        `
+      <h2 style="margin:0 0 16px;color:${BRAND_COLOR};font-size:22px">${greeting}</h2>
+      <p style="color:#444;line-height:1.6;margin:0 0 16px">
+        We have gone through the details, and <strong>${esc(params.orgName)}</strong> is approved.
+        ${params.campaignActivated ? "Your sales have started and the shops can take orders." : "You can now start your sales."}
+      </p>
+      ${invitesLine}
+      <a href="${params.dashboardUrl}" style="display:inline-block;background:${BRAND_COLOR};color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+        Go to the club's page
+      </a>
+      <p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0">
+        Questions? Reply to this email or write to hej@roots.nu.
+      </p>
+    `,
+        locale
+      ),
+    };
+  }
   return {
     subject: `${params.orgName} är godkänd – nu kan ni sälja Roots`,
     html: wrap(`

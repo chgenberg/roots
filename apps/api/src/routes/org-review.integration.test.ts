@@ -569,6 +569,23 @@ describe.skipIf(!HAS_DB)("granskning: avvisa, dubbletter och ny granskning (inte
     expect(bank.body.locked).toBe(true);
   });
 
+  it("en godkänd förening utan nummer får veta att ett första nummer låses", async () => {
+    const stored = (await orgRow()).orgNumber;
+    const setNumber = (value: string | null) =>
+      db
+        .update(schema.organizations)
+        .set({ orgNumber: value })
+        .where(drizzle.eq(schema.organizations.id, ids.org));
+
+    await setNumber(null);
+    const without = await call("GET", "/v1/association/org", null, cookies.admin);
+    expect(without.body).toMatchObject({ orgNumberLocked: false, orgNumberLocksOnSave: true });
+
+    await setNumber(stored);
+    const withNumber = await call("GET", "/v1/association/org", null, cookies.admin);
+    expect(withNumber.body).toMatchObject({ orgNumberLocked: true, orgNumberLocksOnSave: false });
+  });
+
   it("avvisningen står i audit-loggen med vem och varför", async () => {
     // Fem avvisningar i testet ovan, alla av samma interna admin.
     const expected = 5;

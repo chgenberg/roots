@@ -20,6 +20,7 @@ import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { formatKr } from "@/lib/format";
 import { formatKrExact } from "@/lib/association-overview";
+import { formatKrExact as formatKrShort } from "@/lib/team-view";
 import { shop } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
@@ -380,13 +381,13 @@ function OrderStatusPageInner() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t.refunded}</span>
                     <span className="font-medium">
-                      −{formatKrExact(refundedOre, locale)}
+                      −{formatKrShort(refundedOre, locale)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t.afterRefund}</span>
                     <span className="font-medium">
-                      {formatKrExact(Math.max(0, order.totalOre - refundedOre), locale)}
+                      {formatKrShort(Math.max(0, order.totalOre - refundedOre), locale)}
                     </span>
                   </div>
                   <p className="pt-1 text-xs text-muted-foreground">{t.refundNote}</p>

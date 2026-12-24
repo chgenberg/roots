@@ -73,6 +73,8 @@ export const associationFinance = {
       lockedBody:
         "Behöver ni byta konto? Mejla hej@roots.nu så hjälper Roots till. Vi kontrollerar alltid ett byte med föreningen innan vi ändrar.",
       savedOn: "Senast sparade {date}",
+      confirmOrgNumberLock:
+        "Organisationsnumret låses när ni sparar, och ett byte efteråt går via Roots. Stämmer {number}?",
       orgNumberLocked:
         "Organisationsnumret är låst sedan föreningen godkändes. Mejla hej@roots.nu om det behöver ändras, så hjälper Roots till.",
       rejectedTitle: "Vi kunde inte godkänna föreningen ännu",
@@ -81,7 +83,7 @@ export const associationFinance = {
     },
     {
       title: "Payout",
-      desc: "This is where Roots pays the club share after the payout statement.",
+      desc: "This is where Roots pays the club share after the settlement.",
       method: "Payout method",
       bankgiroNumber: "Bankgiro number",
       plusgiroNumber: "Plusgiro number",
@@ -104,6 +106,8 @@ export const associationFinance = {
       lockedBody:
         "Need to change account? Email hej@roots.nu and Roots will help. We always verify a change with the club before making it.",
       savedOn: "Last saved {date}",
+      confirmOrgNumberLock:
+        "The registration number is locked when you save, and a later change goes through Roots. Is {number} correct?",
       orgNumberLocked:
         "The company registration number is locked since the club was approved. Email hej@roots.nu if it needs to change, and Roots will help.",
       rejectedTitle: "We could not approve the club yet",
@@ -154,17 +158,17 @@ export const associationFinance = {
       setGoals: "Set goals per team",
       pastEndTitle: "The sales period is over",
       pastEndOpenBody:
-        "The shops are still accepting orders. End the campaign to close them, then create the payout statement.",
+        "The shops are still accepting orders. End the campaign to close them, then create the settlement.",
       pastEndClosedBody:
-        "The shops no longer accept orders. End the campaign and create the payout statement, and Roots pays out the club share.",
+        "The shops no longer accept orders. End the campaign and create the settlement, and Roots pays out the club share.",
       confirmSecondCampaign:
         '"{name}" is already running. Its teams, sellers and sales stay there and are not moved to the new one. The overview keeps showing "{name}" until the new one has teams. Start another campaign anyway?',
       datesPast: "The dates cannot be before today.",
       dialogDescWaiting:
         "The campaign starts once Roots has approved the club. Until then the shops cannot accept orders.",
       endedTitle: "The campaign has ended",
-      endedBody: "Create the payout statement, and Roots pays out the club share.",
-      toSettlement: "Go to payout statement",
+      endedBody: "Create the settlement, and Roots pays out the club share.",
+      toSettlement: "Go to settlement",
       startsOn: "Starts {date}",
       teamsWaiting: "{n} waiting for a team leader",
       editCampaign: "Edit campaign",
@@ -199,14 +203,14 @@ export const associationFinance = {
         "We need to know where to pay the club share. Add bankgiro, plusgiro or a bank account under Settings.",
       bankCta: "Add now",
       pastEndHint:
-        "The end date has passed. End the campaign to be able to create the payout statement.",
+        "The end date has passed. End the campaign so that you can create the settlement.",
       pastEndOpenHint:
         "The end date has passed but the shops are still accepting orders. End the campaign to close them.",
       payoutsFailed: "The payouts could not be loaded right now.",
       stillOwed: "You have {amount} left to receive. Roots will be in touch.",
       paidTooMuch: "{amount} too much has been paid out. Roots will be in touch.",
       campaignSums: "{sales} sold · your share {share}",
-      statement: "Payout statement",
+      statement: "Settlement statement",
       statementPreliminary: "Preliminary statement",
       forCampaign: "For {name}",
       perTeam: "Per team",
@@ -274,10 +278,10 @@ export const associationFinance = {
       notAvailable: "Avräkningsnotan finns när kampanjen är avslutad.",
     },
     {
-      title: "Payout statement",
-      preliminaryTitle: "Preliminary payout statement",
+      title: "Settlement statement",
+      preliminaryTitle: "Preliminary settlement statement",
       preliminaryNote:
-        "The campaign has ended but is not settled. The amounts can change until the payout statement is created.",
+        "The campaign has ended but is not settled. The amounts can change until the settlement is created.",
       from: "From",
       association: "Club",
       orgNumber: "Company registration number",
@@ -329,8 +333,8 @@ export const associationFinance = {
       downloadCsv: "Download CSV",
       downloadFailed: "Could not download the file.",
       back: "Back",
-      loadFailed: "Could not load the payout statement.",
-      notAvailable: "The payout statement is available once the campaign has ended.",
+      loadFailed: "Could not load the settlement statement.",
+      notAvailable: "The settlement statement is available once the campaign has ended.",
     }
   ),
 
@@ -373,10 +377,10 @@ export const associationFinance = {
       title: "Invitations to team leaders",
       desc: "See which team leaders have received their invitation and which have joined.",
       loadFailed: "Could not load the invitations.",
-      remove: "Remove invite",
-      confirmRemove: "Remove the invite for {team}? The link stops working.",
-      removed: "The invite has been removed.",
-      removeFailed: "Could not remove the invite.",
+      remove: "Remove invitation",
+      confirmRemove: "Remove the invitation for {team}? The link stops working.",
+      removed: "The invitation has been removed.",
+      removeFailed: "Could not remove the invitation.",
       SENT: "Sent",
       WAITING_APPROVAL: "Waiting for approval",
       USED: "Used",
@@ -524,7 +528,7 @@ export const associationFinance = {
     {
       campaignsTitle: "Campaigns waiting ({count})",
       campaignsHint:
-        "The end date has passed, or the campaign has ended without a payout statement. Without one there is no payout. You can do the steps on the club's behalf.",
+        "The end date has passed, or the campaign has ended without a settlement. Without a settlement there is no payout. You can do the steps on the club’s behalf.",
       endDate: "End date {date}",
       liveSums: "{sales} sold · club share {share}",
       statusACTIVE: "Not ended",
@@ -532,13 +536,13 @@ export const associationFinance = {
       endCampaign: "End the campaign",
       confirmEnd:
         'End "{campaign}" for {club}? The campaign closes and cannot be reopened from here.',
-      endOk: "The campaign has ended. Create the payout statement when you are ready.",
+      endOk: "The campaign has ended. Create the settlement when you are ready.",
       endFail: "Could not end the campaign.",
-      startSettlement: "Create payout statement",
+      startSettlement: "Create settlement",
       confirmSettle:
-        'Create the payout statement for "{campaign}" ({club})? The club share is calculated and a pending payout is created. Nothing is paid automatically.',
-      settleOk: "The payout statement is ready. The payout is waiting below.",
-      settleFail: "Could not create the payout statement.",
+        "Create the settlement for \"{campaign}\" ({club})? The club share is calculated and a pending payout is created. Nothing is paid automatically.",
+      settleOk: "The settlement is ready. The payout is waiting below.",
+      settleFail: "Could not create the settlement.",
       campaignsLoadFail: "Could not load the waiting campaigns.",
       payTo: "Pay to",
       holder: "Account holder: {name}",
@@ -550,7 +554,7 @@ export const associationFinance = {
         "The demo account cannot see bank details. Sign in with your own admin account to pay.",
       bankHiddenMissing: "Bank details are missing.",
       edit: "Change details",
-      statement: "Payout statement",
+      statement: "Settlement statement",
       amountToPay: "To pay",
     }
   ),
@@ -629,7 +633,7 @@ export const associationFinance = {
     {
       step_payout_details_label: "Add bank details for the payout",
       step_payout_details_desc:
-        "We need to know where to pay the club share after the payout statement. This can wait until the campaign is coming to an end.",
+        "We need to know where to pay the club share after the settlement. This can wait until the campaign is coming to an end.",
       step_payout_details_cta_done: "View details",
       step_payout_details_cta_todo: "Fill in now",
       introBody: "A few quick steps and you are ready to sell. Take them in the order that suits you.",

@@ -22,6 +22,8 @@ import {
   type WorkboardCard,
 } from "./workboard-types";
 import { dbCardToWorkboard } from "./cards";
+import { SHIPPED_MEMORY } from "./memory-shipped";
+import type { UiLocale } from "../ui-locale";
 
 export type OrchestratorBoard = {
   cards: WorkboardCard[];
@@ -38,7 +40,30 @@ export type OrchestratorBoard = {
   pulse: Partial<Record<string, number>>;
 };
 
-export async function loadOrchestratorBoard(): Promise<OrchestratorBoard> {
+/** Det medföljande minnet på engelska. Ett eget skrivet minne visas som det är. */
+const SHIPPED_MEMORY_EN = `# MEMORY
+
+A durable excerpt for admin when the Cursor file is not in the container.
+No secrets.
+
+- The agent is an OS. Deploy and irreversible actions require a person.
+- The email pause (\`FEATURE_EMAIL_DISABLED\`) is not lifted by a Hand.
+- Payouts, sending to Fortnox and the bank are always irreversible.
+- The club's share is 35%.
+`;
+
+/** Pulsens sammanfattning sparas på svenska och översätts bara i visningen. */
+export function localizePulseSummary(summary: string, locale: UiLocale): string {
+  if (locale !== "en") return summary;
+  return summary.replace(
+    /^(\d+) öppna, (\d+) nya, (\d+) lösta, (\d+) lagade\.$/,
+    "$1 open, $2 new, $3 resolved, $4 fixed."
+  );
+}
+
+export async function loadOrchestratorBoard(
+  locale: UiLocale = "sv"
+): Promise<OrchestratorBoard> {
   wireOrchestratorStore();
   const [fileBoard, dbCards, memory, lastRun, pulse] = await Promise.all([
     loadWorkboard(),
@@ -50,18 +75,22 @@ export async function loadOrchestratorBoard(): Promise<OrchestratorBoard> {
 
   return {
     cards: mergeCards(fileBoard.cards, dbCards),
-    memoryExcerpt: excerptMemory(memory.body),
+    memoryExcerpt: excerptMemory(
+      locale === "en" && memory.body === SHIPPED_MEMORY.trim()
+        ? SHIPPED_MEMORY_EN.trim()
+        : memory.body
+    ),
     lastRun: lastRun
       ? {
           id: lastRun.id,
           startedAt: lastRun.startedAt.toISOString(),
           endedAt: lastRun.endedAt?.toISOString() ?? null,
           status: lastRun.status,
-          summary: lastRun.summary,
+          summary: localizePulseSummary(lastRun.summary, locale),
           findings: lastRun.findings,
         }
       : null,
-    graph: publicGraph(),
+    graph: publicGraph(locale),
     pulse,
   };
 }

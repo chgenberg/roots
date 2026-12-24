@@ -120,7 +120,7 @@ export function StatsDashboard({
     value: b.salesOre,
     sub:
       breakdownUnit === "units"
-        ? tFill(t.unitsSold, { n: b.units ?? 0 })
+        ? tFill(b.units === 1 ? t.unitsSoldOne : t.unitsSold, { n: b.units ?? 0 })
         : tFill((b.orders ?? 0) === 1 ? t.ordersCountOne : t.ordersCount, {
             n: b.orders ?? 0,
           }),

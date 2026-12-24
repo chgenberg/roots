@@ -52,7 +52,7 @@ orchestratorAdmin.get("/orchestrator", async (c) => {
   if (!guard.ok) return c.json({ error: guard.error }, guard.status);
 
   try {
-    const board = await loadOrchestratorBoard();
+    const board = await loadOrchestratorBoard(resolveUiLocale(c));
     return c.json(board);
   } catch (err) {
     if (tablesMissing(err)) {

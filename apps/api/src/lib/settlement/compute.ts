@@ -23,7 +23,8 @@ export const countsInSettlement = and(
  */
 export const orderTeamShareSql = sql<number>`ROUND(${goodsOreSql} * COALESCE(${customerOrders.marginPercentAtSale}, ${LOCKED_MARGIN_PERCENT})::numeric / 100)`;
 
-const teamShareSumSql = sql<number>`COALESCE(SUM(${orderTeamShareSql}), 0)`;
+/** Summan av andelen, avrundad per order som i avräkningen. */
+export const teamShareSumSql = sql<number>`COALESCE(SUM(${orderTeamShareSql}), 0)`;
 
 export interface TeamSettlement {
   /** Lagets försäljning: varuvärde som är betalt och inte återbetalt. */

@@ -5,6 +5,7 @@ import { campaigns, organizations, teamInvites, teams, users } from "@roots/db/s
 import { getEmailSender, isRealEmailSend } from "./email";
 import { associationApprovedEmail, withLocalePath } from "./email/templates";
 import { childLogger } from "./logger";
+import { mailLocale } from "./mail-locale";
 import { pauseBetweenSends, sendTeamLeaderInvite } from "./team-invite-email";
 import { releaseDeferredGuardianApprovals } from "./guardian-approval";
 
@@ -110,7 +111,7 @@ export async function onOrgApproved(
   }
   for (const [i, invite] of queued.entries()) {
     if (i > 0) await pauseBetweenSends();
-    if (await sendTeamLeaderInvite({ inviteId: invite.id, inviterUserId: null, locale: "sv" })) {
+    if (await sendTeamLeaderInvite({ inviteId: invite.id, inviterUserId: null })) {
       effects.invitesSent += 1;
     }
   }
@@ -151,7 +152,7 @@ export async function onOrgApproved(
       .where(eq(organizations.id, orgId))
       .limit(1);
     const admins = await db
-      .select({ email: users.email, contactName: users.contactName })
+      .select({ email: users.email, contactName: users.contactName, locale: users.locale })
       .from(users)
       .where(
         and(
@@ -179,21 +180,22 @@ export async function onOrgApproved(
           )
         ),
     ]);
-    const dashboardUrl = `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", "sv")}`;
     for (const [i, admin] of admins.entries()) {
       if (i > 0 || effects.invitesSent > 0 || effects.guardianRequestsSent > 0) {
         await pauseBetweenSends();
       }
+      const locale = mailLocale(admin.locale);
       const result = await getEmailSender().sendEmail({
         to: admin.email,
         ...associationApprovedEmail({
           contactName: admin.contactName,
-          orgName: org?.name ?? "föreningen",
-          dashboardUrl,
+          orgName: org?.name ?? (locale === "en" ? "Your club" : "föreningen"),
+          dashboardUrl: `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", locale)}`,
           invitesSent: effects.invitesSent,
           campaignActivated: effects.campaignsActivated > 0,
           teamCount: Number(teamRow?.n ?? 0),
           unsentInvites: Number(unsentRow?.n ?? 0),
+          locale,
         }),
       });
       if (isRealEmailSend(result)) {

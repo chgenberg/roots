@@ -21,3 +21,12 @@ export function stockholmDateIso(date: Date = new Date()): string {
   // med kampanjernas datumsträngar.
   return STOCKHOLM_DATE.format(date);
 }
+
+/**
+ * Svensk klocktid i ett datum som läses som UTC. Excel har inga tidszoner och
+ * ExcelJS skriver UTC, så utan omräkningen står 17:15 där portalen visar 18:15.
+ */
+export function stockholmWallClock(date: Date): Date {
+  const local = date.toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" });
+  return new Date(`${local.replace(" ", "T")}Z`);
+}

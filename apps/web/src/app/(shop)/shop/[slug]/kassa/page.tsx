@@ -56,6 +56,7 @@ import {
   type ShopClosedReason,
 } from "@/lib/shop-ordering";
 import { ShopUnavailable } from "../shop-unavailable";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 const API_URL = getBrowserApiBase();
 
@@ -528,6 +529,7 @@ function CheckoutPageInner() {
         )}
 
         <form
+          ref={keepOnLanguageSwitch}
           onSubmit={handleCheckout}
           noValidate
           className="space-y-6"

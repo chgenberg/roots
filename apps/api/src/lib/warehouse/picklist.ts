@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import type { BulkRecipient, WarehouseOrder } from "./shipment";
 import { toShipmentOrder } from "./shipment";
+import type { UiLocale } from "../ui-locale";
 
 /**
  * Plocklistan som skickas till lagret: en rad per orderrad, med mottagare
@@ -31,6 +32,57 @@ const COLUMNS = [
   "Anmärkning",
 ] as const;
 
+/** Kolumnrubrikerna i filen när listan hämtas från den engelska portalen. */
+const COLUMNS_EN: Record<(typeof COLUMNS)[number], string> = {
+  Sändning: "Shipment",
+  Order: "Order",
+  Betald: "Paid",
+  Leverans: "Delivery",
+  Mottagare: "Recipient",
+  Adress: "Address",
+  "Adress 2": "Address 2",
+  Postnummer: "Postcode",
+  Ort: "Town",
+  Telefon: "Phone",
+  "E-post": "Email",
+  Artikelnummer: "Item number",
+  Produkt: "Product",
+  Antal: "Quantity",
+  Förening: "Club",
+  Lag: "Team",
+  Kampanj: "Campaign",
+  Säljare: "Seller",
+  Kund: "Customer",
+  "Meddelande från kund": "Message from customer",
+  Anmärkning: "Note",
+};
+
+const headerFor = (column: (typeof COLUMNS)[number], locale: UiLocale) =>
+  locale === "en" ? COLUMNS_EN[column] : column;
+
+const TEXTS = {
+  sv: {
+    sheet: "Plocklista",
+    summary: "Summa per artikel",
+    direct: "Hemleverans",
+    bulk: "Samlad till föreningen",
+    doNotShip: "Återbetald eller avbokad. Skicka inte.",
+    partlyRefunded: (ore: number) =>
+      `Delvis återbetald ${(ore / 100).toFixed(2).replace(".", ",")} kr. Kontrollera vad som ska skickas.`,
+    addressMissing: "Adress saknas. Kontakta föreningen.",
+  },
+  en: {
+    sheet: "Picking list",
+    summary: "Total per item",
+    direct: "Home delivery",
+    bulk: "Delivery to the club",
+    doNotShip: "Refunded or cancelled. Do not ship.",
+    partlyRefunded: (ore: number) =>
+      `Partly refunded SEK ${(ore / 100).toFixed(2)}. Check what should be shipped.`,
+    addressMissing: "Address missing. Contact the club.",
+  },
+} as const;
+
 export interface Picklist {
   batchNumber: number;
   rows: Array<Record<(typeof COLUMNS)[number], string | number>>;
@@ -56,8 +108,10 @@ export function shortOrderId(id: string): string {
 export function buildPicklist(
   batchNumber: number,
   orders: WarehouseOrder[],
-  bulkRecipients: Map<string, BulkRecipient>
+  bulkRecipients: Map<string, BulkRecipient>,
+  locale: UiLocale = "sv"
 ): Picklist {
+  const t = TEXTS[locale];
   const rows: Picklist["rows"] = [];
   const totals = new Map<string, { sku: string; productName: string; qty: number }>();
 
@@ -79,12 +133,12 @@ export function buildPicklist(
     const doNotShip = order.status === "REFUNDED" || order.status === "CANCELLED";
     const remark = [
       doNotShip
-        ? "Återbetald eller avbokad. Skicka inte."
+        ? t.doNotShip
         : order.refundedOre > 0
-          ? `Delvis återbetald ${(order.refundedOre / 100).toFixed(2).replace(".", ",")} kr. Kontrollera vad som ska skickas.`
+          ? t.partlyRefunded(order.refundedOre)
           : "",
       !ship.addressLine1 || !ship.postalCode || !ship.city
-        ? "Adress saknas. Kontakta föreningen."
+        ? t.addressMissing
         : "",
     ]
       .filter(Boolean)
@@ -94,7 +148,7 @@ export function buildPicklist(
         Sändning: batchNumber,
         Order: shortOrderId(order.id),
         Betald: stockholmDate(order.paidAt ?? order.createdAt),
-        Leverans: order.deliveryType === "DIRECT" ? "Hemleverans" : "Samlad till föreningen",
+        Leverans: order.deliveryType === "DIRECT" ? t.direct : t.bulk,
         Mottagare: ship.recipientName,
         Adress: ship.addressLine1 ?? "",
         "Adress 2": ship.addressLine2 ?? "",
@@ -140,16 +194,19 @@ function safeCell(value: string | number): string | number {
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
-export async function picklistToXlsx(picklist: Picklist): Promise<Buffer> {
+export async function picklistToXlsx(
+  picklist: Picklist,
+  locale: UiLocale = "sv"
+): Promise<Buffer> {
+  const t = TEXTS[locale];
   const workbook = new ExcelJS.Workbook();
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet("Plocklista");
-  sheet.columns = COLUMNS.map((header) => ({
-    header,
-    key: header,
-    width: Math.min(40, Math.max(12, header.length + 4)),
-  }));
+  const sheet = workbook.addWorksheet(t.sheet);
+  sheet.columns = COLUMNS.map((column) => {
+    const header = headerFor(column, locale);
+    return { header, key: column, width: Math.min(40, Math.max(12, header.length + 4)) };
+  });
   for (const row of picklist.rows) {
     sheet.addRow(Object.fromEntries(COLUMNS.map((c) => [c, safeCell(row[c])])));
   }
@@ -157,11 +214,11 @@ export async function picklistToXlsx(picklist: Picklist): Promise<Buffer> {
   sheet.views = [{ state: "frozen", ySplit: 1 }];
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
 
-  const summary = workbook.addWorksheet("Summa per artikel");
+  const summary = workbook.addWorksheet(t.summary);
   summary.columns = [
-    { header: "Artikelnummer", key: "sku", width: 22 },
-    { header: "Produkt", key: "productName", width: 40 },
-    { header: "Antal", key: "qty", width: 10 },
+    { header: headerFor("Artikelnummer", locale), key: "sku", width: 22 },
+    { header: headerFor("Produkt", locale), key: "productName", width: 40 },
+    { header: headerFor("Antal", locale), key: "qty", width: 10 },
   ];
   for (const total of picklist.totals) {
     summary.addRow({
@@ -179,13 +236,13 @@ export async function picklistToXlsx(picklist: Picklist): Promise<Buffer> {
 const CSV_BOM = String.fromCharCode(0xfeff);
 
 /** Semikolonseparerad med BOM, så att svensk Excel öppnar den rätt direkt. */
-export function picklistToCsv(picklist: Picklist): string {
+export function picklistToCsv(picklist: Picklist, locale: UiLocale = "sv"): string {
   const escape = (value: string | number) => {
     const text = String(safeCell(value));
     return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const lines = [
-    COLUMNS.join(";"),
+    COLUMNS.map((c) => headerFor(c, locale)).join(";"),
     ...picklist.rows.map((row) => COLUMNS.map((c) => escape(row[c])).join(";")),
   ];
   return `${CSV_BOM}${lines.join("\r\n")}\r\n`;

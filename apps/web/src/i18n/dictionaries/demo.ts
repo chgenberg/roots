@@ -24,6 +24,8 @@ type DemoCopy = {
   goalLabel: string;
   previewFallbackClub: string;
   shopSupport: string;
+  /** Innan ett namn är ifyllt: `previewFallbackClub` börjar med versal. */
+  shopSupportFallback: string;
   shopShareLine: string;
   shopSellerLine: string;
   shopRaised: string;
@@ -56,6 +58,8 @@ type DemoCopy = {
   welcomeDemoCta: string;
   welcomeDismiss: string;
   calcShareButton: string;
+  /** Ämnesraden när kalkylen skickas med mejl. */
+  calcShareSubject: string;
   calcShareText: string;
   calcShareTextNoClub: string;
   calcDownloadImage: string;
@@ -93,6 +97,7 @@ export const demo: Record<Locale, DemoCopy> = {
     goalLabel: "Vad vill ni samla in?",
     previewFallbackClub: "Er förening",
     shopSupport: "Stöd {club}",
+    shopSupportFallback: "Stöd er förening",
     shopShareLine: "35 % av varje köp går direkt till oss.",
     shopSellerLine: "Alva säljer för {team}",
     shopRaised: "{raised} insamlat",
@@ -125,6 +130,7 @@ export const demo: Record<Locale, DemoCopy> = {
     welcomeDemoCta: "Öppna shopen",
     welcomeDismiss: "Stäng",
     calcShareButton: "Skicka till lagets föräldragrupp",
+    calcShareSubject: "Vad vi kan tjäna med Roots",
     calcShareText: "{club} kan tjäna {amount} med Roots. 35 % av varje köp går till oss. Se kalkylen:",
     calcShareTextNoClub: "Vi kan tjäna {amount} med Roots. 35 % av varje köp går till oss. Se kalkylen:",
     calcDownloadImage: "Ladda ner som bild",
@@ -144,7 +150,7 @@ export const demo: Record<Locale, DemoCopy> = {
     title: "Your demo shop in 10 seconds",
     lead: "Type in your club's name and see your shop right away. Send it to the board or the team's parents.",
     clubLabel: "Club name",
-    clubPlaceholder: "e.g. Kullavik IF",
+    clubPlaceholder: "e.g. Kullaviks IF",
     websiteLabel: "Your website (optional)",
     websitePlaceholder: "e.g. brunfloik.se or laget.se/BrunfloIK",
     websiteHint: "We fetch your logo and colours for the preview. Nothing is saved.",
@@ -160,10 +166,11 @@ export const demo: Record<Locale, DemoCopy> = {
     goalLabel: "How much do you want to raise?",
     previewFallbackClub: "Your club",
     shopSupport: "Support {club}",
+    shopSupportFallback: "Support your club",
     shopShareLine: "35% of every purchase goes straight to us.",
     shopSellerLine: "Alva is selling for {team}",
     shopRaised: "{raised} raised",
-    shopMeterNote: "Every purchase shows up in the meter right away.",
+    shopMeterNote: "Every purchase shows up on the progress bar straight away.",
     shopGoal: "Goal {goal}",
     shopBuy: "Buy",
     qrTitle: "Scan it and see it on your phone",
@@ -183,7 +190,7 @@ export const demo: Record<Locale, DemoCopy> = {
     sharedBanner: "Someone sent you {clubGen} demo shop. Feel free to change it and pass it on.",
     note: "This is a preview. Nothing is saved or sent until you register your interest.",
     teaserTitle: "Try it yourself",
-    teaserBody: "Type in your club and see your own shop, with QR code and goal, in ten seconds.",
+    teaserBody: "Type in your club's name and see your own shop, with QR code and goal, in ten seconds.",
     teaserButton: "Show our shop",
     welcomeCalc: "Welcome back. Your estimate came to {amount}.",
     welcomeCalcClub: "Welcome back. {clubGen} estimate came to {amount}.",
@@ -192,10 +199,11 @@ export const demo: Record<Locale, DemoCopy> = {
     welcomeDemoCta: "Open the shop",
     welcomeDismiss: "Close",
     calcShareButton: "Send to the team's parent group",
+    calcShareSubject: "What we could earn with Roots",
     calcShareText: "{club} could earn {amount} with Roots. 35% of every purchase goes to us. See the estimate:",
     calcShareTextNoClub: "We could earn {amount} with Roots. 35% of every purchase goes to us. See the estimate:",
     calcDownloadImage: "Download as image",
-    calcSharedBanner: "Someone sent you this estimate. Move the sliders and work out your own team.",
+    calcSharedBanner: "Someone sent you this estimate. Move the sliders and work out the figures for your own team.",
     ogDemoTitle: "{clubGen} demo shop",
     ogDemoBody: "35% of every purchase goes to the club.",
     ogCalcLead: "{club} could earn",

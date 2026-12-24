@@ -51,6 +51,12 @@ import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { acquireLock, releaseLock } from "../lib/redis-lock";
 import { ORDER_NOTICE_WINDOW_MS } from "../lib/customer-notices";
+import {
+  ABANDONED_REFUND_MESSAGE,
+  EXTERNAL_REFUND_REASON,
+  PUBLIC_REFUND_REASON,
+  localizeStored,
+} from "../lib/stored-text";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import {
   listRefundsForSession,
@@ -90,14 +96,6 @@ const IN_FLIGHT_WINDOW_MS = 3 * 60 * 1000;
  * andra återbetalning. Äldre försök avgörs i stället genom att fråga Stripe.
  */
 const SAME_KEY_RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
-
-/**
- * Skälet till en återbetalning är en intern anteckning. På ordern, som lag
- * och förening kan läsa, står bara att den är återbetald.
- */
-const PUBLIC_REFUND_REASON = "Återbetald till kunden av Roots";
-const EXTERNAL_REFUND_REASON = "Återbetald direkt i Stripe, bokförd i efterhand";
-const ABANDONED_MESSAGE = "Avbrutet försök. Stripe har ingen återbetalning för det.";
 
 type OrderRow = typeof customerOrders.$inferSelect;
 type RefundRow = typeof customerOrderRefunds.$inferSelect;
@@ -453,7 +451,7 @@ async function resolveUnfinished(
 
   await db
     .update(customerOrderRefunds)
-    .set({ status: "FAILED", failureMessage: ABANDONED_MESSAGE, updatedAt: new Date() })
+    .set({ status: "FAILED", failureMessage: ABANDONED_REFUND_MESSAGE, updatedAt: new Date() })
     .where(
       and(eq(customerOrderRefunds.id, row.id), eq(customerOrderRefunds.status, "PENDING"))
     );
@@ -571,7 +569,7 @@ refundsAdmin.post("/orders/:orderId/refund", async (c) => {
     if (sameRequest?.status === "FAILED") {
       return c.json(
         {
-          error: sameRequest.failureMessage || uiError(locale, "refundFailed"),
+          error: localizeStored(locale, sameRequest.failureMessage) || uiError(locale, "refundFailed"),
           // Försöket är avslutat. Ett nytt behöver en ny nyckel.
           restart: true,
         },

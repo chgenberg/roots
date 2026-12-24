@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { FileSpreadsheet, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useLocale } from "@/i18n/locale-context";
+import { outreach } from "@/i18n/dictionaries/outreach";
+import { tFill } from "@/i18n/format";
 import { Modal, btn, field } from "./Modal";
+import { numberFormat } from "./types";
 
 type Field = "orgName" | "email" | "contactName" | "website" | "memberCount";
 type Mapping = Record<Field, number | null>;
@@ -24,13 +28,13 @@ type ImportResult = {
   skippedDeclined: number;
 };
 
-const FIELDS: { id: Field; label: string; required?: boolean }[] = [
-  { id: "orgName", label: "Förening", required: true },
-  { id: "email", label: "E-post", required: true },
-  { id: "contactName", label: "Kontaktperson" },
-  { id: "website", label: "Webbplats (för logotypen)" },
-  { id: "memberCount", label: "Antal medlemmar" },
-];
+const FIELDS = [
+  { id: "orgName", label: "fieldClub", short: "fieldClub", required: true },
+  { id: "email", label: "fieldEmail", short: "fieldEmail", required: true },
+  { id: "contactName", label: "fieldContact", short: "fieldContact", required: false },
+  { id: "website", label: "fieldWebsite", short: "fieldWebsiteShort", required: false },
+  { id: "memberCount", label: "fieldMembers", short: "fieldMembers", required: false },
+] as const;
 
 async function toBase64(file: File): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -52,6 +56,8 @@ export function ImportDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { locale } = useLocale();
+  const t = outreach[locale];
   const [fileName, setFileName] = useState("");
   const [fileBase64, setFileBase64] = useState("");
   const [sheets, setSheets] = useState<SheetPreview[]>([]);
@@ -68,11 +74,11 @@ export function ImportDialog({
     setError("");
     setResult(null);
     if (!/\.xlsx$/i.test(file.name)) {
-      setError("Välj en Excel-fil (.xlsx).");
+      setError(t.pickXlsx);
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError("Filen är större än 10 MB.");
+      setError(t.tooLarge);
       return;
     }
     setBusy(true);
@@ -83,7 +89,7 @@ export function ImportDialog({
     );
     setBusy(false);
     if (!ok || !data.sheets?.length) {
-      setError(data.error ?? "Filen kunde inte läsas.");
+      setError(data.error ?? t.unreadable);
       return;
     }
     setFileName(file.name);
@@ -109,7 +115,7 @@ export function ImportDialog({
     );
     setBusy(false);
     if (!ok) {
-      setError(data.error ?? "Importen misslyckades.");
+      setError(data.error ?? t.importFailed);
       return;
     }
     setResult(data);
@@ -122,43 +128,41 @@ export function ImportDialog({
   };
 
   return (
-    <Modal title={`Importera föreningar till ${senderName}`} onClose={onClose} wide>
+    <Modal title={tFill(t.importTitle, { name: senderName })} onClose={onClose} wide>
       {result ? (
         <div className="space-y-3 text-sm">
-          <p className="text-base font-semibold text-foreground">Klart.</p>
+          <p className="text-base font-semibold text-foreground">{t.done}</p>
           <ul className="space-y-1 text-foreground">
-            <li>{result.created} nya föreningar</li>
-            {result.updated > 0 && <li>{result.updated} fanns redan och uppdaterades</li>}
-            {result.unchanged > 0 && <li>{result.unchanged} fanns redan och är skickade, så de lämnades orörda</li>}
-            {result.skippedDeclined > 0 && <li>{result.skippedDeclined} har tackat nej tidigare och togs inte med</li>}
+            <li>{tFill(result.created === 1 ? t.resCreatedOne : t.resCreated, { n: result.created })}</li>
+            {result.updated > 0 && <li>{tFill(result.updated === 1 ? t.resUpdatedOne : t.resUpdated, { n: result.updated })}</li>}
+            {result.unchanged > 0 && <li>{tFill(result.unchanged === 1 ? t.resUnchangedOne : t.resUnchanged, { n: result.unchanged })}</li>}
+            {result.skippedDeclined > 0 && <li>{tFill(result.skippedDeclined === 1 ? t.resDeclinedOne : t.resDeclined, { n: result.skippedDeclined })}</li>}
           </ul>
           {(result.skippedNoEmail > 0 || result.skippedNoName > 0 || result.duplicatesInFile > 0) && (
             <ul className="space-y-1 text-muted-foreground">
-              {result.skippedNoEmail > 0 && <li>{result.skippedNoEmail} rader saknade giltig e-post och hoppades över</li>}
-              {result.skippedNoName > 0 && <li>{result.skippedNoName} rader saknade föreningsnamn</li>}
-              {result.duplicatesInFile > 0 && <li>{result.duplicatesInFile} dubbletter i filen</li>}
+              {result.skippedNoEmail > 0 && <li>{tFill(result.skippedNoEmail === 1 ? t.resNoEmailOne : t.resNoEmail, { n: result.skippedNoEmail })}</li>}
+              {result.skippedNoName > 0 && <li>{tFill(result.skippedNoName === 1 ? t.resNoNameOne : t.resNoName, { n: result.skippedNoName })}</li>}
+              {result.duplicatesInFile > 0 && <li>{tFill(result.duplicatesInFile === 1 ? t.resDuplicatesOne : t.resDuplicates, { n: result.duplicatesInFile })}</li>}
             </ul>
           )}
           <div className="pt-2">
             <button type="button" className={btn.primary} onClick={onClose}>
-              Stäng
+              {t.close}
             </button>
           </div>
         </div>
       ) : !sheet ? (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Kolumnerna kan heta olika i olika listor. Agenten gissar vilken som är vad, och du kan
-            rätta innan något sparas. Finns en förening redan uppdateras den i stället för att
-            läggas till två gånger.
+            {t.importIntro}
           </p>
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border px-6 py-10 text-center hover:bg-muted/50">
             <Upload className="h-6 w-6 text-muted-foreground" aria-hidden />
             <span className="text-sm font-semibold text-foreground">
-              {busy ? "Läser filen…" : "Välj Excel-fil (.xlsx)"}
+              {busy ? t.reading : t.chooseFile}
             </span>
             <span className="text-xs text-muted-foreground">
-              Förening och e-post krävs. Kontaktperson, webbplats och antal medlemmar fylls i om de finns.
+              {t.fileHint}
             </span>
             <input
               type="file"
@@ -181,11 +185,11 @@ export function ImportDialog({
             <span className="font-medium text-foreground">{fileName}</span>
             {sheets.length > 1 && (
               <label className="flex items-center gap-2">
-                <span className="text-muted-foreground">Blad</span>
+                <span className="text-muted-foreground">{t.sheet}</span>
                 <select value={sheetName} onChange={(e) => chooseSheet(e.target.value)} className={`${field} w-auto py-1.5`}>
                   {sheets.map((s) => (
                     <option key={s.name} value={s.name}>
-                      {s.name} ({s.rowCount} rader)
+                      {tFill(s.rowCount === 1 ? t.sheetRowsOne : t.sheetRows, { name: s.name, n: s.rowCount })}
                     </option>
                   ))}
                 </select>
@@ -197,7 +201,7 @@ export function ImportDialog({
             {FIELDS.map((f) => (
               <label key={f.id} className="block">
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {f.label}
+                  {t[f.label]}
                   {f.required && " *"}
                 </span>
                 <select
@@ -207,11 +211,11 @@ export function ImportDialog({
                   }
                   className={field}
                 >
-                  <option value="">{f.required ? "Välj kolumn" : "Finns inte"}</option>
+                  <option value="">{f.required ? t.chooseColumn : t.noColumn}</option>
                   {sheet.headers.map((h, i) => (
                     <option key={i} value={i}>
-                      {h || `Kolumn ${i + 1}`}
-                      {sheet.sample[0]?.[i] ? ` — t.ex. ${sheet.sample[0][i]!.slice(0, 40)}` : ""}
+                      {h || tFill(t.column, { n: i + 1 })}
+                      {sheet.sample[0]?.[i] ? tFill(t.example, { value: sheet.sample[0][i]!.slice(0, 40) }) : ""}
                     </option>
                   ))}
                 </select>
@@ -225,7 +229,7 @@ export function ImportDialog({
                 <tr className="border-b border-border text-left text-muted-foreground">
                   {FIELDS.map((f) => (
                     <th key={f.id} className="px-3 py-2 font-semibold">
-                      {f.label.replace(" (för logotypen)", "")}
+                      {t[f.short]}
                     </th>
                   ))}
                 </tr>
@@ -244,7 +248,7 @@ export function ImportDialog({
             </table>
           </div>
           <p className="text-xs text-muted-foreground">
-            Så här tolkas de första raderna. Stämmer det inte, ändra kolumnerna ovan.
+            {t.previewHint}
           </p>
 
           {error && (
@@ -259,7 +263,11 @@ export function ImportDialog({
               disabled={busy || mapping?.orgName == null || mapping?.email == null}
               onClick={() => void runImport()}
             >
-              {busy ? "Importerar…" : `Importera ${sheet.rowCount.toLocaleString("sv-SE")} rader`}
+              {busy
+                ? t.importing
+                : tFill(sheet.rowCount === 1 ? t.importRowsOne : t.importRows, {
+                    n: numberFormat(sheet.rowCount, locale),
+                  })}
             </button>
             <button
               type="button"
@@ -269,7 +277,7 @@ export function ImportDialog({
                 setFileBase64("");
               }}
             >
-              Välj en annan fil
+              {t.anotherFile}
             </button>
           </div>
         </div>

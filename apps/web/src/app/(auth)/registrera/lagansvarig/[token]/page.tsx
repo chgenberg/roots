@@ -47,6 +47,7 @@ import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { clubThemeVars, type OrgBrand } from "@/lib/club-brand/theme";
 import { ClubMark } from "@/components/club-brand/club-mark";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 const API_URL = getBrowserApiBase();
 
@@ -265,7 +266,7 @@ export default function TeamLeaderClaimPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form ref={keepOnLanguageSwitch} onSubmit={handleSubmit} className="space-y-4" noValidate>
           <FormField id="contactName" label={t.contactName} error={fieldErrors.contactName}>
             <Input
               value={contactName}

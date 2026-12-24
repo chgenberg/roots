@@ -57,7 +57,8 @@ import {
   withLocalePath,
 } from "../lib/email/templates";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
-import { resolveUiLocale, uiError, type UiLocale } from "../lib/ui-locale";
+import { mailLocale } from "../lib/mail-locale";
+import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import {
   localizeDemoCampaignName,
   localizeDemoOrgName,
@@ -525,6 +526,7 @@ payoutsRoute.patch("/:id/status", async (c) => {
             .select({
               email: users.email,
               contactName: users.contactName,
+              locale: users.locale,
             })
             .from(users)
             .where(
@@ -564,9 +566,9 @@ payoutsRoute.patch("/:id/status", async (c) => {
             .where(eq(teams.id, payout.teamId))
             .limit(1);
 
-          // Club admins get Swedish mail by default (SE market), not
-          // the INTERNAL_ADMIN actor's UI locale.
-          const recipientLocale: UiLocale = "sv";
+          // Föreningsadminens eget språk, inte språket hos den som markerade
+          // utbetalningen.
+          const recipientLocale = mailLocale(admin.locale);
 
           await getEmailSender().sendEmail({
             to: admin.email,
@@ -574,12 +576,14 @@ payoutsRoute.patch("/:id/status", async (c) => {
               adminName:
                 admin.contactName?.split(" ")[0] ||
                 admin.email.split("@")[0] ||
-                "där",
+                (recipientLocale === "en" ? "there" : "där"),
               orgName:
                 org?.displayName ??
                 org?.name ??
-                "er förening",
-              campaignName: campaign?.name ?? "kampanjen",
+                (recipientLocale === "en" ? "your club" : "er förening"),
+              campaignName:
+                localizeDemoCampaignName(recipientLocale, campaign?.name, campaign?.slug) ||
+                (recipientLocale === "en" ? "the campaign" : "kampanjen"),
               teamName: team?.name ?? null,
               amountOre: payout.teamShareOre,
               paidAt: now,

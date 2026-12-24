@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocaleLink } from "@/components/locale-link";
 import { LegalIdentityBlock } from "@/components/legal-identity-block";
 import { getShop } from "@/i18n/get-dictionary";
@@ -26,7 +27,8 @@ export default async function ShopLayout({
 
   return (
     <LocaleProvider key={locale} locale={locale}>
-      <div className="flex min-h-screen flex-col">
+      <div className="relative flex min-h-screen flex-col">
+        <LanguageSwitcher floating />
         {/* Målet för skip-länken i root layout. Den pekade tidigare på ett id
           som inte fanns i den här route-gruppen, så "Hoppa till innehåll"
           gjorde ingenting i hela butiken — alltså på de sidor där en

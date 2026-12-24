@@ -32,7 +32,12 @@ export const LEGAL_IDENTITY = {
   },
 } as const;
 
-export function formatAddressSingleLine(): string {
+/** Landets namn på sidans språk. Resten av adressen översätts inte. */
+export function countryName(locale: "sv" | "en"): string {
+  return locale === "en" ? "Sweden" : LEGAL_IDENTITY.address.country;
+}
+
+export function formatAddressSingleLine(locale: "sv" | "en" = "sv"): string {
   const a = LEGAL_IDENTITY.address;
-  return `${a.street}, ${a.postalCode} ${a.city}, ${a.country}`;
+  return `${a.street}, ${a.postalCode} ${a.city}, ${countryName(locale)}`;
 }

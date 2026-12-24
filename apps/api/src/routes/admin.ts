@@ -34,6 +34,7 @@ import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
+import { mailLocale } from "../lib/mail-locale";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { pendingOrgReviewWhere, rejectedOrgReviewWhere } from "../lib/org-approval";
 import { onOrgApproved, type OrgApprovalEffects } from "../lib/org-onboarding";
@@ -513,7 +514,7 @@ admin.post("/organizations/:orgId/reject", async (c) => {
     let adminsNotified = 0;
     try {
       const recipients = await db
-        .select({ email: users.email, contactName: users.contactName })
+        .select({ email: users.email, contactName: users.contactName, locale: users.locale })
         .from(users)
         .where(
           and(
@@ -522,16 +523,17 @@ admin.post("/organizations/:orgId/reject", async (c) => {
             isNull(users.deletedAt)
           )
         );
-      const settingsUrl = `${resolveCanonicalSiteUrl()}${withLocalePath("/installningar", "sv")}`;
       for (const [i, recipient] of recipients.entries()) {
         if (i > 0) await pauseBetweenSends();
+        const recipientLocale = mailLocale(recipient.locale);
         const result = await getEmailSender().sendEmail({
           to: recipient.email,
           ...associationRejectedEmail({
             contactName: recipient.contactName,
             orgName: outcome.org.name,
             reason,
-            settingsUrl,
+            settingsUrl: `${resolveCanonicalSiteUrl()}${withLocalePath("/installningar", recipientLocale)}`,
+            locale: recipientLocale,
           }),
         });
         if (isRealEmailSend(result)) adminsNotified += 1;

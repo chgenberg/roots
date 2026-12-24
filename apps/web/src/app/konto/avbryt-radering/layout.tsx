@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { cancelDeletion } from "@/i18n/dictionaries/errors";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocaleProvider } from "@/i18n/locale-context";
 import { getRequestLocale } from "@/i18n/request-locale";
 
@@ -22,7 +23,10 @@ export default async function CancelDeletionLayout({
   const locale = await getRequestLocale();
   return (
     <LocaleProvider key={locale} locale={locale}>
-      {children}
+      <div className="relative">
+        <LanguageSwitcher floating />
+        {children}
+      </div>
     </LocaleProvider>
   );
 }

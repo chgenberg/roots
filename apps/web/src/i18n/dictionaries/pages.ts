@@ -136,10 +136,10 @@ export const pages = {
       heroImageAlt: "Kids' ice hockey practice in a local rink",
       ctaPrimary: "Sell with us",
       ctaSecondary: "Contact us",
-      ctaCalc: "Calculate the revenue",
-      ctaAfterSteps: "Calculate the revenue",
+      ctaCalc: "Calculate your earnings",
+      ctaAfterSteps: "Calculate your earnings",
       ctaHowTo: "See the full flow",
-      bottomCalcCta: "Calculate the revenue",
+      bottomCalcCta: "Calculate your earnings",
       stepsTitle: "How it works",
       stepsSubtitle: "Four steps. No paperwork.",
       steps: [
@@ -279,8 +279,8 @@ export const pages = {
       heroTitle: "How it works",
       heroBody:
         "The club sets the goal. The member shares their shop. The customer buys on their phone. 35% stays with you.",
-      ctaCalc: "Calculate the revenue",
-      ctaMid: "Calculate the revenue",
+      ctaCalc: "Calculate your earnings",
+      ctaMid: "Calculate your earnings",
       ctaBottom: "See what Roots can give your club",
       ctaDemo: "Book a demo",
       demoEyebrow: "See it in action",
@@ -329,7 +329,7 @@ export const pages = {
           ],
         },
       ],
-      calcEyebrow: "Calculate the revenue",
+      calcEyebrow: "Calculate your earnings",
       calcTitle: "What could your club earn?",
       calcBody:
         "Two sliders. The number updates live. Roots does the rest.",
@@ -495,7 +495,7 @@ export const pages = {
         "Get in touch about the products, club sales or how to get started.",
       heroTitle: "Contact us",
       heroBody:
-        "Products, the club or how to get started — write. We'll reply as soon as we can.",
+        "Products, the club or how to get started — write to us. We'll reply as soon as we can.",
       form: {
         name: "Name",
         namePlaceholder: "Your name",
@@ -518,7 +518,7 @@ export const pages = {
       email: "hej@roots.nu",
       phoneLabel: "Phone",
       addressLabel: "Address",
-      orgNumberLabel: "Org. no.",
+      orgNumberLabel: "Company reg. no.",
       responseTitle: "Response time",
       responseBody:
         'We reply within 1–2 business days. Urgent? Write "Urgent" in the subject line.',
@@ -704,7 +704,7 @@ export const pages = {
       badge: "Help & support",
       heroTitle: "Questions, by role.",
       heroBody:
-        "Common answers first. Can't find yours? The form at the bottom — we reply within 1–2 business days.",
+        "Common answers first. Can't find yours? Use the form at the bottom — we reply within 1–2 business days.",
       loggedInAs: "Signed in as",
       roleLabel: "role",
       backToPortal: "Back to the portal",
@@ -730,7 +730,7 @@ export const pages = {
       emailLabel: "Email",
       email: "hej@roots.nu",
       phoneLabel: "Phone",
-      phoneHours: "Weekdays 09–17",
+      phoneHours: "Weekdays 09:00–17:00",
       sections: [
         {
           id: "seller",
@@ -750,7 +750,7 @@ export const pages = {
             },
             {
               q: "Do I receive the money straight away?",
-              a: "No. The buyer pays Roots by card. When sales have ended, Roots settles the sale and pays the club its share, 35 % of the value of the goods.",
+              a: "No. The buyer pays Roots by card. When sales have ended, Roots settles the sale and pays the club its share, 35% of the value of the goods.",
             },
           ],
         },
@@ -760,7 +760,7 @@ export const pages = {
           items: [
             {
               q: "How do I invite sellers?",
-              a: "The team has an invite link. Copy it from the overview or under Sellers and send it to the players. Each of them registers with the link and gets their own shop.",
+              a: "The team has an invitation link. Copy it from the overview or under Sellers and send it to the players. Each of them registers with the link and gets their own shop.",
             },
             {
               q: "Can I set different goals per seller?",
@@ -782,7 +782,7 @@ export const pages = {
             },
             {
               q: "How do I add a new team?",
-              a: "Club → Teams → Create new team. You generate an invite link that the team leader uses to activate.",
+              a: "Club → Teams → Create new team. You generate an invitation link that the team leader uses to activate their account.",
             },
             {
               q: "How do I manage several campaigns at once?",
@@ -1285,7 +1285,7 @@ export const pages = {
         {
           heading: "1. General",
           paragraphs: [
-            'These terms of purchase apply to all purchases of products from Ourroots AB, hereinafter "Roots", "we" or "us". By placing an order you accept these terms.',
+            'These terms of sale apply to all purchases of products from Ourroots AB, hereinafter "Roots", "we" or "us". By placing an order you accept these terms.',
           ],
         },
         {
@@ -1310,7 +1310,7 @@ export const pages = {
           bullets: [
             { text: "We deliver within Sweden." },
             {
-              text: "Delivery is primarily made as a group delivery to the club or team after the sales period has ended. The seller or the team then hands the goods over to you. The planned delivery date is shown in the seller's shop once it has been set.",
+              text: "Delivery is primarily made as one combined delivery to the club or team after the sales period has ended. The seller or the team then hands the goods over to you. The planned delivery date is shown in the seller's shop once it has been set.",
             },
             {
               text: "Home delivery to your address applies only when it is offered at checkout. The shipping cost is then shown before you pay, and free shipping may apply above a threshold shown at checkout.",
@@ -1331,8 +1331,8 @@ export const pages = {
         {
           heading: "5. Complaints",
           paragraphs: [
-            "You have a 3-year right to complain under the Swedish Consumer Sales Act. If goods are faulty you should complain within a reasonable time after discovering the fault. Contact us at hej@roots.nu with the order number and a description of the fault.",
-            "For an approved complaint we primarily offer a replacement product, and secondarily a refund.",
+            "Under the Swedish Consumer Sales Act you have the right to complain about faults for 3 years. If goods are faulty you should complain within a reasonable time after discovering the fault. Contact us at hej@roots.nu with the order number and a description of the fault.",
+            "If a complaint is upheld, we offer a replacement product in the first instance and a refund in the second.",
           ],
         },
         {

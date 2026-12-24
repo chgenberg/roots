@@ -29,7 +29,7 @@ export const fundraising = {
     navTeams: "Teams",
     navGoals: "Goals",
     navCalendar: "Calendar",
-    navSettlement: "Payout statement",
+    navSettlement: "Settlement",
     navSettings: "Settings",
     navSellers: "Sellers",
     navOrders: "Orders",

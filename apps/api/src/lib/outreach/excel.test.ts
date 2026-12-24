@@ -83,4 +83,29 @@ describe("buildExport", () => {
     const wb = await loadWorkbook(buf);
     expect(wb.getWorksheet("Leads")!.getRow(2).getCell(1).value).toBe("Storvreta IBK");
   });
+
+  it("skriver svensk tid, samma som portalen visar", async () => {
+    const row = {
+      orgName: "Storvreta IBK",
+      contactName: null,
+      email: "kansli@storvretaibk.se",
+      website: null,
+      memberCount: 10,
+      totalKr: null,
+      associationKr: null,
+      proposalUrl: "https://roots.nu/f/x",
+      status: "Skickat",
+      proposalOpenCount: 1,
+      note: null,
+    };
+    const wb = await loadWorkbook(
+      await buildExport("Niclas", [
+        // Vintertid är en timme före UTC, sommartid två.
+        { ...row, sentAt: new Date("2026-12-24T17:15:00Z"), proposalOpenedAt: new Date("2026-07-01T22:30:00Z") },
+      ])
+    );
+    const cells = wb.getWorksheet("Leads")!.getRow(2);
+    expect(cells.getCell(10).value).toEqual(new Date("2026-12-24T18:15:00Z"));
+    expect(cells.getCell(12).value).toEqual(new Date("2026-07-02T00:30:00Z"));
+  });
 });

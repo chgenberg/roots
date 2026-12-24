@@ -1,5 +1,6 @@
 import { countsAsRevenue } from "@roots/contracts";
 import type { StripePaymentState } from "../payments/stripe";
+import type { UiLocale } from "../ui-locale";
 
 /**
  * Avstämning av en order mot betalningen hos Stripe, innan den går till
@@ -93,4 +94,48 @@ export function judgePayment(
     };
   }
   return { status: "OK", note: state === null ? "Stripe stubbat (utvecklingsläge)" : null };
+}
+
+/** "399,00 kr" → "SEK 399.00". */
+const sek = (kronor: string) => `SEK ${kronor.replace(/ kr$/, "").replace(",", ".")}`;
+const KR = String.raw`-?\d+,\d{2} kr`;
+
+/** Förklaringarna ovan sparas på ordern på svenska. Mönstren följer texterna där. */
+const NOTES_EN: Array<[RegExp, (...parts: string[]) => string]> = [
+  [/^Orderstatus (.+)$/, (status) => `Order status ${status}`],
+  [
+    /^Betalsätt (.+), ingen betalning hos Stripe$/,
+    (method) => `Payment method ${method}, no payment at Stripe`,
+  ],
+  [/^Stripe visar ingen genomförd betalning$/, () => "Stripe shows no completed payment"],
+  [/^Betald i okänd valuta$/, () => "Paid in an unknown currency"],
+  [/^Betald i (.+)$/, (currency) => `Paid in ${currency}`],
+  [
+    new RegExp(`^Stripe okänt belopp, ordern (${KR})$`),
+    (order) => `Stripe unknown amount, the order ${sek(order)}`,
+  ],
+  [
+    new RegExp(`^Stripe (${KR}), ordern (${KR})$`),
+    (stripe, order) => `Stripe ${sek(stripe)}, the order ${sek(order)}`,
+  ],
+  [
+    new RegExp(`^Återbetalt hos Stripe (${KR}), hos oss (${KR})$`),
+    (stripe, ours) => `Refunded at Stripe ${sek(stripe)}, with us ${sek(ours)}`,
+  ],
+  [
+    new RegExp(`^Delvis återbetald: (${KR}) av (${KR})$`),
+    (refunded, total) => `Partly refunded: ${sek(refunded)} of ${sek(total)}`,
+  ],
+  [/^Stripe stubbat \(utvecklingsläge\)$/, () => "Stripe stubbed (development mode)"],
+  [/^Okänt fel från Stripe$/, () => "Unknown error from Stripe"],
+];
+
+/** Förklaringen på sidans språk. En text som inte känns igen (Stripes egna fel) visas som den är. */
+export function localizeReconcileNote(locale: UiLocale, note: string | null): string | null {
+  if (!note || locale !== "en") return note;
+  for (const [pattern, translate] of NOTES_EN) {
+    const match = pattern.exec(note);
+    if (match) return translate(...match.slice(1));
+  }
+  return note;
 }

@@ -291,12 +291,12 @@ export const home: Record<Locale, HomeCopy> = {
         {
           title: "For clubs",
           description:
-            "You lift each other. The club keeps 35% of everything sold.",
+            "You strengthen each other. The club keeps 35% of everything sold.",
         },
         {
           title: "We deliver",
           description:
-            "Collected delivery to the club or team. Home delivery may be offered as an option. We handle the logistics.",
+            "One delivery to the club or team. Home delivery may be offered as an option. We handle the logistics.",
         },
       ],
       cta: "Sell with us",

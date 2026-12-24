@@ -140,7 +140,7 @@ export function getCampaignStartTemplate(params: {
   if (locale === "en") {
     const goalLine =
       params.goalType === "AMOUNT"
-        ? `${params.goalValue.toLocaleString("en-GB")} SEK`
+        ? `SEK ${params.goalValue.toLocaleString("en-GB")}`
         : `${params.goalValue} packs`;
 
     return {

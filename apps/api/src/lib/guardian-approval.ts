@@ -21,6 +21,7 @@ import { isOrgApprovedForPublicSales } from "./org-approval";
 import { invalidateUserAuthSync, destroyUserSessions } from "./session";
 import { pauseBetweenSends } from "./team-invite-email";
 import { childLogger } from "./logger";
+import { mailLocale } from "./mail-locale";
 import type { UiLocale } from "./ui-locale";
 
 const log = childLogger("guardian-approval");
@@ -123,6 +124,7 @@ async function sellerContext(userId: string) {
       role: users.role,
       orgId: users.orgId,
       contactName: users.contactName,
+      locale: users.locale,
       birthYear: users.birthYear,
       guardianEmail: users.guardianEmail,
       guardianConsentAt: users.guardianConsentAt,
@@ -164,10 +166,13 @@ async function sellerContext(userId: string) {
  * Raden märks som skickad, med ny länk, innan mejlet går, så att två
  * samtidiga anrop inte mejlar samma person. Går mejlet inte iväg tas
  * markeringen bort igen. Returnerar true bara när mejlet faktiskt skickades.
+ *
+ * Vårdnadshavaren har inget konto. Mejlet och länken följer sidan som barnet
+ * frågar från (`causedBy`), annars språket på barnets konto.
  */
 export async function sendGuardianApprovalRequest(
   approvalId: string,
-  locale: UiLocale = "sv"
+  causedBy?: UiLocale
 ): Promise<boolean> {
   const { token, hash } = newToken();
   const release = () =>
@@ -210,6 +215,7 @@ export async function sendGuardianApprovalRequest(
       return false;
     }
 
+    const locale = mailLocale(causedBy, ctx.user.locale);
     const approveUrl = `${resolveCanonicalSiteUrl()}${withLocalePath(`/godkann/${token}`, locale)}`;
     const result = await getEmailSender().sendEmail({
       to: row.guardianEmail,
@@ -264,7 +270,7 @@ export async function releaseDeferredGuardianApprovals(
   let sent = 0;
   for (const [i, row] of queued.entries()) {
     if (i > 0 || opts.pauseBeforeFirst) await pauseBetweenSends();
-    if (await sendGuardianApprovalRequest(row.id, "sv")) sent += 1;
+    if (await sendGuardianApprovalRequest(row.id)) sent += 1;
   }
   return sent;
 }

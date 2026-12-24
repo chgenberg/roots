@@ -28,10 +28,12 @@ import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { acquireLock, releaseLock } from "../lib/redis-lock";
+import { localizeDemoCampaignName } from "../lib/demo-i18n";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
 import {
   isReconciled,
+  localizeReconcileNote,
   needsAcknowledgement,
   reconcileAndStore,
 } from "../lib/warehouse/reconcile";
@@ -169,6 +171,7 @@ warehouseAdmin.get("/orders", async (c) => {
 
     const orders = await loadWarehouseOrders(and(...filters), {
       limit: LIST_LIMIT,
+      locale,
       orderBy:
         view === "queue"
           ? // Säljperiodens ordrar först, sedan äldst betald först.
@@ -216,7 +219,11 @@ warehouseAdmin.get("/orders", async (c) => {
     );
     const withAddressState = orders.map((o) => {
       const ship = toShipmentOrder(o, bulkRecipients.get(o.teamId));
-      return { ...o, addressMissing: !ship.addressLine1 || !ship.postalCode || !ship.city };
+      return {
+        ...o,
+        reconcile: { ...o.reconcile, note: localizeReconcileNote(locale, o.reconcile.note) },
+        addressMissing: !ship.addressLine1 || !ship.postalCode || !ship.city,
+      };
     });
 
     return c.json({
@@ -225,7 +232,11 @@ warehouseAdmin.get("/orders", async (c) => {
       /** Alla ordrar som matchar, även de som inte ryms i listan. */
       total: Number(matching?.total ?? 0),
       counts: { queue: Number(counts?.queue ?? 0), sent: Number(counts?.sent ?? 0) },
-      campaigns: campaignRows.map((r) => ({ ...r, orders: Number(r.orders) })),
+      campaigns: campaignRows.map((r) => ({
+        ...r,
+        name: localizeDemoCampaignName(locale, r.name),
+        orders: Number(r.orders),
+      })),
     });
   } catch (err) {
     log.error({ err }, "warehouse order list failed");
@@ -254,7 +265,7 @@ warehouseAdmin.post("/reconcile", async (c) => {
     const results = orders.map((o) => ({
       orderId: o.id,
       status: verdicts.get(o.id)!.status,
-      note: verdicts.get(o.id)!.note,
+      note: localizeReconcileNote(locale, verdicts.get(o.id)!.note),
     }));
     return c.json({
       ok: true,
@@ -339,7 +350,7 @@ warehouseAdmin.post("/batches", async (c) => {
       return c.json(
         {
           error: uiError(locale, "warehouseDeviationsBlock"),
-          problems,
+          problems: problems.map((p) => ({ ...p, note: localizeReconcileNote(locale, p.note) })),
           // Bara delåterbetalda kvar: de får gå iväg om någon tittat på dem.
           canAcknowledge: problems.every((p) => needsAcknowledgement(p.status)),
         },
@@ -495,9 +506,9 @@ warehouseAdmin.get("/batches/:id/picklist", async (c) => {
       .limit(1);
     if (!batch) return c.json({ error: uiError(locale, "warehouseBatchNotFound") }, 404);
 
-    const orders = await loadWarehouseOrders(eq(customerOrders.warehouseBatchId, id));
+    const orders = await loadWarehouseOrders(eq(customerOrders.warehouseBatchId, id), { locale });
     const bulkRecipients = await loadBulkRecipients(orders);
-    const picklist = buildPicklist(batch.number, orders, bulkRecipients);
+    const picklist = buildPicklist(batch.number, orders, bulkRecipients, locale);
 
     // Listan innehåller kunders namn och adresser. Vem som hämtade den, och
     // när, ska gå att se i efterhand.
@@ -517,18 +528,18 @@ warehouseAdmin.get("/batches/:id/picklist", async (c) => {
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
       batch.createdAt
     );
-    const filename = `Roots_plocklista_${batch.number}_${day}.${format}`;
+    const filename = `Roots_${locale === "en" ? "picking-list" : "plocklista"}_${batch.number}_${day}.${format}`;
     c.header("Content-Disposition", `attachment; filename="${filename}"`);
     c.header("Cache-Control", "no-store");
     if (format === "csv") {
       c.header("Content-Type", "text/csv; charset=utf-8");
-      return c.body(picklistToCsv(picklist));
+      return c.body(picklistToCsv(picklist, locale));
     }
     c.header(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
-    const buffer = await picklistToXlsx(picklist);
+    const buffer = await picklistToXlsx(picklist, locale);
     return c.body(new Uint8Array(buffer));
   } catch (err) {
     log.error({ err, batchId: id }, "warehouse picklist failed");

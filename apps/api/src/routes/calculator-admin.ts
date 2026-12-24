@@ -11,7 +11,7 @@ import {
   resolveCanonicalSiteUrl,
 } from "@roots/contracts";
 import { isDemoSession } from "../lib/session";
-import { PUBLIC_LINK_TOKEN } from "./calculator";
+import { PUBLIC_LINK_TOKEN, adminLinkName } from "./calculator";
 import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
@@ -145,7 +145,7 @@ calculatorAdmin.get("/", async (c) => {
         id: l.id,
         token: l.token,
         shareUrl: shareUrl(l.token),
-        associationName: l.associationName,
+        associationName: adminLinkName(l.associationName, locale),
         presets: l.presets,
         viewCount: l.viewCount,
         leadCount: leadCounts.get(l.id) ?? 0,

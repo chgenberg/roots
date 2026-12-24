@@ -403,6 +403,18 @@ describe.skipIf(!HAS_DB)("från betald order till lagret (integration)", () => {
     expect(text.split("\r\n").filter(Boolean)).toHaveLength(4);
     expect(text).toContain("Sändning;Order;Betald;Leverans");
 
+    const english = await fx.request(
+      `/v1/admin/warehouse/batches/${batchId}/picklist?format=csv`,
+      { headers: { cookie: internal.cookie, "x-roots-locale": "en" } }
+    );
+    expect(english.headers.get("content-disposition")).toContain(
+      `Roots_picking-list_${batchNumber}_`
+    );
+    const englishText = await english.text();
+    expect(englishText).toContain("Shipment;Order;Paid;Delivery");
+    expect(englishText).toContain("Address missing. Contact the club.");
+    expect(englishText.split("\r\n").filter(Boolean)).toHaveLength(4);
+
     const missing = await fx.request(
       "/v1/admin/warehouse/batches/11111111-1111-4111-8111-111111111111/picklist",
       { headers: { cookie: internal.cookie } }

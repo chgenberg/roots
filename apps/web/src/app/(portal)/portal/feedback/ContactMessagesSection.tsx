@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { Check, Mail, Reply } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/locale-context";
+import { feedback } from "@/i18n/dictionaries/feedback";
+import { tFill } from "@/i18n/format";
 
 type ContactMessage = {
   id: string;
@@ -16,10 +20,10 @@ type ContactMessage = {
   createdAt: string;
 };
 
-function formatWhen(iso: string) {
+function formatWhen(iso: string, locale: Locale) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("sv-SE", {
+  return d.toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -28,6 +32,8 @@ function formatWhen(iso: string) {
 }
 
 export function ContactMessagesSection() {
+  const { locale } = useLocale();
+  const t = feedback[locale];
   const [items, setItems] = useState<ContactMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [showHandled, setShowHandled] = useState(false);
@@ -39,10 +45,10 @@ export function ContactMessagesSection() {
         "/v1/admin/contact-messages"
       );
       if (ok) setItems(data.messages ?? []);
-      else setError(data?.error || "Kunde inte hämta meddelandena.");
+      else setError(data?.error || t.contactLoadFailed);
       setLoading(false);
     })();
-  }, []);
+  }, [t]);
 
   async function setHandled(id: string, handled: boolean) {
     const { ok } = await apiFetch("/v1/admin/contact-messages", {
@@ -66,16 +72,16 @@ export function ContactMessagesSection() {
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Kontaktformuläret
+            {t.contactHeading}
           </h2>
           <p className="mt-1 text-[13.5px] text-muted-foreground">
             {loading
-              ? "Laddar…"
+              ? t.loading
               : error
                 ? error
                 : open.length
-                ? `${open.length} ${open.length === 1 ? "obesvarat meddelande" : "obesvarade meddelanden"}`
-                : "Alla meddelanden är hanterade."}
+                ? tFill(open.length === 1 ? t.unansweredOne : t.unansweredMany, { n: open.length })
+                : t.allHandled}
           </p>
         </div>
         {handled.length > 0 && (
@@ -84,7 +90,7 @@ export function ContactMessagesSection() {
             onClick={() => setShowHandled((v) => !v)}
             className="text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           >
-            {showHandled ? "Dölj hanterade" : `Visa hanterade (${handled.length})`}
+            {showHandled ? t.hideHandled : tFill(t.showHandled, { n: handled.length })}
           </button>
         )}
       </header>
@@ -93,7 +99,7 @@ export function ContactMessagesSection() {
         <div className="rounded-2xl bg-background p-8 text-center ring-1 ring-inset ring-border">
           <Mail className="mx-auto h-7 w-7 text-muted-foreground" />
           <p className="mt-2 text-sm text-muted-foreground">
-            Nya meddelanden från /kontakt hamnar här.
+            {t.contactEmpty}
           </p>
         </div>
       ) : (
@@ -109,16 +115,17 @@ export function ContactMessagesSection() {
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">{m.subject}</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    {m.name} · {m.email} · {formatWhen(m.createdAt)}
-                    {m.locale === "en" ? " · engelska" : ""}
+                    {m.name} · {m.email} · {formatWhen(m.createdAt, locale)}
+                    {m.locale === "en" ? ` · ${t.writtenInEnglish}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a
-                    href={`mailto:${m.email}?subject=${encodeURIComponent(`Sv: ${m.subject}`)}`}
+                    // Ämnesraden följer avsändarens språk när adminen läser på engelska.
+                    href={`mailto:${m.email}?subject=${encodeURIComponent(`${locale === "en" && m.locale === "en" ? "Re" : "Sv"}: ${m.subject}`)}`}
                     className="inline-flex h-9 items-center gap-1.5 rounded-full bg-inverse-surface px-3 text-[13px] font-semibold text-inverse-on-surface"
                   >
-                    <Reply className="h-4 w-4" /> Svara
+                    <Reply className="h-4 w-4" /> {t.reply}
                   </a>
                   <button
                     type="button"
@@ -126,7 +133,7 @@ export function ContactMessagesSection() {
                     className="inline-flex h-9 items-center gap-1.5 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-inset ring-border"
                   >
                     <Check className="h-4 w-4" />
-                    {m.handledAt ? "Ångra hanterad" : "Markera som hanterad"}
+                    {m.handledAt ? t.undoHandled : t.markHandled}
                   </button>
                 </div>
               </div>

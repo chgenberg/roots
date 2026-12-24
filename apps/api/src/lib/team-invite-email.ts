@@ -5,6 +5,7 @@ import { campaigns, organizations, teamInvites, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
 import { teamLeaderInviteEmail, withLocalePath } from "./email/templates";
 import { childLogger } from "./logger";
+import { mailLocale } from "./mail-locale";
 import {
   localizeDemoCampaignName,
   localizeDemoOrgName,
@@ -27,13 +28,17 @@ export function pauseBetweenSends(): Promise<void> {
  * gånger; misslyckas utskicket tas markeringen bort igen. Ett mejlfel stoppar
  * aldrig inbjudan: länken går fortfarande att dela för hand.
  * Returnerar true bara när mejlet faktiskt skickades.
+ *
+ * Lagledaren har inget konto än. Mejlet och länken följer sidan som den som
+ * bjuder in skickar från (`causedBy`). Skickas inbjudan senare, när Roots
+ * godkänt föreningen, gäller språket på inbjudarens konto.
  */
 export async function sendTeamLeaderInvite(params: {
   inviteId: string;
   inviterUserId: string | null | undefined;
-  locale: UiLocale;
+  causedBy?: UiLocale;
 }): Promise<boolean> {
-  const { inviteId, inviterUserId, locale } = params;
+  const { inviteId, inviterUserId, causedBy } = params;
   try {
     const [invite] = await db
       .update(teamInvites)
@@ -59,11 +64,12 @@ export async function sendTeamLeaderInvite(params: {
     const inviterId = inviterUserId ?? invite.createdByUserId;
     const [inviter] = inviterId
       ? await db
-          .select({ contactName: users.contactName, email: users.email })
+          .select({ contactName: users.contactName, email: users.email, locale: users.locale })
           .from(users)
           .where(eq(users.id, inviterId))
           .limit(1)
       : [];
+    const locale = mailLocale(causedBy, inviter?.locale);
 
     const inviterName =
       inviter?.contactName ||

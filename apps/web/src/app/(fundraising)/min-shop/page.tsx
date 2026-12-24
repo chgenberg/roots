@@ -41,7 +41,7 @@ import QRCode from "qrcode";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { formatKr, formatKrValue } from "@/lib/format";
+import { formatKr, formatKrValue, formatPercent } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { LOCKED_MARGIN_PERCENT, publicSellerName } from "@roots/contracts";
@@ -130,10 +130,10 @@ export default function SellerDashboard() {
     return () => clearInterval(id);
   }, [load]);
 
-  function copyLink() {
+  async function copyLink() {
     if (!data?.seller?.shopSlug) return;
     try {
-      navigator.clipboard.writeText(
+      await navigator.clipboard.writeText(
         absoluteLocaleUrl(getPublicSiteUrl(), `/shop/${data.seller.shopSlug}`, locale)
       );
       setCopied(true);
@@ -364,7 +364,7 @@ export default function SellerDashboard() {
                     {locale === "en"
                       ? `SEK ${goal.toLocaleString(dateLocale)}`
                       : `${goal.toLocaleString(dateLocale)} kr`}
-                    <span className="ml-2 font-semibold text-foreground">{progress} %</span>
+                    <span className="ml-2 font-semibold text-foreground">{formatPercent(progress, locale)}</span>
                   </p>
                 </div>
                 <div className="h-3 overflow-hidden rounded-full bg-brand-100">

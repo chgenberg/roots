@@ -8,6 +8,7 @@ import { incomeResponseSchema } from "@roots/contracts";
 import { LoadError } from "@/components/load-error";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
+import { withCurrency } from "@/lib/format";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 
@@ -108,7 +109,7 @@ export default function IntakterPage() {
               <Wallet className="h-5 w-5 text-brand-400" />
               <div>
                 <p className="text-2xl font-bold">
-                  {totalEarned.toLocaleString(shared.dateLocale)} {shared.kr}
+                  {withCurrency(totalEarned.toLocaleString(shared.dateLocale), locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {isPlatform ? t.totalSold : t.totalEarned}
@@ -124,7 +125,7 @@ export default function IntakterPage() {
               <div>
                 <p className="text-2xl font-bold">
                   {thisMonth
-                    ? `${thisMonthRevenue.toLocaleString(shared.dateLocale)} ${shared.kr}`
+                    ? withCurrency(thisMonthRevenue.toLocaleString(shared.dateLocale), locale)
                     : "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.thisMonth}</p>
@@ -173,8 +174,7 @@ export default function IntakterPage() {
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <p className="font-semibold">
-                        {m.revenue.toLocaleString(shared.dateLocale)}{" "}
-                        {shared.kr}
+                        {withCurrency(m.revenue.toLocaleString(shared.dateLocale), locale)}
                       </p>
                     </div>
                   </div>

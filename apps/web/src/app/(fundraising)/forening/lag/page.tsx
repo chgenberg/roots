@@ -65,6 +65,9 @@ interface NewInvite {
   token: string;
   teamName: string;
   campaignId: string;
+  /** Adressen inbjudan mejlats till, eller mejlas till när föreningen är godkänd. */
+  sentTo?: string;
+  queuedTo?: string;
 }
 
 export default function TeamsManagementPage() {
@@ -173,7 +176,7 @@ export default function TeamsManagementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function copyInviteLink(token: string, isLeader: boolean) {
+  async function copyInviteLink(token: string, isLeader: boolean) {
     const url = absoluteLocaleUrl(
       getPublicSiteUrl(),
       isLeader
@@ -182,7 +185,7 @@ export default function TeamsManagementPage() {
       locale
     );
     try {
-      navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url);
       setCopiedToken(token);
       setTimeout(() => setCopiedToken(null), 2000);
     } catch {
@@ -229,6 +232,8 @@ export default function TeamsManagementPage() {
           token: res.data.token,
           teamName: res.data.teamName ?? newTeamName.trim(),
           campaignId: res.data.campaignId ?? newCampaignId,
+          sentTo: res.data.emailSent ? newInvitedEmail.trim() : undefined,
+          queuedTo: res.data.emailQueued ? newInvitedEmail.trim() : undefined,
         });
         setInvitesVersion((v) => v + 1);
         toast(
@@ -373,7 +378,7 @@ export default function TeamsManagementPage() {
                       )}
                       <div className="mt-1 flex flex-wrap gap-2">
                         <Badge variant="secondary" className="text-xs">
-                          {tFill(t.sellersCount, { n: team.memberCount })}
+                          {pluralSv(team.memberCount, c.sellerSingular, c.sellerPlural)}
                         </Badge>
                         <Badge variant="secondary" className="text-xs">
                           {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
@@ -427,12 +432,22 @@ export default function TeamsManagementPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {createdInvite ? t.dialogTitleReady : t.createTeam}
+              {!createdInvite
+                ? t.createTeam
+                : createdInvite.sentTo
+                  ? t.dialogTitleSent
+                  : createdInvite.queuedTo
+                    ? t.dialogTitleQueued
+                    : t.dialogTitleReady}
             </DialogTitle>
             <DialogDescription>
-              {createdInvite
-                ? t.dialogDescReady
-                : t.dialogDesc}
+              {!createdInvite
+                ? t.dialogDesc
+                : createdInvite.sentTo
+                  ? tFill(t.dialogDescSent, { email: createdInvite.sentTo })
+                  : createdInvite.queuedTo
+                    ? tFill(t.dialogDescQueued, { email: createdInvite.queuedTo })
+                    : t.dialogDescReady}
             </DialogDescription>
           </DialogHeader>
 
@@ -470,9 +485,11 @@ export default function TeamsManagementPage() {
                     )}
                   </Button>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {t.inviteTip}
-                </p>
+                {!createdInvite.sentTo && !createdInvite.queuedTo && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t.inviteTip}
+                  </p>
+                )}
               </div>
             </div>
           ) : (

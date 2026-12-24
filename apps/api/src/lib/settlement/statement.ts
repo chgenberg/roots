@@ -435,8 +435,8 @@ const LABELS = {
     },
   },
   en: {
-    title: "Payout statement",
-    preliminaryTitle: "Preliminary payout statement",
+    title: "Settlement statement",
+    preliminaryTitle: "Preliminary settlement statement",
     from: "From",
     association: "Club",
     orgNumber: "Company registration number",

@@ -249,7 +249,7 @@ function ResultFlow({ l }: { l: Labels }) {
         <IconDot filled>
           <Wallet className="h-4 w-4" />
         </IconDot>
-        {l.payout} · 35 %
+        {l.payout} · {l.share}
       </div>
     </div>
   );

@@ -68,7 +68,9 @@ function CancelDeletionInner() {
       <CardContent className="space-y-6 p-8">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-          <p className="text-sm text-muted-foreground">{t.body}</p>
+          {state !== "success" && state !== "expired" && (
+            <p className="text-sm text-muted-foreground">{t.body}</p>
+          )}
         </div>
 
         {state === "success" && (

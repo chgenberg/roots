@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Monitor, Search, Smartphone, Tablet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/locale-context";
+import { traffic } from "@/i18n/dictionaries/traffic";
+import { tFill } from "@/i18n/format";
 
 const POLL_MS = 4000;
 
@@ -30,50 +34,33 @@ type TrafficData = {
   topPages: { path: string; count: number }[];
 };
 
-const KINDS: { id: Kind; label: string }[] = [
-  { id: "all", label: "Alla" },
-  { id: "pages", label: "Sidvisningar" },
-  { id: "clicks", label: "Klick" },
-];
+const KINDS = [
+  { id: "all", label: "kindAll" },
+  { id: "pages", label: "kindPages" },
+  { id: "clicks", label: "kindClicks" },
+] as const;
 
-const WINDOWS: { hours: Hours; label: string }[] = [
-  { hours: 1, label: "Senaste timmen" },
-  { hours: 24, label: "Senaste dygnet" },
-  { hours: 168, label: "7 dagar" },
-];
+const WINDOWS = [
+  { hours: 1, label: "window1" },
+  { hours: 24, label: "window24" },
+  { hours: 168, label: "window168" },
+] as const;
 
-const PAGE_NAMES: Record<string, string> = {
-  "/": "Startsidan",
-  "/produkter": "Produkter",
-  "/guider": "Guider",
-  "/om-oss": "Om oss",
-  "/kontakt": "Kontakt",
-  "/sa-har-gar-det-till": "Så här går det till",
-  "/sa-fungerar-det": "Så fungerar det",
-  "/klubbar": "Klubbar",
-  "/hjalp": "Hjälp",
-  "/haranalys": "Håranalys",
-  "/intresseanmalan": "Intresseanmälan",
-  "/prova": "Prova demon",
-  "/villkor": "Villkor",
-  "/integritet": "Integritetspolicy",
-  "/foreningsliv": "Föreningsliv",
-};
-
-function pageName(path: string): string {
+function pageName(path: string, locale: Locale): string {
+  const t = traffic[locale];
   const en = /^\/en(?=\/|$)/.test(path);
   const bare = path.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
   const suffix = en ? " (EN)" : "";
-  if (PAGE_NAMES[bare]) return PAGE_NAMES[bare] + suffix;
+  if (t.pages[bare]) return t.pages[bare] + suffix;
   const shop = bare.match(/^\/shop\/([^/]+)(\/kassa)?$/);
-  if (shop) return `${shop[2] ? "Kassa" : "Shop"}: ${shop[1]}${suffix}`;
+  if (shop) return `${shop[2] ? t.checkout : t.shop}: ${shop[1]}${suffix}`;
   const sub = bare.match(/^\/(produkter|guider|hjalp|klubbar)\/(.+)$/);
-  if (sub) return `${PAGE_NAMES[`/${sub[1]}`]}: ${decodeURIComponent(sub[2])}${suffix}`;
+  if (sub) return `${t.pages[`/${sub[1]}`]}: ${decodeURIComponent(sub[2])}${suffix}`;
   return bare + suffix;
 }
 
-function formatClock(iso: string): string {
-  return new Date(iso).toLocaleString("sv-SE", {
+function formatClock(iso: string, locale: Locale): string {
+  return new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -82,9 +69,9 @@ function formatClock(iso: string): string {
   });
 }
 
-function formatRelative(iso: string, now: number): string {
+function formatRelative(iso: string, now: number, locale: Locale): string {
   const diff = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (diff < 10) return "nu";
+  if (diff < 10) return traffic[locale].now;
   if (diff < 60) return `${diff} s`;
   if (diff < 3600) return `${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
@@ -93,7 +80,9 @@ function formatRelative(iso: string, now: number): string {
 
 function DeviceIcon({ device }: { device: string | null }) {
   const Icon = device === "mobile" ? Smartphone : device === "tablet" ? Tablet : Monitor;
-  const label = device === "mobile" ? "Mobil" : device === "tablet" ? "Surfplatta" : "Dator";
+  const { locale } = useLocale();
+  const t = traffic[locale];
+  const label = device === "mobile" ? t.mobile : device === "tablet" ? t.tablet : t.desktop;
   return <Icon className="h-4 w-4 text-muted-foreground" aria-label={label} />;
 }
 
@@ -127,6 +116,9 @@ function Chip({
 }
 
 export default function TrafficPage() {
+  const { locale } = useLocale();
+  const t = traffic[locale];
+  const num = locale === "en" ? "en-GB" : "sv-SE";
   const [kind, setKind] = useState<Kind>("all");
   const [hours, setHours] = useState<Hours>(24);
   const [q, setQ] = useState("");
@@ -141,8 +133,8 @@ export default function TrafficPage() {
   const firstPoll = useRef(true);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setQDebounced(q.trim()), 250);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setQDebounced(q.trim()), 250);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   const query = useMemo(() => {
@@ -156,12 +148,12 @@ export default function TrafficPage() {
     if (document.visibilityState === "hidden") return;
     const { ok, status, data: next } = await apiFetch<TrafficData>(`/v1/admin/traffic?${query}`);
     if (status === 401) {
-      setError("Sessionen har gått ut. Logga in igen.");
+      setError(t.sessionExpired);
       setLive(false);
       return;
     }
     if (!ok) {
-      setError("Kunde inte uppdatera just nu.");
+      setError(t.updateFailed);
       return;
     }
     const incoming = next.rows.filter((r) => !seenRef.current.has(r.id));
@@ -174,13 +166,13 @@ export default function TrafficPage() {
     setData(next);
     setError("");
     setNow(Date.now());
-  }, [query]);
+  }, [query, t]);
 
   useEffect(() => {
     firstPoll.current = true;
     seenRef.current = new Set();
-    const t = window.setTimeout(() => void refresh(), 0);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
   }, [refresh]);
 
   useEffect(() => {
@@ -203,14 +195,13 @@ export default function TrafficPage() {
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Admin
+            {t.eyebrow}
           </p>
           <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-foreground sm:text-[32px]">
-            Trafik
+            {t.heading}
           </h1>
           <p className="mt-1 max-w-2xl text-[13.5px] text-muted-foreground">
-            Sidvisningar och klick på de publika sidorna i realtid. Anonymt — ingen
-            cookie, ingen IP-adress och inget som pekar ut en besökare sparas.
+            {t.intro}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -222,28 +213,28 @@ export default function TrafficPage() {
               )}
               aria-hidden
             />
-            {live ? "Live" : "Pausad"}
+            {live ? t.live : t.paused}
           </span>
           <button
             type="button"
             onClick={() => setLive((v) => !v)}
             className="rounded-full bg-background px-3 py-1.5 text-[13px] font-semibold text-foreground ring-1 ring-inset ring-border hover:bg-muted"
           >
-            {live ? "Pausa" : "Fortsätt"}
+            {live ? t.pause : t.resume}
           </button>
         </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Senaste 5 min", value: data?.last5m },
-          { label: "Sidvisningar i perioden", value: data?.pageViews },
-          { label: "Klick i perioden", value: data?.clicks },
+          { label: t.statLast5m, value: data?.last5m },
+          { label: t.statPageViews, value: data?.pageViews },
+          { label: t.statClicks, value: data?.clicks },
           {
-            label: "Klick per sidvisning",
+            label: t.statClicksPerView,
             value:
               data && data.pageViews > 0
-                ? (data.clicks / data.pageViews).toLocaleString("sv-SE", {
+                ? (data.clicks / data.pageViews).toLocaleString(num, {
                     maximumFractionDigits: 1,
                   })
                 : undefined,
@@ -255,7 +246,7 @@ export default function TrafficPage() {
               {s.value === undefined
                 ? "–"
                 : typeof s.value === "number"
-                  ? s.value.toLocaleString("sv-SE")
+                  ? s.value.toLocaleString(num)
                   : s.value}
             </p>
           </div>
@@ -266,7 +257,7 @@ export default function TrafficPage() {
         <div className="flex flex-wrap gap-1.5">
           {KINDS.map((k) => (
             <Chip key={k.id} on={kind === k.id} onClick={() => setKind(k.id)}>
-              {k.label}
+              {t[k.label]}
             </Chip>
           ))}
         </div>
@@ -274,14 +265,14 @@ export default function TrafficPage() {
         <div className="flex flex-wrap gap-1.5">
           {WINDOWS.map((w) => (
             <Chip key={w.hours} on={hours === w.hours} onClick={() => setHours(w.hours)}>
-              {w.label}
+              {t[w.label]}
             </Chip>
           ))}
         </div>
       </div>
 
       <label className="relative mt-3 block w-full sm:max-w-sm">
-        <span className="sr-only">Sök sida, knapp, länk eller källa</span>
+        <span className="sr-only">{t.search}</span>
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
@@ -289,14 +280,14 @@ export default function TrafficPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Sök sida, knapp, länk eller källa"
+          placeholder={t.search}
           className="h-10 w-full rounded-full bg-background pl-9 pr-4 text-sm text-foreground ring-1 ring-inset ring-border placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
 
       {data && data.topPages.length > 0 && (
         <div className="mt-3">
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Mest besökta sidor</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t.topPages}</p>
           <div className="flex flex-wrap gap-1.5">
             {data.topPages.map((p) => (
               <Chip
@@ -305,12 +296,12 @@ export default function TrafficPage() {
                 on={path === p.path}
                 onClick={() => setPath(path === p.path ? "" : p.path)}
               >
-                {pageName(p.path)} · {p.count.toLocaleString("sv-SE")}
+                {pageName(p.path, locale)} · {p.count.toLocaleString(num)}
               </Chip>
             ))}
             {path && !data.topPages.some((p) => p.path === path) && (
               <Chip small on onClick={() => setPath("")}>
-                {pageName(path)} ×
+                {pageName(path, locale)} ×
               </Chip>
             )}
           </div>
@@ -325,10 +316,10 @@ export default function TrafficPage() {
 
       <p className="mt-4 text-[13px] text-muted-foreground">
         {data
-          ? `${data.total.toLocaleString("sv-SE")} händelser i urvalet${
-              data.total > rows.length ? ` · visar de ${rows.length} senaste` : ""
+          ? `${tFill(data.total === 1 ? t.eventsOne : t.events, { n: data.total.toLocaleString(num) })}${
+              data.total > rows.length ? tFill(t.showingLatest, { n: rows.length }) : ""
             }`
-          : "Laddar…"}
+          : t.loading}
       </p>
 
       {/* relative: annars räknas den dolda rubriken (sr-only) mot sidans bredd. */}
@@ -336,12 +327,12 @@ export default function TrafficPage() {
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="px-4 py-3 font-semibold">Tid</th>
-              <th className="px-4 py-3 font-semibold">Typ</th>
-              <th className="px-4 py-3 font-semibold">Sida</th>
-              <th className="px-4 py-3 font-semibold">Knapp / länk / källa</th>
+              <th className="px-4 py-3 font-semibold">{t.colTime}</th>
+              <th className="px-4 py-3 font-semibold">{t.colType}</th>
+              <th className="px-4 py-3 font-semibold">{t.colPage}</th>
+              <th className="px-4 py-3 font-semibold">{t.colTarget}</th>
               <th className="px-4 py-3 font-semibold">
-                <span className="sr-only">Enhet</span>
+                <span className="sr-only">{t.colDevice}</span>
               </th>
             </tr>
           </thead>
@@ -356,9 +347,9 @@ export default function TrafficPage() {
               >
                 <td className="whitespace-nowrap px-4 py-3">
                   <div className="font-medium tabular-nums text-foreground">
-                    {formatRelative(row.at, now)}
+                    {formatRelative(row.at, now, locale)}
                   </div>
-                  <div className="text-xs text-muted-foreground">{formatClock(row.at)}</div>
+                  <div className="text-xs text-muted-foreground">{formatClock(row.at, locale)}</div>
                 </td>
                 <td className="px-4 py-3">
                   <span
@@ -369,7 +360,7 @@ export default function TrafficPage() {
                         : "bg-muted text-foreground"
                     )}
                   >
-                    {row.kind === "click" ? "Klick" : "Sidvisning"}
+                    {row.kind === "click" ? t.click : t.pageView}
                   </span>
                 </td>
                 <td className="px-4 py-3">
@@ -379,7 +370,7 @@ export default function TrafficPage() {
                     rel="noopener noreferrer"
                     className="font-semibold text-foreground underline-offset-2 hover:underline"
                   >
-                    {pageName(row.path)}
+                    {pageName(row.path, locale)}
                   </a>
                   <div className="mt-0.5 max-w-[260px] truncate text-xs text-muted-foreground">
                     {row.path}
@@ -388,15 +379,15 @@ export default function TrafficPage() {
                 <td className="px-4 py-3">
                   {row.kind === "click" ? (
                     <>
-                      <div className="font-medium text-foreground">{row.label || "Knapp"}</div>
+                      <div className="font-medium text-foreground">{row.label || t.button}</div>
                       {row.href && (
                         <div className="mt-0.5 max-w-[280px] truncate text-xs text-muted-foreground">
-                          → {row.href.startsWith("/") ? pageName(row.href) : row.href}
+                          → {row.href.startsWith("/") ? pageName(row.href, locale) : row.href}
                         </div>
                       )}
                     </>
                   ) : row.source ? (
-                    <span className="text-muted-foreground">Från {row.source}</span>
+                    <span className="text-muted-foreground">{tFill(t.fromSource, { source: row.source })}</span>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
@@ -409,7 +400,7 @@ export default function TrafficPage() {
             {data && rows.length === 0 && (
               <tr>
                 <td className="px-4 py-8 text-center text-muted-foreground" colSpan={5}>
-                  Inga sidvisningar eller klick i urvalet.
+                  {t.empty}
                 </td>
               </tr>
             )}

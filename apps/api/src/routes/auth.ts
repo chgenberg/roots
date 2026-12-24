@@ -87,6 +87,7 @@ import {
   uiErrorFill,
   type UiLocale,
 } from "../lib/ui-locale";
+import { mailLocale, pageLocale } from "../lib/mail-locale";
 import {
   accountIdentityError,
   optionalFieldsError,
@@ -189,8 +190,8 @@ function hasOwnPassword(passwordHash: string): boolean {
  * mejlet, och ett mejlfel får aldrig stoppa bytet som redan är gjort.
  */
 function notifyPasswordChanged(
-  user: { id: string; email: string; contactName: string | null },
-  locale: UiLocale
+  user: { id: string; email: string; contactName: string | null; locale: string | null },
+  page: UiLocale
 ): void {
   getEmailSender()
     .sendEmail({
@@ -198,7 +199,7 @@ function notifyPasswordChanged(
       ...passwordChangedEmail({
         name: user.contactName?.split(" ")[0] || user.email.split("@")[0],
         changedAt: new Date(),
-        locale,
+        locale: mailLocale(user.locale, page),
       }),
     })
     .then((result) => {
@@ -314,13 +315,35 @@ function demoDisplay(demo: (typeof DEMO_ACCOUNTS)[string], locale: "sv" | "en") 
 }
 
 /**
+ * Kontots språk följer sidan man loggar in på. Inloggningen väntar inte på
+ * uppdateringen, och ett fel loggas bara.
+ */
+function rememberLocale(
+  user: { id: string; locale: string | null },
+  page: UiLocale | null
+): void {
+  if (!page || page === mailLocale(user.locale)) return;
+  void (async () => {
+    try {
+      await db.update(users).set({ locale: page }).where(eq(users.id, user.id));
+    } catch (err) {
+      log.warn({ err, userId: user.id }, "could not save the account's language");
+    }
+  })();
+}
+
+/**
  * Slutför inloggningen när alla faktorer är avklarade.
  *
  * Bryts ut eftersom både lösenordssteget och kodsteget landar här. Låg
  * duplikationen kvar skulle de två vägarna förr eller senare glida ifrån
  * varandra — och den ena är den som har MFA.
  */
-async function completeLogin(c: Context, user: typeof users.$inferSelect) {
+async function completeLogin(
+  c: Context,
+  user: typeof users.$inferSelect,
+  page: UiLocale | null
+) {
   const sessionData: SessionData = {
     userId: user.id,
     role: user.role as SessionData["role"],
@@ -358,6 +381,7 @@ async function completeLogin(c: Context, user: typeof users.$inferSelect) {
   }
   setCookie(c, SESSION_COOKIE_NAME, sessionId, SESSION_COOKIE_OPTIONS);
   await clearLoginAttempts(getClientIp(c), user.email);
+  rememberLocale(user, page);
 
   // En roll som kräver MFA men saknar den får logga in — annars låser vi ut
   // befintliga administratörer i samma sekund som kravet slås på. Istället
@@ -504,7 +528,7 @@ auth.post("/login", async (c) => {
         });
       }
 
-      return completeLogin(c, user);
+      return completeLogin(c, user, pageLocale(c, body.locale));
     }
     await dummyPasswordCheck(password);
   } catch (err) {
@@ -624,7 +648,7 @@ auth.post("/login/mfa", async (c) => {
 
   if (verifyMfaToken(user.mfaSecret, code)) {
     await clearMfaAttempts(ip, user.id);
-    return completeLogin(c, user);
+    return completeLogin(c, user, pageLocale(c, body.locale));
   }
 
   // Reservkod. Den förbrukas oavsett om inloggningen sedan lyckas, så en
@@ -649,7 +673,7 @@ auth.post("/login/mfa", async (c) => {
       },
     });
     await clearMfaAttempts(ip, user.id);
-    return completeLogin(c, user);
+    return completeLogin(c, user, pageLocale(c, body.locale));
   }
 
   void auditLog({
@@ -1222,7 +1246,8 @@ auth.post("/forgot-password", async (c) => {
     }
 
     const token = issuePasswordResetToken(user.id, user.passwordHash);
-    const resetUrl = `${SITE_BASE_URL}${withLocalePath("/aterstall-losenord", locale)}?token=${encodeURIComponent(token)}`;
+    const recipientLocale = mailLocale(user.locale, locale);
+    const resetUrl = `${SITE_BASE_URL}${withLocalePath("/aterstall-losenord", recipientLocale)}?token=${encodeURIComponent(token)}`;
 
     void auditLog({
       userId: user.id,
@@ -1237,10 +1262,10 @@ auth.post("/forgot-password", async (c) => {
           name:
             user.contactName?.split(" ")[0] ||
             user.email.split("@")[0] ||
-            (locale === "en" ? "there" : "där"),
+            (recipientLocale === "en" ? "there" : "där"),
           resetUrl,
           expiresInMinutes: Math.round(PASSWORD_RESET_TTL_S / 60),
-          locale,
+          locale: recipientLocale,
         }),
       })
       .catch((err) =>
@@ -1505,17 +1530,18 @@ auth.post("/delete-account", async (c) => {
       try {
         const token = issueDeletionCancelToken(user.id);
         const siteUrl = resolveCanonicalSiteUrl();
-        const cancelUrl = `${siteUrl}${withLocalePath("/konto/avbryt-radering", locale)}?token=${encodeURIComponent(token)}`;
+        const recipientLocale = mailLocale(user.locale, locale);
+        const cancelUrl = `${siteUrl}${withLocalePath("/konto/avbryt-radering", recipientLocale)}?token=${encodeURIComponent(token)}`;
         await getEmailSender().sendEmail({
           to: user.email,
           ...deletionRequestEmail({
             name:
               user.contactName?.split(" ")[0] ||
               user.email.split("@")[0] ||
-              (locale === "en" ? "there" : "där"),
+              (recipientLocale === "en" ? "there" : "där"),
             scheduledDeletionAt: scheduledAt,
             cancelUrl,
-            locale,
+            locale: recipientLocale,
           }),
         });
       } catch (err) {
@@ -1682,14 +1708,15 @@ auth.post("/cancel-deletion", async (c) => {
 
     void (async () => {
       try {
+        const recipientLocale = mailLocale(user.locale, locale);
         await getEmailSender().sendEmail({
           to: user.email,
           ...deletionCancelledEmail({
             name:
               user.contactName?.split(" ")[0] ||
               user.email.split("@")[0] ||
-              (locale === "en" ? "there" : "där"),
-            locale,
+              (recipientLocale === "en" ? "there" : "där"),
+            locale: recipientLocale,
           }),
         });
       } catch (err) {
@@ -1894,6 +1921,7 @@ auth.post("/register/association", async (c) => {
           addressLine1: optional.addressLine1,
           city: optional.city,
           postalCode: optional.postalCode,
+          locale: pageLocale(c, body?.locale),
         })
         .returning();
 
@@ -2218,6 +2246,7 @@ auth.post("/register/seller", async (c) => {
             birthYear: parsedBirthYear,
             guardianName: needsGuardian ? guardianNameTrimmed : null,
             guardianEmail: needsGuardian ? guardianEmailTrimmed : null,
+            locale: pageLocale(c, body?.locale),
           })
           .returning();
 
@@ -2394,7 +2423,7 @@ auth.post("/guardian-approval/:token", async (c) => {
     // Vårdnadshavaren ska inte vänta på mejlet. Går det inte iväg nu tar
     // jobbet i customer-notices.ts om det.
     if (result.status === "APPROVED") {
-      sendShopOpenNotice(result.approvalId, resolveUiLocale(c)).catch((err: unknown) =>
+      sendShopOpenNotice(result.approvalId).catch((err: unknown) =>
         log.error({ err, approvalId: result.approvalId }, "shop open notice failed")
       );
     }

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { associationErrors, matchesConfirmWord, sellerErrors } from "./account-form";
+import { stripLocalePrefix, withLocale } from "../i18n/paths";
 import { safeInternalPath } from "./safe-next";
 import { loginAfterSignOut } from "./signed-out";
 
@@ -75,6 +76,30 @@ describe("vägen efter inloggning", () => {
     ]) {
       assert.equal(safeInternalPath(raw, origin), null, JSON.stringify(raw));
     }
+  });
+  it("språkbytet gör aldrig en sökväg till en annan sajt", () => {
+    for (const raw of [
+      "/en//example.com",
+      "/en/\\example.com",
+      "/sv//example.com/login",
+      "/en///example.com",
+      "/en/%2Fexample.com",
+      "/en/%5cexample.com",
+    ]) {
+      for (const locale of ["sv", "en"] as const) {
+        const wanted = safeInternalPath(raw, origin);
+        const next = wanted && safeInternalPath(withLocale(wanted, locale), origin);
+        assert.ok(
+          next === null || new URL(next, origin).origin === origin,
+          `${JSON.stringify(raw)} ${locale} → ${next}`
+        );
+        assert.ok(!/^\/[/\\]/.test(next ?? "/"), `${raw} ${locale} → ${next}`);
+      }
+      assert.ok(!/^\/[/\\]/.test(stripLocalePrefix(raw)), raw);
+    }
+    assert.equal(withLocale("/en/lag?x=1#y", "sv"), "/lag?x=1#y");
+    assert.equal(withLocale("/lag", "en"), "/en/lag");
+    assert.equal(stripLocalePrefix("/en"), "/");
   });
   it("slut på sessionen leder till inloggningen och tillbaka, bara från inloggade sidor", () => {
     assert.equal(

@@ -24,6 +24,12 @@ import { withLocale } from "@/i18n/paths";
  *     path: "/integritet",
  *   });
  */
+/**
+ * Bilden när en sida utan egen bild delas. Måste skickas med varje gång: en
+ * sida som sätter `openGraph` ärver inte bilden från layouten ovanför.
+ */
+export const DEFAULT_OG_IMAGE = "/images/roots-home-hero-s.jpg";
+
 export interface PageMetadataInput {
   title: string;
   description: string;
@@ -31,7 +37,7 @@ export interface PageMetadataInput {
   path: string;
   /** Active marketing locale — prefixes canonical + hreflang. */
   locale?: Locale;
-  /** Default: "/images/roots-home-hero-s.jpg" (root-layoutens fallback). Relativa paths OK. */
+  /** Utelämnad: `DEFAULT_OG_IMAGE`. Relativa paths OK. */
   ogImage?: string;
   /**
    * Next.js OpenGraph-typningen accepterar bara "website" | "article".
@@ -54,7 +60,7 @@ export function pageMetadata({
   description,
   path,
   locale = "sv",
-  ogImage,
+  ogImage = DEFAULT_OG_IMAGE,
   ogType = "website",
   noindex,
   publishedTime,
@@ -70,7 +76,7 @@ export function pageMetadata({
           title,
           description,
           locale: locale === "en" ? "en_GB" : "sv_SE",
-          ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+          images: [{ url: ogImage }],
           ...(publishedTime ? { publishedTime } : {}),
           ...(modifiedTime ? { modifiedTime } : {}),
           ...(authors ? { authors } : {}),
@@ -81,7 +87,7 @@ export function pageMetadata({
           title,
           description,
           locale: locale === "en" ? "en_GB" : "sv_SE",
-          ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+          images: [{ url: ogImage }],
         };
 
   return {
@@ -100,7 +106,7 @@ export function pageMetadata({
       card: "summary_large_image",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
     ...(noindex ? { robots: { index: false, follow: false } } : {}),
   };

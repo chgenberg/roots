@@ -24,11 +24,11 @@ import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import { SalesStatusNotice } from "@/components/sales-status-notice";
 import { OrderAmount } from "@/components/order-amount";
 import { ShowMore } from "@/components/show-more";
-import { PAGE_SIZE } from "@/lib/team-view";
+import { formatKrExact, PAGE_SIZE } from "@/lib/team-view";
 
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { formatDate, formatKr, formatKrValue } from "@/lib/format";
+import { formatDate, formatKrValue } from "@/lib/format";
 
 const API_URL = getBrowserApiBase();
 
@@ -152,7 +152,7 @@ export default function TeamSettlementPage() {
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground">{c.totalSales}</p>
             <p className="mt-1 text-2xl font-bold">
-              {formatKr(totalSales, locale)}
+              {formatKrExact(totalSales, locale)}
             </p>
           </CardContent>
         </Card>
@@ -163,7 +163,7 @@ export default function TeamSettlementPage() {
               <p className="text-sm text-muted-foreground">{t.teamEarnings}</p>
             </div>
             <p className="mt-1 text-2xl font-bold text-brand-700">
-              {formatKr(teamEarnings, locale)}
+              {formatKrExact(teamEarnings, locale)}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
               {tFill(c.ofSales, { n: marginPercent })}
@@ -171,7 +171,7 @@ export default function TeamSettlementPage() {
             {unverifiedEarningsOre > 0 && (
               <p className="mt-1.5 text-xs text-warning-strong">
                 {tFill(t.unverifiedHint, {
-                  amount: formatKr(unverifiedEarningsOre, locale),
+                  amount: formatKrExact(unverifiedEarningsOre, locale),
                   count: unverifiedCount,
                   orderWord:
                     unverifiedCount === 1
@@ -189,7 +189,7 @@ export default function TeamSettlementPage() {
               <p className="text-sm text-muted-foreground">{t.rootsShare}</p>
             </div>
             <p className="mt-1 text-2xl font-bold">
-              {formatKr(rootsShare, locale)}
+              {formatKrExact(rootsShare, locale)}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
               {tFill(c.ofSales, { n: 100 - marginPercent })}
@@ -212,7 +212,7 @@ export default function TeamSettlementPage() {
               <p className="text-sm font-medium">{t.paidViaKlarna}</p>
             </div>
             <p className="text-xl font-bold">
-              {formatKr(klarnaPaidTotal, locale)}
+              {formatKrExact(klarnaPaidTotal, locale)}
             </p>
             <p className="text-xs text-muted-foreground">
               {tFill(klarnaOrders.length === 1 ? t.klarnaHintOne : t.klarnaHint, {
@@ -230,7 +230,7 @@ export default function TeamSettlementPage() {
                 <p className="text-sm font-medium">{t.payToLeader}</p>
               </div>
               <p className="text-xl font-bold">
-                {formatKr(directPaidTotal, locale)}
+                {formatKrExact(directPaidTotal, locale)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {tFill(directOrders.length === 1 ? t.directHintOne : t.directHint, {

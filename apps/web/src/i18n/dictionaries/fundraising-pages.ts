@@ -33,8 +33,8 @@ export const fundraisingPages = {
       sellerPlural: "säljare",
       packages: "paket",
       kr: "kr",
-      percentMargin: "{n}% marginal",
-      ofSales: "{n}% av försäljningen",
+      percentMargin: "{n} % marginal",
+      ofSales: "{n} % av försäljningen",
       totalSales: "Total försäljning",
       recentOrders: "Senaste beställningar",
       noOrdersYet: "Inga beställningar ännu",
@@ -91,7 +91,7 @@ export const fundraisingPages = {
       orderPlural: "orders",
       sellerSingular: "seller",
       sellerPlural: "sellers",
-      packages: "packages",
+      packages: "packs",
       kr: "SEK",
       percentMargin: "{n}% margin",
       ofSales: "{n}% of sales",
@@ -119,7 +119,7 @@ export const fundraisingPages = {
       draft: "Draft",
       ended: "Ended",
       settled: "Settled",
-      deliveryBulk: "Collected for the club",
+      deliveryBulk: "Delivery to the club",
       deliveryDirect: "Home delivery",
       deliveryBoth: "Both",
       noTeamFound: "No team found.",
@@ -212,7 +212,7 @@ export const fundraisingPages = {
       goalRef: "Mål {amount}",
       towardsGoal: "Mot målet",
       goalShare: "Andel av periodens mål",
-      setGoalHint: "Sätt ett mål för att se progress mot det.",
+      setGoalHint: "När ett mål är satt ser du framstegen här.",
       paymentMethods: "Betalmetoder",
       paymentSplit: "Fördelning av betald försäljning",
       total: "totalt",
@@ -235,6 +235,7 @@ export const fundraisingPages = {
       chartGoalAria: "Mål-progress",
       ofGoal: "av målet",
       unitsSold: "{n} sålda enheter",
+      unitsSoldOne: "{n} såld enhet",
       ordersCount: "{n} ordrar",
       ordersCountOne: "{n} order",
       vsPrevious: "vs förra perioden",
@@ -267,7 +268,7 @@ export const fundraisingPages = {
       goalRef: "Goal {amount}",
       towardsGoal: "Towards the goal",
       goalShare: "Share of the period goal",
-      setGoalHint: "Set a goal to see progress towards it.",
+      setGoalHint: "Once a goal is set, your progress is shown here.",
       paymentMethods: "Payment methods",
       paymentSplit: "Breakdown of paid sales",
       total: "total",
@@ -290,6 +291,7 @@ export const fundraisingPages = {
       chartGoalAria: "Goal progress",
       ofGoal: "of goal",
       unitsSold: "{n} units sold",
+      unitsSoldOne: "{n} unit sold",
       ordersCount: "{n} orders",
       ordersCountOne: "{n} order",
       vsPrevious: "vs previous period",
@@ -304,7 +306,7 @@ export const fundraisingPages = {
         "See how your sales are going and which products sell best.",
       sellerBreakdown: "Leaderboard — products",
       clubGoalLabel: "The club's goal: {amount}",
-      partialRefundNote: "The top list shows items sold before partial refunds.",
+      partialRefundNote: "The leaderboard shows items sold before partial refunds.",
     }
   ),
 
@@ -325,16 +327,16 @@ export const fundraisingPages = {
     },
     {
       first_sale: "First sale!",
-      "5_packages": "5 packages sold",
-      "10_packages": "10 packages sold",
+      "5_packages": "5 packs sold",
+      "10_packages": "10 packs sold",
       "5000_sek": "SEK 5,000",
       halfway: "Halfway!",
-      "25_packages": "25 packages sold",
+      "25_packages": "25 packs sold",
       "10000_sek": "SEK 10,000",
-      "50_packages": "50 packages sold",
+      "50_packages": "50 packs sold",
       goal_reached: "Goal reached!",
-      packagesLeft: "{n} packages left",
-      packagesLeftOne: "{n} package left",
+      packagesLeft: "{n} packs left",
+      packagesLeftOne: "{n} pack left",
       amountLeft: "{amount} left",
     }
   ),
@@ -453,7 +455,7 @@ export const fundraisingPages = {
       campaignActive: 'Campaign "{name}" is active.',
       campaignCreateFailed: "Could not start the campaign.",
       progressTitle: "Progress towards the club goal",
-      packagesOf: "{current} of {goal} packages",
+      packagesOf: "{current} of {goal} packs",
       amountOf: "{current} of {goal}",
       teamRanking: "Team ranking",
       noTeamsRegistered: "No teams have been registered yet.",
@@ -465,12 +467,12 @@ export const fundraisingPages = {
       campaignDraftCreated:
         'Campaign "{name}" is set up and starts once we have approved the club.',
       homeDeliverySoon:
-        "Home delivery is coming soon. Until then, orders are delivered together to the club.",
+        "Home delivery is coming soon. Until then, orders are delivered to the club in one delivery.",
       nextInviteTeams: "Invite teams",
-      nextSettlement: "View the payout statement",
+      nextSettlement: "View the settlement",
       manageTeams: "Manage teams",
       manageTeamsHint: "Invite teams and send links",
-      settlement: "Payout statement",
+      settlement: "Settlement",
       settlementHint: "See earnings and payment status",
       dialogTitle: "Start a new campaign",
       dialogDesc:
@@ -486,12 +488,12 @@ export const fundraisingPages = {
       deliveryToClub: "Delivery to the club",
       deliveryDateHint: "When products are sent to the club (optional).",
       deliveryType: "Delivery method",
-      deliveryBulkOption: "Collected for the club",
+      deliveryBulkOption: "Delivery to the club",
       deliveryDirectOption: "Home delivery (buyer pays shipping)",
       deliveryBothOption: "Both (customer chooses)",
       allowOutside: "Allow sales outside the period",
       allowOutsideHint:
-        "Orders outside the sales period are accepted and count toward sales and the payout statement like any other order. Untick to block sales between periods entirely.",
+        "Orders outside the sales period are accepted and count towards sales and the settlement like any other order. Untick to block sales between periods entirely.",
     }
   ),
 
@@ -534,9 +536,9 @@ export const fundraisingPages = {
     {
       title: "Which teams will sell?",
       intro:
-        "Enter the team names and who leads them. We create the sale and email an invite to each team leader.",
+        "Enter the team names and who leads them. We create the sale and email an invitation to each team leader.",
       introPending:
-        "Enter the team names and who leads them. The invites go out automatically once we have approved the club, usually the same day.",
+        "Enter the team names and who leads them. The invitations go out automatically once we have approved the club, usually the same day.",
       teamName: "Team name",
       teamNamePlaceholder: "E.g. U14 Blue",
       leaderEmail: "Team leader's email",
@@ -552,13 +554,13 @@ export const fundraisingPages = {
       needOneTeam: "Enter the name of at least one team.",
       doneTitle: "Done! The teams are set up.",
       donePending:
-        "We approve the club as soon as we have looked at the details. Then the sale starts and the invites are emailed automatically.",
-      doneActive: "The sale is running. The team leaders have received their invites.",
+        "We approve the club as soon as we have looked at the details. Then the sale starts and the invitations are emailed automatically.",
+      doneActive: "The sale is running. The team leaders have received their invitations.",
       doneActivePartial:
         "The sale is running. Share the link yourself with the teams that did not get an email.",
       inviteAlready: "Already invited",
       inviteFailed: "Could not be emailed – share the link",
-      inviteSent: "Invite emailed",
+      inviteSent: "Invitation emailed",
       inviteQueued: "Emailed once the club is approved",
       inviteNoEmail: "No email – share the link yourself",
       copyLink: "Copy link",
@@ -650,7 +652,7 @@ export const fundraisingPages = {
       step_approval_cta_todo: "Complete details",
       step_org_details_label: "Fill in the club details",
       step_org_details_desc:
-        "We need your company registration number (org.nr) to invoice and pay out.",
+        "We need your company registration number to invoice and pay out.",
       step_org_details_cta_done: "View details",
       step_org_details_cta_todo: "Fill in now",
       step_campaign_label: "Start your first campaign",
@@ -665,9 +667,9 @@ export const fundraisingPages = {
       step_team_cta_todo: "Create team",
       step_team_leader_label: "Get a team leader in place",
       step_team_leader_desc:
-        "When someone clicks your invite link and registers, you get a team leader.",
+        "When someone clicks your invitation link and registers, you get a team leader.",
       step_team_leader_cta_done: "View team leaders",
-      step_team_leader_cta_todo: "View pending invites",
+      step_team_leader_cta_todo: "View pending invitations",
       step_first_sale_label: "Get your first paid order",
       step_first_sale_desc:
         "When a customer has paid the first order, it appears here. Then you are properly up and running.",
@@ -687,13 +689,18 @@ export const fundraisingPages = {
       loadFailed: "Kunde inte hämta lagdata. Försök igen.",
       sellerInviteLink: "Inbjudningslänk för säljare",
       inviteMissing: "Ingen inbjudningslänk finns för det här laget ännu.",
-      sellersCount: "{n} säljare",
       dialogTitle: "Skapa nytt lag",
       dialogTitleReady: "Inbjudan klar att skickas",
       dialogDesc:
         "Skapa ett lag och en inbjudningslänk för lagansvarig. Laget skapas automatiskt när lagansvarig registrerar sig.",
       dialogDescReady:
         "Skicka länken nedan till den lagansvarige. Den fungerar i 14 dagar och kan användas en gång.",
+      dialogTitleSent: "Inbjudan är skickad",
+      dialogDescSent:
+        "Vi har mejlat inbjudan till {email}. Kommer mejlet inte fram kan du dela länken nedan. Den fungerar i 14 dagar och kan användas en gång.",
+      dialogTitleQueued: "Inbjudan är sparad",
+      dialogDescQueued:
+        "Vi mejlar inbjudan till {email} när Roots har godkänt föreningen. Du kan också dela länken nedan redan nu.",
       inviteLink: "Inbjudningslänk",
       inviteTip:
         "Tips: kopiera länken och skicka via SMS eller mejl till lagansvarig. Hen sätter eget lösenord när hen klickar.",
@@ -718,21 +725,26 @@ export const fundraisingPages = {
     },
     {
       title: "Teams",
-      subtitle: "Manage teams and send invites to team leaders and sellers",
+      subtitle: "Manage teams and send invitations to team leaders and sellers",
       createTeam: "Create new team",
       createFirst: "Create your first team",
       empty: "No teams have been created yet",
       loadFailed: "Could not load team data. Please try again.",
-      sellerInviteLink: "Invite link for sellers",
-      inviteMissing: "No invite link exists for this team yet.",
-      sellersCount: "{n} sellers",
+      sellerInviteLink: "Invitation link for sellers",
+      inviteMissing: "No invitation link exists for this team yet.",
       dialogTitle: "Create new team",
-      dialogTitleReady: "Invite ready to send",
+      dialogTitleReady: "Invitation ready to send",
       dialogDesc:
-        "Create a team and an invite link for the team leader. The team is created automatically when the team leader registers.",
+        "Create a team and an invitation link for the team leader. The team is created automatically when the team leader registers.",
       dialogDescReady:
         "Send the link below to the team leader. It works for 14 days and can be used once.",
-      inviteLink: "Invite link",
+      dialogTitleSent: "Invitation sent",
+      dialogDescSent:
+        "We have emailed the invitation to {email}. If the email does not arrive, you can share the link below. It works for 14 days and can be used once.",
+      dialogTitleQueued: "Invitation saved",
+      dialogDescQueued:
+        "We will email the invitation to {email} once Roots has approved the club. You can also share the link below now.",
+      inviteLink: "Invitation link",
       inviteTip:
         "Tip: copy the link and send it by SMS or email to the team leader. They set their own password when they click.",
       teamName: "Team name",
@@ -741,15 +753,15 @@ export const fundraisingPages = {
       selectCampaign: "Select campaign…",
       noCampaigns:
         "No campaigns yet. Create a campaign on the overview first.",
-      leaderEmail: "Email to team leader (optional)",
+      leaderEmail: "Team leader’s email (optional)",
       leaderEmailPlaceholder: "coach@club.com",
       leaderEmailHint:
         "The team leader gets the link by email. Before Roots has approved the club, it is sent as soon as the club is approved.",
-      createInvite: "Create invite",
-      inviteCreated: "Invite created.",
+      createInvite: "Create invitation",
+      inviteCreated: "Invitation created.",
       inviteCreatedNoEmail:
-        "Invite created. No email was sent — copy the link below and send it to the team leader.",
-      inviteFailed: "Could not create invite.",
+        "Invitation created. No email was sent — copy the link below and send it to the team leader.",
+      inviteFailed: "Could not create the invitation.",
       teamNameMin: "Team name must be at least 2 characters.",
       selectCampaignError: "Select a campaign.",
       invalidEmail: "Invalid email address.",
@@ -792,7 +804,7 @@ export const fundraisingPages = {
       noActiveCampaign: "No active campaign — cannot save goals.",
       noActiveCampaignBody:
         "Start a campaign under Overview before you can allocate goals between teams.",
-      goalWholePackages: "Enter the goal as a whole number of packages.",
+      goalWholePackages: "Enter the goal as a whole number of packs.",
       saveFailed: "Could not save the goal.",
       saved: "Goal updated.",
       editGoal: "Edit goal",
@@ -848,7 +860,7 @@ export const fundraisingPages = {
       missingOrgBody:
         "Fyll i det under Inställningar innan vi kan fakturera och betala ut.",
       fillNow: "Fyll i nu",
-      clubEarned: "Föreningens intjänat",
+      clubEarned: "Föreningen har tjänat",
       rootsShare: "Roots andel",
       campaigns: "Kampanjer",
       noCampaignYet: "Ingen kampanj ännu.",
@@ -875,10 +887,10 @@ export const fundraisingPages = {
       perTeamLive: "Per lag (live)",
     },
     {
-      title: "Payout statement",
+      title: "Settlement",
       subtitle:
-        "End the campaign → create the payout statement → Roots pays your share.",
-      loadFailed: "Could not load payout data. Please try again.",
+        "End the campaign → create the settlement → Roots pays your share.",
+      loadFailed: "Could not load settlement data. Please try again.",
       missingOrgTitle: "Company registration number required",
       missingOrgBody:
         "Fill it in under Settings before we can invoice and pay out.",
@@ -891,20 +903,20 @@ export const fundraisingPages = {
       marginLabel: "Margin {n}%",
       endDateLabel: "End date {date}",
       endCampaign: "End campaign",
-      generateSettlement: "Create payout statement",
+      generateSettlement: "Create settlement",
       confirmEnd:
-        'End campaign "{name}"? Afterwards you can create the payout statement. The shop closes for new orders in this campaign.',
+        "End campaign \"{name}\"? Afterwards you can create the settlement. The shop closes for new orders in this campaign.",
       endFailed: "Could not end the campaign.",
-      endedToast: "Campaign ended. You can now create the payout statement.",
+      endedToast: "Campaign ended. You can now create the settlement.",
       confirmGenerate:
-        "Create the payout statement? We calculate the club’s share per team based on your margin.",
-      generateFailed: "Could not create the payout statement.",
-      generateOk: "Payout statement is ready. Roots handles the transfer.",
+        "Create the settlement? We calculate the club’s share for each team based on your margin.",
+      generateFailed: "Could not create the settlement.",
+      generateOk: "The settlement is ready. Roots handles the payout.",
       generateOkUnverified:
-        "Payout statement is ready. {count} unconfirmed manual orders ({amount}) are not included until the team leader confirms them.",
+        "The settlement is ready. Unconfirmed manual orders ({count}, {amount}) are not included until the team leader confirms them.",
       payouts: "Payouts",
       payoutsEmpty:
-        "Once you create the payout statement, payouts appear here. Roots marks them paid when the money has been sent.",
+        "Once you have created the settlement, payouts appear here. Roots marks them as paid when the money has been sent.",
       yourShare: "Your share {amount}",
       ref: "Ref {ref}",
       perTeamLive: "Per team (live)",
@@ -963,21 +975,21 @@ export const fundraisingPages = {
       loadFailed: "Could not load team data. Please try again.",
       noTeamTitle: "You do not have a team yet",
       noTeamBody:
-        "A team or class starts its sale through the club, or together with Roots. Ask the club admin for an invite, or get in touch and we will help you get started.",
+        "A team or class starts its sale through the club, or together with Roots. Ask the club admin for an invitation, or get in touch and we will help you get started.",
       noTeamContact: "Contact us",
       teamEarnings: "Team earnings",
       teamEarningsHint: "{pct}% of {gross}",
-      nextInvite: "Share the invite",
+      nextInvite: "Share the invitation",
       nextSellers: "View sellers",
       invitePlayers: "Send this link to your players",
       sellerRanking: "Seller leaderboard",
-      noSellersYet: "No sellers have joined yet. Share the invite link!",
+      noSellersYet: "No sellers have joined yet. Share the invitation link!",
       inviteTitle: "Invite your players",
       inviteHint:
         "Players create their own shop from the link. If they are under 18, a guardian approves by email before the shop opens. Show the QR code at practice or post the link in the team chat.",
       inviteMessage:
         "Hi! We're selling Roots for {campaign}. Create your own shop here, it takes a minute: {url}",
-      inviteQrAlt: "QR code for the invite",
+      inviteQrAlt: "QR code for the invitation",
       copyLink: "Copy link",
       notStartedTitle: "Not started yet",
       notStartedHint:
@@ -992,12 +1004,12 @@ export const fundraisingPages = {
       inviteShow: "Show QR code and link",
       reminderMessage:
         "Hi {name}! Don't forget to share your shop with family and friends. Every purchase supports the team: {url}",
-      inviteRotate: "New invite link",
-      inviteRotateTitle: "Create a new invite link?",
+      inviteRotate: "New invitation link",
+      inviteRotateTitle: "Create a new invitation link?",
       inviteRotateBody:
         "The old link and QR code stop working immediately. Use this if the link has ended up in the wrong group. Players who have already registered are not affected, but anyone who has not yet registered needs the new link.",
       inviteRotateConfirm: "Create new link",
-      inviteRotateDone: "New invite link created. The old one no longer works.",
+      inviteRotateDone: "New invitation link created. The old one no longer works.",
       inviteRotateFailed: "Could not create a new link. Try again.",
       linkCopied: "Link copied.",
       showAllIdle: "Show all ({n})",
@@ -1008,7 +1020,7 @@ export const fundraisingPages = {
   teamSellers: d(
     {
       title: "Säljare",
-      sellersInTeam: "{count} säljare i {team}",
+      sellersInTeam: "{sellers} i {team}",
       loadFailed: "Kunde inte hämta lagdata. Försök igen.",
       leaderboard: "Topplista",
       allSellers: "Alla säljare",
@@ -1045,11 +1057,11 @@ export const fundraisingPages = {
     },
     {
       title: "Sellers",
-      sellersInTeam: "{count} sellers in {team}",
+      sellersInTeam: "{sellers} in {team}",
       loadFailed: "Could not load team data. Please try again.",
       leaderboard: "Leaderboard",
       allSellers: "All sellers",
-      empty: "No sellers have joined yet. Share the invite link!",
+      empty: "No sellers have joined yet. Share the invitation link!",
       setGoal: "Set goal",
       goalUpdated: "Goal updated.",
       goalUpdateFailed: "Could not update goal.",
@@ -1070,7 +1082,7 @@ export const fundraisingPages = {
       allPaused: "All sellers are paused right now.",
       pausedHint:
         "Paused — the shop is closed for orders and left out of the ranking.",
-      goalProgressLabel: "Goal: {current} / {goal} SEK",
+      goalProgressLabel: "Goal: SEK {current} / {goal}",
       edit: "Edit",
       copyShopLink: "Copy shop link",
       openShop: "Open shop",
@@ -1108,7 +1120,7 @@ export const fundraisingPages = {
       awaitingTitleMany: "manual orders awaiting",
       awaitingSuffix: "your confirmation",
       awaitingBody:
-        "{amount} is not included in the payout statement until you confirm the money has arrived.",
+        "{amount} is not included in the settlement until you confirm the money has arrived.",
       showThem: "Show them",
       showAll: "Show all orders",
       totalOrderCount: "Total number of orders",
@@ -1185,7 +1197,7 @@ export const fundraisingPages = {
       noPaidOrders: "Inga betalda ordrar ännu",
     },
     {
-      title: "Payout statement",
+      title: "Settlement",
       subtitle: "Earnings and payment status for {team}",
       loadFailed: "Could not load team data.",
       teamEarnings: "Team earnings",
@@ -1498,7 +1510,7 @@ export const fundraisingPages = {
       notificationsDesc:
         "Nya beställningar och ändrad orderstatus visas under klockan när du är inloggad.",
       notificationsBody:
-        "Föreningens administratör får mejl när Roots godkänner eller avvisar föreningen och när föreningens andel är utbetald. Utöver det mejlar vi bara om ditt konto, till exempel en länk när du har glömt lösenordet. Notiser med push finns inte, och det finns inga inställningar för notiser än.",
+        "Vi mejlar om ditt konto, till exempel en länk när du har glömt lösenordet. Föreningens administratör får också mejl när Roots godkänner eller avvisar föreningen och när föreningens andel är utbetald. Notiser med push finns inte, och det finns inga inställningar för notiser än.",
       appearance: "Utseende",
       appearanceDesc: "Språk och tema för den här enheten.",
       language: "Språk",
@@ -1560,7 +1572,7 @@ export const fundraisingPages = {
       notificationsDesc:
         "New orders and order status changes appear under the bell when you are signed in.",
       notificationsBody:
-        "The club administrator gets an email when Roots approves or rejects the club and when the club's share has been paid out. Beyond that we only email you about your account, for example a link when you have forgotten your password. There are no push notifications and no notification settings yet.",
+        "We email you about your account, for example a link when you have forgotten your password. The club administrator also gets an email when Roots approves or rejects the club and when the club's share has been paid out. There are no push notifications and no notification settings yet.",
       appearance: "Appearance",
       appearanceDesc: "Language and theme for this device.",
       language: "Language",
@@ -1572,7 +1584,7 @@ export const fundraisingPages = {
     {
       next: "Nästa: {label}",
       remaining: "{amount} kvar",
-      starter: "Starter",
+      starter: "Nybörjare",
       bronze: "Brons",
       silver: "Silver",
       gold: "Guld",
@@ -1616,7 +1628,7 @@ export const fundraisingPages = {
         "Hej alla! 👋\n\nVi i {teamName} har dragit igång vår försäljning för att finansiera {campaignName}. Vi säljer Roots Schampoo och balsam – riktigt bra produkter som dessutom är prisvärda.\n\nKöp via min personliga länk så går 35 % av det du handlar för till vår förening:\n{shopUrl}\n\nDela gärna inlägget om du gillar det – varje köp gör skillnad! 💚\n\n/{displayName}",
       subjectEmail: "Vill du stötta mig? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar på vanliga butiker. Skillnaden är att 35 % av det du handlar för går till vår förening.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nVarorna levereras samlat till laget när försäljningen är slut, och sedan lämnar jag dem till dig. Ibland går det också att välja hemleverans i kassan. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
+        "Hej!\n\nVi i {teamName} har börjat sälja Roots Schampoo och balsam för att finansiera {campaignName}.\n\nDet är produkter av riktigt fin kvalitet – ungefär samma prisklass som man hittar i vanliga butiker. Skillnaden är att 35 % av det du handlar för går till vår förening.\n\nOm du har lust att stötta oss kan du köpa via min personliga länk:\n{shopUrl}\n\nVarorna levereras samlat till laget när försäljningen är slut, och sedan lämnar jag dem till dig. Ibland går det också att välja hemleverans i kassan. Tack på förhand – det betyder massor för oss! 💚\n\nKram\n{displayName}",
       bodySmsFriends:
         "Hej! Säljer Roots Schampoo/balsam (riktigt bra) för att finansiera vår laginsamling. Köp via min länk om du har lust: {shopUrl} /{displayName}",
     },
@@ -1639,14 +1651,14 @@ export const fundraisingPages = {
       bodySmsShort:
         "Hi! I’m selling Roots Schampoo and conditioner for {campaignName} 🌱 Buy via my link and you’ll support me directly: {shopUrl} – Thanks! /{displayName}",
       bodyWaFamily:
-        "Hi! 💛\n\nWe're selling with {teamName} — Roots products to fund {campaignName}. It’s really good shampoo and conditioner.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nThanks for your support! /{displayName}",
+        "Hi! 💛\n\nWe at {teamName} are selling Roots products to fund {campaignName}. It’s really good shampoo and conditioner.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nThanks for your support! /{displayName}",
       bodyInstagram:
         "We’re selling Roots ✨\nWorld-class shampoo and conditioner.\nEvery purchase via my link supports {campaignName} – thank you! 🙏\n\n👉 {shopUrl}\n\n#roots #supportourteam #{hashtag}",
       bodyFacebook:
         "Hi everyone! 👋\n\nAt {teamName} we've started our fundraising to fund {campaignName}. We’re selling Roots Schampoo and conditioner – genuinely good products that are also good value.\n\nBuy via my personal link and 35% of what you spend goes to our club:\n{shopUrl}\n\nPlease share the post if you like it – every purchase makes a difference! 💚\n\n/{displayName}",
       subjectEmail: "Would you like to support me? – {displayName} ({campaignName})",
       bodyEmail:
-        "Hi!\n\nAt {teamName} we've started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThey’re products of really fine quality – roughly the same price range as regular shops. The difference is that 35% of what you spend goes to our club.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nThe items are delivered to the team in one batch when the sale has ended, and then I hand them over to you. Sometimes home delivery can also be chosen at checkout. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
+        "Hi!\n\nAt {teamName} we’ve started selling Roots Schampoo and conditioner to fund {campaignName}.\n\nThe products are really good quality – in about the same price range as you find in the shops. The difference is that 35% of what you spend goes to our club.\n\nIf you’d like to support us you can buy via my personal link:\n{shopUrl}\n\nThe items are delivered to the team in one batch when the sale has ended, and then I hand them over to you. Sometimes home delivery can also be chosen at checkout. Thanks in advance – it means a lot to us! 💚\n\nBest wishes,\n{displayName}",
       bodySmsFriends:
         "Hi! Selling Roots Schampoo/conditioner (really good) to fund our team fundraiser. Buy via my link if you’d like: {shopUrl} /{displayName}",
     }
@@ -1753,7 +1765,7 @@ export const fundraisingPages = {
         "{count} återbetalning som är bokförd här finns inte längre hos Stripe. Kontrollera betalningen i Stripe.",
       refundSyncFailed: "Kunde inte hämta återbetalningarna från Stripe.",
       awaitingWarehouse:
-        "Ordern har inte lämnat Roots lager än. Den kan markeras som skickad eller levererad när Roots har skickat den.",
+        "Ordern har inte lämnat Roots lager än. När Roots har skickat den kan föreningen eller laget markera den som levererad.",
       refundsHeading: "Återbetalningar",
       refundRowShipping: "varav frakt {amount}",
       partiallyRefunded: "Delvis återbetald",
@@ -1811,9 +1823,9 @@ export const fundraisingPages = {
       awaitingConfirmation: "Awaiting confirmation",
       confirm: "Confirm",
       undoConfirm: "Undo confirmation",
-      confirmOk: "Order confirmed and now counts towards the payout statement.",
+      confirmOk: "Order confirmed. It now counts towards the settlement.",
       unconfirmOk:
-        "Confirmation withdrawn. The order does not count in the payout statement.",
+        "Confirmation withdrawn. The order does not count in the settlement.",
       confirmFailed: "Could not update confirmation.",
       markShipped: "Mark as shipped",
       markDelivered: "Mark as delivered",
@@ -1835,7 +1847,7 @@ export const fundraisingPages = {
       cancelFailed: "Could not cancel the order.",
       paidViaKlarna: "Paid via Stripe",
       payToLeader: "Pay to team leader",
-      bulkDelivery: "Collective delivery",
+      bulkDelivery: "Group delivery",
       directDelivery: "Direct delivery",
       close: "Close",
       markedShipped: "Order marked as shipped.",
@@ -1843,7 +1855,7 @@ export const fundraisingPages = {
         "Order marked as shipped. The buyer gets an email in ten minutes. If it was a mistake, undo it before then.",
       markedDelivered: "Order marked as delivered.",
       forceCancelConfirm:
-        "{error}\n\nCancel the order anyway? It will leave the payout base, but any amount already paid out will not change.",
+        "{error}\n\nCancel the order anyway? It will be removed from the payout figures, but any amount already paid out will not change.",
       refundedWithManual: "Order marked as refunded. {manual}",
       refundStart: "Refund through Stripe",
       refundTitle: "Refund the customer",
@@ -1877,10 +1889,10 @@ export const fundraisingPages = {
         "The team's payout is already invoiced or paid and has not been changed. The club has received {amount} too much. It is flagged under Payouts for manual handling.",
       refundAmountInvalid: "Enter an amount in SEK, at most {amount}.",
       refundFailedGeneric: "The refund could not be completed.",
-      refundStripeSaid: "Stripe answered: {message}",
+      refundStripeSaid: "Stripe replied: {message}",
       refundRetry: "Try again",
       refundRecovered:
-        "An earlier refund of {amount} had gone through at Stripe and is now recorded. Check the order before refunding more.",
+        "An earlier refund of {amount} had gone through in Stripe and is now recorded. Check the order before refunding more.",
       refundSentToWarehouse:
         "The order has already been handed to the warehouse. Tell the warehouse if it should not be shipped.",
       refundUnfinished:
@@ -1892,10 +1904,10 @@ export const fundraisingPages = {
       refundSyncNothing: "Stripe has no refunds that are missing here.",
       refundSyncDone: "Recorded from Stripe: {amount} ({count}).",
       refundSyncMissing:
-        "{count} refund recorded here no longer exists at Stripe. Check the payment in Stripe.",
+        "Refunds recorded here that no longer exist in Stripe: {count}. Check the payment in Stripe.",
       refundSyncFailed: "Could not fetch the refunds from Stripe.",
       awaitingWarehouse:
-        "The order has not left the Roots warehouse yet. It can be marked as shipped or delivered once Roots has sent it.",
+        "The order has not left the Roots warehouse yet. Once Roots has sent it, the club or team can mark it as delivered.",
       refundsHeading: "Refunds",
       refundRowShipping: "of which shipping {amount}",
       partiallyRefunded: "Partially refunded",
@@ -1904,7 +1916,7 @@ export const fundraisingPages = {
         "Card-paid orders are refunded by Roots. Contact hej@roots.nu and we will help the customer.",
       undoConfirmBtn: "Withdraw confirmation",
       registeredAwaiting:
-        "{amount} is registered as received by the seller, but does not count in the payout statement until someone else confirms the money is there.",
+        "{amount} is registered as received by the seller, but does not count in the settlement until someone else confirms the money is there.",
       gotAmount: "Have you received {amount} for this order?",
       yesConfirm: "Yes, confirm",
       confirmPayment: "Confirm payment",
@@ -1914,17 +1926,17 @@ export const fundraisingPages = {
       cancelled: "Cancelled",
       reasonLabel: "Reason",
       closedHint:
-        "The amount does not count as revenue and is not included in the team payout statement.",
+        "The amount does not count as revenue and is not included in the team’s settlement.",
       noMoneyCameIn: "No money came in",
       cancel: "Cancel",
       manualPayment: "Manual payment",
       confirmedCounts:
-        "Confirmed {datetime}. The amount counts towards the team payout statement.",
+        "Confirmed {datetime}. The amount counts towards the team’s settlement.",
       undoDeliveryMark: "Undo delivery marking",
       shippedAt: "Shipped {datetime}",
       shippedAndDelivered: "Shipped {shipped} · delivered {delivered}",
       cancelImpact:
-        "The amount is removed from the team’s earnings and from the payout base. This cannot be undone.",
+        "The amount is removed from the team’s earnings and from the payout figures. This cannot be undone.",
       product: "Product",
       qty: "Qty",
       unitPrice: "Unit price",
@@ -1933,7 +1945,7 @@ export const fundraisingPages = {
       subtotal: "Subtotal",
       customerMessage: "Message from customer",
       paymentDirectToLeader: "Direct to team leader",
-      deliveryBulkTeam: "Collective delivery to the team",
+      deliveryBulkTeam: "Group delivery to the team",
       deliveryDirectCustomer: "Direct to customer",
       orderRef: "Order #{id} · {datetime}",
     }

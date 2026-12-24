@@ -37,6 +37,20 @@ const CONDITIONS = [
   "sjukdomar",
   "mjäll",
   "kliande hårbotten",
+  // Engelska: chatten svarar på engelska från /en.
+  "eczema",
+  "fung(?:us|al)",
+  "ringworm",
+  "seborrh?o?eic",
+  "dermatitis",
+  "hair loss",
+  "balding",
+  "baldness",
+  "infections?",
+  "acne",
+  "diseases?",
+  "dandruff",
+  "itchy scalp",
 ];
 
 const TREATMENT_VERBS = [
@@ -54,9 +68,20 @@ const TREATMENT_VERBS = [
   "förebygger",
   "stoppar",
   "avhjälper",
-  "heal[s]?",
-  "cure[s]?",
-  "treat[s]?",
+  "heal(?:s|ed|ing)?",
+  "cur(?:es?|ed|ing)",
+  "treat(?:s|ed|ing|ment)?",
+  "remed(?:y|ies)",
+  "eliminat(?:es?|ed|ing)",
+  "remov(?:es?|ed|ing)",
+  "gets? rid of",
+  "clears?(?: up)?",
+  "combats?",
+  "fights?",
+  "counteracts?",
+  "relieves?",
+  "prevents?",
+  "stops?",
 ];
 
 /**
@@ -77,6 +102,8 @@ const TREATMENT_PATTERNS: RegExp[] = [
   // Direkta läkemedelsanspråk och diagnoser.
   /\b(?:medicinsk|kliniskt bevisad|klinisk studie visar|receptfri|läkemedel|diagnos(?:tiserar|en)?)\b/i,
   /\bdu (?:har|lider av|verkar ha)\b[^.!?]{0,30}?\b(?:eksem|psoriasis|svamp|dermatit|alopeci|infektion)\b/i,
+  /\b(?:clinically (?:proven|tested)|clinical (?:study|studies|trials?) (?:shows?|proves?)|medicinal|over-the-counter|diagnos(?:e[sd]?|is))\b/i,
+  /\byou (?:have|suffer from|(?:seem|appear) to have|(?:may|might|probably) have)\b[^.!?]{0,30}?\b(?:eczema|psoriasis|fung(?:us|al)|(?:seborrh?o?eic )?dermatitis|alopecia|ringworm|infection)\b/i,
 ];
 
 export interface ClaimsCheck {

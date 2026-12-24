@@ -29,7 +29,11 @@ import {
   portraitSrc,
   type DeskAccent,
 } from "@roots/contracts";
-import { DESK_ACCENTS, ensureSeededDesks } from "../lib/orchestrator/desks";
+import {
+  DESK_ACCENTS,
+  ensureSeededDesks,
+  localizeDesk,
+} from "../lib/orchestrator/desks";
 import { ingestDeskChat, noteRuleLesson } from "../lib/orchestrator/desk-chat";
 import { runRuleNow } from "../lib/orchestrator/conductor-rules";
 import { ingestGroupChat } from "../lib/orchestrator/group-chat";
@@ -77,7 +81,8 @@ conductorAdmin.get("/conductor-desks", async (c) => {
 
   try {
     await ensureSeededDesks();
-    const desks = await loadArmyBoard();
+    const locale = resolveUiLocale(c);
+    const desks = (await loadArmyBoard()).map((d) => localizeDesk(d, locale));
     const used = desks.map((d) => d.portrait);
     const byId = new Map(desks.map((d) => [d.id, d]));
     const groupRows = await listGroupMessages();
@@ -96,7 +101,8 @@ conductorAdmin.get("/conductor-desks", async (c) => {
             text: m.text,
             createdAt: m.createdAt.toISOString(),
             deskId: m.deskId,
-            name: m.deskName ?? desk?.name ?? null,
+            // Bordets visningsnamn först, så att engelskan följer med.
+            name: desk?.name ?? m.deskName ?? null,
             image: desk?.image ?? (desk ? portraitSrc(desk.portrait) : null),
           };
         }),
@@ -190,6 +196,7 @@ conductorAdmin.post("/conductor-desks/group", async (c) => {
     userId: guard.session.userId,
     text: body.text,
     greet: body.greet,
+    locale: resolveUiLocale(c),
   });
   return c.json(result.body, result.status as 200 | 400);
 });
@@ -208,6 +215,7 @@ conductorAdmin.post("/conductor-desks/:id/chat", async (c) => {
     userId: guard.session.userId,
     text: body.text,
     greet: body.greet,
+    locale: resolveUiLocale(c),
   });
   return c.json(result.body, result.status as 200 | 400 | 404);
 });
@@ -318,7 +326,11 @@ conductorAdmin.post("/conductor-rules/:id/run", async (c) => {
   } catch {
     // Tom kropp är ok — köraren tar ett manuellt id.
   }
-  const result = await runRuleNow({ ruleId: row.id, entityId });
+  const result = await runRuleNow({
+    ruleId: row.id,
+    entityId,
+    locale: resolveUiLocale(c),
+  });
   return c.json(result, result.ok ? 200 : 409);
 });
 

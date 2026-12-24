@@ -38,6 +38,7 @@ import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { clubThemeVars, type OrgBrand } from "@/lib/club-brand/theme";
 import { ClubMark } from "@/components/club-brand/club-mark";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -229,7 +230,7 @@ export default function SellerRegistrationPage() {
         <CardDescription>{t.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form ref={keepOnLanguageSwitch} onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* MASTERPLAN_01 KC6.6: FormField sköter id↔htmlFor + aria-
               describedby + aria-invalid + aria-required åt oss. Tidigare
               handcraftade <div><Label/><Input/></div>-block saknade

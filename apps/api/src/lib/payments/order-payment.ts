@@ -10,7 +10,7 @@ import {
   teams,
   organizations,
 } from "@roots/db/schema";
-import { countsAsRevenue, publicSellerName } from "@roots/contracts";
+import { countsAsRevenue } from "@roots/contracts";
 import type { StripeSessionSnapshot } from "./stripe";
 import {
   alertAmountMismatch,
@@ -35,6 +35,8 @@ import {
   lockCampaignSettlement,
   payoutReviewState,
 } from "../settlement/compute";
+import { mailLocale } from "../mail-locale";
+import { buyerFacingSellerName } from "../stored-text";
 import type { UiLocale } from "../ui-locale";
 
 /**
@@ -83,7 +85,8 @@ export type ConfirmationOutcome =
 
 export async function sendOrderConfirmationIfNeeded(
   orderId: string,
-  locale: UiLocale = "sv"
+  /** Språket hos den som frågar. Används bara när ordern saknar eget. */
+  causedBy?: UiLocale
 ): Promise<ConfirmationOutcome> {
   const [order] = await db
     .select()
@@ -120,6 +123,7 @@ export async function sendOrderConfirmationIfNeeded(
     .returning({ id: customerOrders.id });
   if (claimed.length === 0) return "skipped";
 
+  const locale = mailLocale(order.locale, causedBy);
   try {
     const orderLines = await db
       .select({
@@ -169,7 +173,7 @@ export async function sendOrderConfirmationIfNeeded(
                 city: order.shippingCity,
               }
             : null,
-        sellerName: publicSellerName(seller?.displayName) || null,
+        sellerName: buyerFacingSellerName(seller?.displayName),
         teamName: team ? localizeDemoTeamName(locale, team.name) : null,
         associationName: team ? localizeDemoOrgName(locale, team.associationName) : null,
         deliveryDate: upcomingDeliveryDate(campaign?.deliveryDate, stockholmDateIso()),

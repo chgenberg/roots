@@ -21,6 +21,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           ref={ref}
           type={visible ? "text" : "password"}
           className={cn("pr-12", className)}
+          data-secret=""
           {...props}
         />
         <button

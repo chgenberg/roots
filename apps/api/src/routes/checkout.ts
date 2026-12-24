@@ -53,7 +53,6 @@ import {
   LOCKED_MARGIN_PERCENT,
   resolveCanonicalSiteUrl,
   shippingOreForOrder,
-  publicSellerName,
   CHECKOUT_FIELD_MAX,
   isDeliverableAddress,
   isSwedishPostalCode,
@@ -64,6 +63,7 @@ import {
 import { getShippingSettings } from "../lib/platform-settings";
 import { stockholmDateIso } from "../lib/date";
 import { wasWebhookEventSeen, clearWebhookEventSeen } from "../lib/webhook-dedup";
+import { buyerFacingSellerName } from "../lib/stored-text";
 import {
   resolveUiLocale,
   uiError,
@@ -1039,7 +1039,7 @@ checkout.get("/order-status/:orderId", async (c) => {
       customerName: order.customerName?.split(" ")[0] || null,
       deliveryType: order.deliveryType,
       createdAt: order.createdAt,
-      sellerName: publicSellerName(seller?.displayName) || null,
+      sellerName: buyerFacingSellerName(seller?.displayName),
       shopSlug: seller?.shopSlug || null,
       teamName: supported ? localizeDemoTeamName(locale, supported.teamName) : null,
       associationName: supported

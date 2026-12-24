@@ -31,7 +31,7 @@ export const cancelDeletion = {
     successBody: "Ditt konto finns kvar och du kan logga in som vanligt.",
     expiredTitle: "Länken är inte längre giltig.",
     expiredBody:
-      "Logga in på portalen och tryck på ”Avbryt radering” där. Om kontot redan är raderat, kontakta",
+      "Vill du behålla kontot? Logga in och välj ”Avbryt radering” under Inställningar om knappen finns där, eller mejla",
     cancelFailed: "Raderingen gick inte att avbryta ({status}). Försök igen.",
     genericError: "Något gick fel. Försök igen.",
     submitting: "Avbryter…",
@@ -47,7 +47,7 @@ export const cancelDeletion = {
     successBody: "Your account is still here and you can sign in as usual.",
     expiredTitle: "This link is no longer valid.",
     expiredBody:
-      "Sign in to the portal and tap “Cancel deletion” there. If the account has already been deleted, contact",
+      "Want to keep your account? Sign in and choose “Cancel deletion” under Settings if the button is there, or email",
     cancelFailed: "We couldn't cancel the deletion ({status}). Please try again.",
     genericError: "Something went wrong. Please try again.",
     submitting: "Cancelling…",

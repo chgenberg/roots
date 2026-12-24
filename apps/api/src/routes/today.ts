@@ -32,7 +32,8 @@ import {
 import { isDemoSession } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { childLogger } from "../lib/logger";
-import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { localizeDemoCampaignName } from "../lib/demo-i18n";
+import { resolveUiLocale, uiError, type UiLocale } from "../lib/ui-locale";
 import { stockholmDateIso } from "../lib/date";
 import { goodsOreSql } from "../lib/order-money";
 import { computeTeamSettlement, payoutReviewState } from "../lib/settlement/compute";
@@ -104,11 +105,16 @@ async function loadOrders(where: SQL | undefined, orderBy: SQL) {
 
 type OrderRow = Awaited<ReturnType<typeof loadOrders>>[number];
 
-function orderToRow(o: OrderRow, at: Date, code: string | null = null): TodayRow {
+function orderToRow(
+  o: OrderRow,
+  locale: UiLocale,
+  at: Date,
+  code: string | null = null
+): TodayRow {
   return {
     id: o.id,
     title: orgLabel({ name: o.orgName, displayName: o.orgDisplayName }),
-    detail: join(o.campaignName, `#${shortOrderId(o.id)}`),
+    detail: join(localizeDemoCampaignName(locale, o.campaignName), `#${shortOrderId(o.id)}`),
     code,
     amountOre: o.goodsOre,
     at,
@@ -143,25 +149,25 @@ async function orgReview(): Promise<TodayRow[]> {
   }));
 }
 
-async function warehouseQueue(): Promise<TodayRow[]> {
+async function warehouseQueue(locale: UiLocale): Promise<TodayRow[]> {
   const rows = await loadOrders(inWarehouseQueue, asc(paidMoment));
-  return rows.map((o) => orderToRow(o, o.paidAt ?? o.createdAt, o.reconcileStatus));
+  return rows.map((o) => orderToRow(o, locale, o.paidAt ?? o.createdAt, o.reconcileStatus));
 }
 
-async function warehouseStale(now: Date): Promise<TodayRow[]> {
+async function warehouseStale(now: Date, locale: UiLocale): Promise<TodayRow[]> {
   const cutoff = new Date(now.getTime() - WAREHOUSE_STALE_MS);
   const rows = await loadOrders(
     and(atWarehouse, lt(customerOrders.sentToWarehouseAt, cutoff)),
     asc(customerOrders.sentToWarehouseAt)
   );
-  return rows.map((o) => orderToRow(o, o.sentToWarehouseAt ?? o.createdAt));
+  return rows.map((o) => orderToRow(o, locale, o.sentToWarehouseAt ?? o.createdAt));
 }
 
 /**
  * Avvikelser bland ordrarna som väntar på lagret. En order som redan gått
  * till lagret, eller som inte längre är betald, är inte längre en fråga här.
  */
-async function reconcileIssues(): Promise<TodayRow[]> {
+async function reconcileIssues(locale: UiLocale): Promise<TodayRow[]> {
   const rows = await loadOrders(
     and(
       inWarehouseQueue,
@@ -171,7 +177,7 @@ async function reconcileIssues(): Promise<TodayRow[]> {
     asc(customerOrders.reconciledAt)
   );
   return rows.map((o) =>
-    orderToRow(o, o.reconciledAt ?? o.paidAt ?? o.createdAt, o.reconcileStatus)
+    orderToRow(o, locale, o.reconciledAt ?? o.paidAt ?? o.createdAt, o.reconcileStatus)
   );
 }
 
@@ -179,7 +185,7 @@ async function reconcileIssues(): Promise<TodayRow[]> {
  * Kortordrar som fortfarande är obetalda när betalsidan stängt. De flesta
  * är övergivna köp, men utan webhook kan en betald order ligga kvar här.
  */
-async function unpaidCheckStripe(now: Date): Promise<TodayRow[]> {
+async function unpaidCheckStripe(now: Date, locale: UiLocale): Promise<TodayRow[]> {
   const cutoff = new Date(now.getTime() - UNPAID_CHECK_AFTER_MS);
   const rows = await loadOrders(
     and(
@@ -190,10 +196,10 @@ async function unpaidCheckStripe(now: Date): Promise<TodayRow[]> {
     ),
     asc(customerOrders.createdAt)
   );
-  return rows.map((o) => orderToRow(o, o.createdAt));
+  return rows.map((o) => orderToRow(o, locale, o.createdAt));
 }
 
-async function stuckRefunds(now: Date): Promise<TodayRow[]> {
+async function stuckRefunds(now: Date, locale: UiLocale): Promise<TodayRow[]> {
   const cutoff = new Date(now.getTime() - REFUND_STUCK_MS);
   const rows = await db
     .select({
@@ -228,7 +234,7 @@ async function stuckRefunds(now: Date): Promise<TodayRow[]> {
   return rows.map((r) => ({
     id: r.id,
     title: orgLabel({ name: r.orgName, displayName: r.orgDisplayName }),
-    detail: join(r.campaignName, `#${shortOrderId(r.orderId)}`),
+    detail: join(localizeDemoCampaignName(locale, r.campaignName), `#${shortOrderId(r.orderId)}`),
     amountOre: r.amountOre,
     at: r.createdAt,
     total: r.total,
@@ -264,11 +270,11 @@ async function loadPayouts(where: SQL | undefined, orderBy: SQL) {
 
 type PayoutRow = Awaited<ReturnType<typeof loadPayouts>>[number];
 
-function payoutToRow(p: PayoutRow, at: Date): TodayRow {
+function payoutToRow(p: PayoutRow, locale: UiLocale, at: Date): TodayRow {
   return {
     id: p.id,
     title: orgLabel({ name: p.orgName, displayName: p.orgDisplayName }),
-    detail: join(p.campaignName, p.teamName),
+    detail: join(localizeDemoCampaignName(locale, p.campaignName), p.teamName),
     code: p.status,
     // Beloppet som står på utbetalningen, samma som /portal/utbetalningar visar.
     amountOre: p.teamShareOre,
@@ -281,16 +287,16 @@ function payoutToRow(p: PayoutRow, at: Date): TodayRow {
  * "Att betala" på /portal/utbetalningar: allt som inte är betalt. En
  * utbetalning på noll kronor (allt återbetalt) väntar inte på någon.
  */
-async function payoutsPending(): Promise<TodayRow[]> {
+async function payoutsPending(locale: UiLocale): Promise<TodayRow[]> {
   const rows = await loadPayouts(
     and(ne(payouts.status, "PAID"), gt(payouts.teamShareOre, 0)),
     asc(payouts.createdAt)
   );
-  return rows.map((p) => payoutToRow(p, p.createdAt));
+  return rows.map((p) => payoutToRow(p, locale, p.createdAt));
 }
 
 /** Samma villkor som `payoutReviewState().needsReview` i settlement/compute.ts. */
-async function payoutsFlagged(): Promise<TodayRow[]> {
+async function payoutsFlagged(locale: UiLocale): Promise<TodayRow[]> {
   const rows = await loadPayouts(
     and(
       isNotNull(payouts.reviewRequiredAt),
@@ -305,7 +311,7 @@ async function payoutsFlagged(): Promise<TodayRow[]> {
   return Promise.all(
     rows.map(async (p) => {
       const review = payoutReviewState(p, await computeTeamSettlement(db, p.campaignId, p.teamId));
-      const row = payoutToRow(p, p.reviewRequiredAt ?? p.createdAt);
+      const row = payoutToRow(p, locale, p.reviewRequiredAt ?? p.createdAt);
       if (review.outstandingOre > 0) {
         return { ...row, code: "OVERPAID", amountOre: review.outstandingOre };
       }
@@ -323,7 +329,7 @@ async function payoutsFlagged(): Promise<TodayRow[]> {
  * blir det ingen utbetalning. Intern admin kan göra båda stegen på
  * /portal/utbetalningar.
  */
-async function campaignsOverdue(now: Date): Promise<TodayRow[]> {
+async function campaignsOverdue(now: Date, locale: UiLocale): Promise<TodayRow[]> {
   const rows = await db
     .select({
       id: campaigns.id,
@@ -345,7 +351,7 @@ async function campaignsOverdue(now: Date): Promise<TodayRow[]> {
     .limit(TODAY_ITEM_LIMIT);
   return rows.map((r) => ({
     id: r.id,
-    title: r.name,
+    title: localizeDemoCampaignName(locale, r.name),
     detail: orgLabel({ name: r.orgName, displayName: r.orgDisplayName }) || null,
     code: r.endDate,
     at: dayAfter(r.endDate),
@@ -481,15 +487,15 @@ todayAdmin.get("/today", async (c) => {
   const now = new Date();
 
   const sources: Array<[TodayGroupKey, string | null, () => Promise<TodayRow[]>]> = [
-    ["stuckRefunds", "/portal/kundordrar", () => stuckRefunds(now)],
-    ["reconcileIssues", "/portal/kundordrar", reconcileIssues],
-    ["unpaidCheckStripe", "/portal/kundordrar", () => unpaidCheckStripe(now)],
-    ["payoutsFlagged", "/portal/utbetalningar", payoutsFlagged],
-    ["warehouseStale", "/portal/kundordrar", () => warehouseStale(now)],
-    ["warehouseQueue", "/portal/kundordrar", warehouseQueue],
+    ["stuckRefunds", "/portal/kundordrar", () => stuckRefunds(now, locale)],
+    ["reconcileIssues", "/portal/kundordrar", () => reconcileIssues(locale)],
+    ["unpaidCheckStripe", "/portal/kundordrar", () => unpaidCheckStripe(now, locale)],
+    ["payoutsFlagged", "/portal/utbetalningar", () => payoutsFlagged(locale)],
+    ["warehouseStale", "/portal/kundordrar", () => warehouseStale(now, locale)],
+    ["warehouseQueue", "/portal/kundordrar", () => warehouseQueue(locale)],
     ["orgReview", "/portal/granskning", orgReview],
-    ["payoutsPending", "/portal/utbetalningar", payoutsPending],
-    ["campaignsOverdue", "/portal/utbetalningar", () => campaignsOverdue(now)],
+    ["payoutsPending", "/portal/utbetalningar", () => payoutsPending(locale)],
+    ["campaignsOverdue", "/portal/utbetalningar", () => campaignsOverdue(now, locale)],
     ["contactMessages", "/portal/feedback", openContactMessages],
     ["feedback", "/portal/feedback", newFeedback],
     ["interestLeads", "/portal/pipeline", interestLeads],

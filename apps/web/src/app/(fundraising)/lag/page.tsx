@@ -29,6 +29,7 @@ import type { TeamDashboard as TeamDashboardData, Seller, Milestone, CustomerOrd
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
+import { formatKrExact } from "@/lib/team-view";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { ForestHero, forestHeroActionClassName } from "@/components/forest-hero";
@@ -190,10 +191,10 @@ export default function TeamDashboard() {
 
       <ForestHero
         label={t.teamEarnings}
-        value={formatKr(teamEarnings, locale)}
+        value={formatKrExact(teamEarnings, locale)}
         hint={tFill(t.teamEarningsHint, {
           pct: marginPercent,
-          gross: formatKr(totalSales, locale),
+          gross: formatKrExact(totalSales, locale),
         })}
       >
         {sellers.length === 0 && data.team?.inviteToken && !ended ? (
@@ -232,7 +233,7 @@ export default function TeamDashboard() {
           <CardContent className="p-4 sm:p-5">
             <p className="text-xs text-muted-foreground sm:text-sm">{c.totalSales}</p>
             <p className="mt-1 text-xl font-bold sm:text-2xl">
-              {formatKr(totalSales, locale)}
+              {formatKrExact(totalSales, locale)}
             </p>
           </CardContent>
         </Card>

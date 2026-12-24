@@ -15,6 +15,7 @@ import { interest } from "@/i18n/dictionaries/interest";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { cn } from "@/lib/utils";
+import { keepOnLanguageSwitch } from "@/lib/keep-form";
 
 /**
  * Intresseanmälan i tre steg. Steg 1 sparar anmälan direkt så att ingen
@@ -285,7 +286,7 @@ function InterestForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6">
+    <form ref={keepOnLanguageSwitch} onSubmit={onSubmit} noValidate className="space-y-6">
       <fieldset className="space-y-2.5">
         <legend className="sr-only">{t.intentLegend}</legend>
         {(

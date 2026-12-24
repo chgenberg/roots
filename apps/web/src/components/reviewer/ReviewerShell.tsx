@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut, Plus } from "lucide-react";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { RootsLogo } from "@/components/brand";
 import { apiFetch } from "@/lib/api";
 import { broadcastLogout } from "@/lib/use-cross-tab-logout";
 import { useLocale } from "@/i18n/locale-context";
+import { feedback } from "@/i18n/dictionaries/feedback";
 import { REVIEWER_HOME } from "@roots/contracts";
 
 export function ReviewerShell({
@@ -18,7 +20,8 @@ export function ReviewerShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { href } = useLocale();
+  const { href, locale } = useLocale();
+  const t = feedback[locale];
 
   async function logout() {
     await apiFetch("/v1/auth/logout", { method: "POST" });
@@ -35,6 +38,7 @@ export function ReviewerShell({
             <RootsLogo variant="auto" className="h-[22px] w-auto" />
           </a>
           <div className="flex items-center gap-1">
+            <LanguageSwitcher />
             {onNewChat && (
               <button
                 type="button"
@@ -42,17 +46,17 @@ export function ReviewerShell({
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
               >
                 <Plus className="h-4 w-4" />
-                Ny chatt
+                {t.newChat}
               </button>
             )}
             <button
               type="button"
               onClick={() => void logout()}
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-              aria-label="Logga ut"
+              aria-label={t.logOut}
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{name.split(" ")[0] || "Logga ut"}</span>
+              <span className="hidden sm:inline">{name.split(" ")[0] || t.logOut}</span>
             </button>
           </div>
         </div>

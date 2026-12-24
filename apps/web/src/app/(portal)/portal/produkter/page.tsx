@@ -19,6 +19,7 @@ import { LocaleLink } from "@/components/locale-link";
 import { ClubOrdersClosedNotice } from "@/components/club-orders-closed-notice";
 import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
+import { withCurrency } from "@/lib/format";
 import type { Locale } from "@/i18n/config";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { products as productDict } from "@/i18n/dictionaries/products";
@@ -183,7 +184,7 @@ export default function ProdukterPortalPage() {
                     <p className="text-sm text-muted-foreground">{p.type}</p>
                   </div>
                   <p className="shrink-0 text-lg font-bold">
-                    {p.price} {shared.kr}
+                    {withCurrency(p.price, locale)}
                   </p>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{p.desc}</p>

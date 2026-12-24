@@ -97,23 +97,12 @@ contact.post("/", async (c) => {
     const safeMessage = escapeHtml(message).replace(/\n/g, "<br />");
     // Ämnesraden är ren text, inte HTML, och får inte innehålla radbrytningar.
     const plainSubject = subject.replace(/\s+/g, " ").trim();
-    const en = locale === "en";
+    // Mejlet går till Roots egen inkorg och är alltid på svenska.
     const result = await sender.sendEmail({
       to: recipientEmail,
       replyTo: email.trim(),
-      subject: en
-        ? `Contact form: ${plainSubject}`
-        : `Kontaktformulär: ${plainSubject}`,
-      html: en
-        ? `
-        <h2>New message via the contact form</h2>
-        <p><strong>Name:</strong> ${safeName}</p>
-        <p><strong>Email:</strong> ${safeEmail}</p>
-        <p><strong>Subject:</strong> ${safeSubject}</p>
-        <hr />
-        <p>${safeMessage}</p>
-      `
-        : `
+      subject: `Kontaktformulär: ${plainSubject}`,
+      html: `
         <h2>Nytt meddelande via kontaktformuläret</h2>
         <p><strong>Namn:</strong> ${safeName}</p>
         <p><strong>E-post:</strong> ${safeEmail}</p>
@@ -121,9 +110,7 @@ contact.post("/", async (c) => {
         <hr />
         <p>${safeMessage}</p>
       `,
-      text: en
-        ? `Name: ${name}\nEmail: ${email}\nSubject: ${subject}\n\n${message}`
-        : `Namn: ${name}\nE-post: ${email}\nÄmne: ${subject}\n\n${message}`,
+      text: `Namn: ${name}\nE-post: ${email}\nÄmne: ${subject}\n\n${message}`,
     });
 
     if (!result.success) {

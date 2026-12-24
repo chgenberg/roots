@@ -58,6 +58,13 @@ export const PUBLIC_LINK_TOKEN = "webbplats-publik";
 const PUBLIC_LINK_NAME_SV = "Öppen kalkylator (webbplatsen)";
 const PUBLIC_LINK_NAME_EN = "Open calculator (website)";
 
+/** Namnet i portalens lista: vad länken är, inte "er förening" som på sajten. */
+export function adminLinkName(stored: string, locale: "sv" | "en"): string {
+  return stored === PUBLIC_LINK_NAME_SV && locale === "en"
+    ? PUBLIC_LINK_NAME_EN
+    : stored;
+}
+
 function displayPublicLinkName(
   stored: string,
   locale: "sv" | "en"

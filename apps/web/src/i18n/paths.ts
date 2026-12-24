@@ -16,7 +16,9 @@ export function stripLocalePrefix(pathname: string): string {
   if (!isLocale(segments[1])) {
     return pathname || "/";
   }
-  const rest = segments.slice(2).join("/");
+  // Utan prefixet får "/en//example.com" inte bli "//example.com", som
+  // webbläsaren läser som en annan sajt.
+  const rest = segments.slice(2).join("/").replace(/^[/\\]+/, "");
   return rest ? `/${rest}` : "/";
 }
 

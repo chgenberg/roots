@@ -77,7 +77,7 @@ const CATEGORY_COPY: Record<
     },
     harvard: {
       label: "Hair care",
-      description: "Routines and knowledge around hair and scalp.",
+      description: "Routines and practical guidance for hair and scalp.",
     },
   },
 };
@@ -172,8 +172,8 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "Club fundraising in brief",
           paragraphs: [
-            "Club fundraising is when a club, team or class sells products to fund things like tournament trips, equipment or shared activities. Members and parents help each other, and the sale creates both income and engagement.",
-            "Over the years, established players in cakes, clothing, sweets and raffle tickets, among others, have built a strong tradition. Their work has made club fundraising a well-known and appreciated way to support club life.",
+            "Club fundraising is when a club, team or class sells products to fund things like tournament trips, equipment or shared activities. Members and parents pitch in together, and the sale creates both income and engagement.",
+            "Over the years, established companies selling cakes, clothing, sweets and raffle tickets, among other things, have built a strong tradition. Their work has made club fundraising a well-known and appreciated way to support club life.",
             "With Roots we want to help develop that market further. Our contribution is premium hair and body care – products that are used every day, run out and need to be bought again.",
           ],
         },
@@ -189,8 +189,8 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "How Roots makes selling simple",
           paragraphs: [
             "Simplicity is a guiding principle for Roots. We want to be the helping hand that makes it easy to get started and smooth to run the sale.",
-            "Every seller gets a personal shop and QR code to share with family, friends and others who want to help. The customer orders and pays online. The products are delivered collected to the club, team or class. Home delivery may be offered as an option at checkout.",
-            "The club follows the sale in the portal and receives 35 percent of the sales value during the shared sales period. Digital ordering and payment reduce admin and make it easy to see how the sale is going.",
+            "Every seller gets a personal shop and QR code to share with family, friends and others who want to help. The customer orders and pays online. The products are delivered together to the club, team or class. Home delivery may be offered as an option at checkout.",
+            "The club follows the sale in the portal and receives 35% of the sales value during the shared sales period. Digital ordering and payment reduce admin and make it easy to see how the sale is going.",
             "Read more in [How it works](/sa-har-gar-det-till).",
           ],
         },
@@ -220,7 +220,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Do we need to store products ourselves?",
           answer:
-            "No. Orders are handled digitally and delivered collected to the club, team or class. Home delivery may be offered as an option. You do not need stock in the clubhouse.",
+            "No. Orders are handled digitally and delivered together to the club, team or class. Home delivery may be offered as an option. You do not need stock in the clubhouse.",
         },
         {
           question: "Does it only suit sports?",
@@ -313,7 +313,7 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Overview: four levels",
           paragraphs: [
             "Roots is structured so that responsibility and visibility match how clubs actually work. At the top is the club. Under that are teams or groups. Then come the sellers — often players or parents — and finally the personal shop where the purchase happens.",
-            "You do not need to understand the whole platform on day one. Start by connecting the club, invite team leaders and let sellers share their link. The rest shows up in the portal.",
+            "You do not need to understand the whole platform on day one. Start by getting the club signed up, invite team leaders and let sellers share their link. The rest shows up in the portal.",
           ],
         },
         {
@@ -347,7 +347,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "A flow that is easy to own together",
           paragraphs: [
-            "The best setup often distributes small tasks clearly. The club lead sets the frame, the leader gathers the team and each seller shares their own shop. Nobody needs to become a store manager, and nobody needs to guess where an order belongs.",
+            "The best setup often distributes small tasks clearly. The club admin sets the framework, the leader gathers the team and each seller shares their own shop. Nobody needs to become a shop manager, and nobody needs to guess where an order belongs.",
             "Before kick-off you can decide the campaign goal, period and how you talk about it. Then follow the result calmly with a focus on shared progress. [How it works](/sa-har-gar-det-till) describes the model at a high level, while [tips for sellers](/guider/tips-till-saljare) helps each person with the next small step.",
           ],
         },
@@ -477,20 +477,20 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Plan with a goal the team believes in",
           paragraphs: [
             "A reasonable goal makes the campaign easier to rally around. Start with what the money should enable, work backwards with the 35% model and break the goal into manageable parts. Then it becomes clear that even a single share or order actually contributes.",
-            "Still treat the forecast as a forecast. Sales vary between seasons and networks, and it is better to follow progress openly than to promise a specific amount. Use [How it works](/sa-fungerar-det) to try your own conditions and check current prices on the product page when you plan communication.",
+            "Still treat the forecast as a forecast. Sales vary between seasons and networks, and it is better to follow progress openly than to promise a specific amount. Use [How it works](/sa-fungerar-det) to try your own conditions and check current prices on the product page when you plan your messages.",
           ],
         },
       ],
       faqs: [
         {
-          question: "Is 35% of gross sales?",
+          question: "Is the 35% calculated on gross sales?",
           answer:
-            "Yes. The club's share is calculated as 35% of sales according to the locked margin model in Roots' calculator and settlement.",
+            "Yes. The club's share is calculated as 35% of sales according to the fixed margin model in Roots' calculator and settlement.",
         },
         {
           question: "Can we change the percentage?",
           answer:
-            "In the public offer and calculator, 35% is locked so everyone sees the same model. Contact us if you have questions about your club's settlement.",
+            "In the public offer and calculator, 35% is fixed so everyone sees the same model. Contact us if you have questions about your club's settlement.",
         },
         {
           question: "When do we get the money?",
@@ -705,28 +705,28 @@ export const guideDefinitions: GuideDefinition[] = [
       cta: { href: "/kontakt?intent=demo", label: "Fråga oss om er kampanj" },
     },
     en: {
-      title: "Sales tips for teens and parents: sell without nagging",
+      title: "Sales tips for young people and parents: sell without nagging",
       description:
         "Get a ready-made message to send, pick the right channel and avoid the most common mistakes. How to sell for the team without pressure or awkward pitches.",
       sections: [
         {
           heading: "Sell with purpose, not guilt",
           paragraphs: [
-            "The strongest argument is the team's goal. “We're raising for the tournament trip” or “We want to lower the training fee” is clearer than “Buy from me”. When the recipient understands *why*, it is easier to say yes — or no without a bad conscience.",
-            "Roots is premium care, not a begging round. You offer a product many people already need, and part of the purchase goes to the club.",
+            "The strongest argument is the team's goal. “We're raising money for the tournament trip” or “We want to lower the training fee” is clearer than “Buy from me”. When the recipient understands *why*, it is easier to say yes — or no without feeling bad.",
+            "Roots is premium care, not going round with a begging bowl. You offer a product many people already need, and part of the purchase goes to the club.",
           ],
         },
         {
           heading: "One sentence that works",
           paragraphs: [
-            "Keep it short: who you are, what the team is raising for, what the product is, and the link. Example: “Hi! I'm selling Roots hair care for the team's tournament trip — low-sulphate shampoo and conditioner. Here's my shop if you want to take a look.”",
+            "Keep it short: who you are, what the team is raising money for, what the product is, and the link. Example: “Hi! I'm selling Roots hair care for the team's tournament trip — low-sulphate shampoo and conditioner. Here's my shop if you want to take a look.”",
             "You can add that current prices appear in the shop and on the [product pages](/produkter). That saves questions.",
           ],
         },
         {
           heading: "Choose the right channel",
           paragraphs: [
-            "Parents: class parent group, work, neighbours. Young people: Stories, group chat, QR in the clubhouse. Avoid posting the same text in ten threads the same evening — it backfires.",
+            "Parents: the class parents' group, work, neighbours. Young people: Stories, group chat, QR in the clubhouse. Avoid posting the same text in ten threads the same evening — it backfires.",
             "Personal shop and QR are explained in [Personal shop](/guider/personlig-shop).",
           ],
         },
@@ -741,8 +741,8 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "For team leaders",
           paragraphs: [
-            "Set a shared goal, share a shared pitch and celebrate milestones. Make it social without calling out whoever sold the least. More about the flow: [How Roots works](/guider/sa-fungerar-roots) and [How it works](/sa-har-gar-det-till).",
-            "Make the information easy to find even after kick-off. A pinned post in the team's group with goal, time period and a link to help reduces unnecessary follow-up questions. It also gives new families a safe way in without anyone feeling late or singled out.",
+            "Set a shared goal, share a common pitch and celebrate milestones. Make it social without calling out whoever sold the least. More about the flow: [How Roots works](/guider/sa-fungerar-roots) and [How it works](/sa-har-gar-det-till).",
+            "Make the information easy to find even after kick-off. A pinned post in the team's group with goal, time period and a link to help reduces unnecessary follow-up questions. It also gives new families a comfortable way in without anyone feeling late or singled out.",
           ],
         },
         {
@@ -849,14 +849,14 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Football reality: always something to fund",
           paragraphs: [
             "Tournament trips, new balls, referee fees, training camps — football teams have a steady stream of costs. Traditional selling takes time away from the pitch. Roots is meant to sit in your pocket: each player or parent shares their shop between sessions.",
-            "Consider appointing a responsible adult who catches practical questions, but let the message itself belong to the team. When players and parents can explain in their own words why you are fundraising, the campaign feels more credible and less like another admin task.",
+            "Consider appointing a responsible adult who can field practical questions, but let the message itself belong to the team. When players and parents can explain in their own words why you are fundraising, the campaign feels more credible and less like another admin task.",
           ],
         },
         {
           heading: "Why hair care works in a football setting",
           paragraphs: [
-            "After matches and training almost everyone showers. [Shampoo](/produkter/shampoo), [conditioner](/produkter/conditioner) and [body wash](/produkter/body-wash) are concrete in that everyday life — especially with a low-sulphate, sport-near formula.",
-            "That makes the conversation natural: “We sell what we use ourselves after training” rather than “Want a bag of candy?”.",
+            "After matches and training almost everyone showers. [Shampoo](/produkter/shampoo), [conditioner](/produkter/conditioner) and [body wash](/produkter/body-wash) are concrete in that everyday life — especially with a low-sulphate formula made with sport in mind.",
+            "That makes the conversation natural: “We sell what we use ourselves after training” rather than “Want a bag of sweets?”.",
           ],
         },
         {
@@ -867,7 +867,7 @@ export const guideDefinitions: GuideDefinition[] = [
           ],
         },
         {
-          heading: "Calculate the team fund",
+          heading: "Work out the team fund",
           paragraphs: [
             "With 25 players/parents as sellers and about SEK 2,400 average per person (6 Premium packs), gross sales land at SEK 60,000. The club's 35% share becomes SEK 21,000 — often a meaningful contribution to a tournament trip.",
             "Test your own numbers in the [calculator](/sa-fungerar-det) and read more in [How it works](/sa-har-gar-det-till).",
@@ -973,20 +973,20 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Hockey costs are high — time is tighter",
           paragraphs: [
             "Equipment, ice hire and travel make ice hockey one of the more expensive youth sports. At the same time schedules are packed. A sales model that needs stock and evening door-knocking competes with what the team actually wants to do: train and play.",
-            "Roots moves selling to a link and a QR code. The team leader sees status in the portal; the seller shares the shop when it suits them.",
+            "Roots moves selling to a link and a QR code. The team leader sees how things stand in the portal; the seller shares the shop when it suits them.",
           ],
         },
         {
           heading: "A product that belongs in the shower after the ice",
           paragraphs: [
-            "After a game hair and skin face sweat, helmet and cold. A gentle routine with [Roots Schampoo](/produkter/shampoo) and [Body Wash](/produkter/body-wash) is easy to explain to both players and parents.",
+            "After a game, hair and skin have been exposed to sweat, a helmet and the cold. A gentle routine with [Roots Schampoo](/produkter/shampoo) and [Body Wash](/produkter/body-wash) is easy to explain to both players and parents.",
             "You may also read [Routine after training](/guider/rutin-efter-traning) for tips around that moment.",
           ],
         },
         {
           heading: "Campaign setups that work in hockey",
           paragraphs: [
-            "Run campaigns around season start, Christmas tournaments or spring play-offs. Put QR in the bench area or at the clubhouse entrance. Ask parents to share in their work network — that is often where purchasing power sits.",
+            "Run campaigns around season start, Christmas tournaments or spring play-offs. Put up a QR code in the bench area or at the clubhouse entrance. Ask parents to share in their work network — that is often where the spending power is.",
             "The club keeps 35% of sales. Examples and goals are in [How much does the club earn?](/guider/hur-mycket-tjanar-foreningen).",
           ],
         },
@@ -1001,8 +1001,8 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Let the campaign fit the season",
           paragraphs: [
             "The hockey year already has natural checkpoints: start-up, tournaments, holidays and play-offs. Choose a period when the team can focus for two or three weeks, instead of letting a fundraiser become another thing humming in the background all season.",
-            "A shared ambition works best when everyone feels included. Do not distribute pressure by number of products sold; celebrate reaching milestones and that more people have shared their shop. [How Roots works](/guider/sa-fungerar-roots) shows how the roles connect from club to seller.",
-            "Anchor the setup well before a cost the team wants to meet. When families know the goal picture — for example a trip or equipment — it is easier to plan their sharing. A clear deadline helps without creating unnecessary stress. Gather common questions in a single team message so the information stays consistent and easy to return to.",
+            "A shared ambition works best when everyone feels included. Do not put pressure on people according to how many products they have sold; celebrate reaching milestones and that more people have shared their shop. [How Roots works](/guider/sa-fungerar-roots) shows how the roles connect from club to seller.",
+            "Get everyone behind the plan well before a cost the team wants to meet. When families know what the goal is — for example a trip or equipment — it is easier to plan their sharing. A clear deadline helps without creating unnecessary stress. Gather common questions in a single team message so the information stays consistent and easy to return to.",
           ],
         },
       ],
@@ -1096,7 +1096,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "What is SyriCalm®?",
           paragraphs: [
-            "SyriCalm® is a research-anchored active based on extracts from reed (*Phragmites Communis*) and the mushroom *Poria Cocos*. In the Roots range it is used to give a soothing, pleasant feel on scalp and skin — within the frame of cosmetic care.",
+            "SyriCalm® is a research-based active ingredient made from extracts from reed (*Phragmites Communis*) and the mushroom *Poria Cocos*. In the Roots range it is used to give a soothing, pleasant feel on scalp and skin — within the limits of cosmetic care.",
             "You will find it in [shampoo](/produkter/shampoo), [conditioner](/produkter/conditioner) and [body wash](/produkter/body-wash). The idea is a common thread through the whole routine.",
           ],
         },
@@ -1134,7 +1134,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Is SyriCalm® a medicine?",
           answer:
-            "No. It is a cosmetic active in hair and skin care. Roots products are not intended to diagnose, treat or cure disease.",
+            "No. It is a cosmetic active ingredient in hair and skin care. Roots products are not intended to diagnose, treat or cure disease.",
         },
         {
           question: "Is SyriCalm® in all Roots products?",
@@ -1238,10 +1238,10 @@ export const guideDefinitions: GuideDefinition[] = [
           ],
         },
         {
-          heading: "Set vs single product",
+          heading: "Pack or single product",
           paragraphs: [
-            "Many who shop via club choose the [Premium pack](/produkter/paket) to get the same language through the whole shower. Current prices are always on the product page — we do not lock campaign prices in this guide.",
-            "Choose amount by hair length and density, and concentrate conditioner on the lengths where it often helps most. A short leave-on time while you wash your body can be enough to make the step easy to fit into everyday life.",
+            "Many people who buy through their club choose the [Premium pack](/produkter/paket) to get the same feel throughout the shower. Current prices are always on the product page — we do not lock campaign prices in this guide.",
+            "Choose amount by hair length and density, and concentrate conditioner on the lengths where it often helps most. Leaving it in briefly while you wash your body can be enough to make the step easy to fit into everyday life.",
           ],
         },
         {
@@ -1256,12 +1256,12 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Does Beta Vulgaris make hair grow faster?",
           answer:
-            "No, that is not how we communicate the ingredient. Focus is on moisture, softness and manageability in a cosmetic sense.",
+            "No, that is not a claim we make for the ingredient. Focus is on moisture, softness and manageability in a cosmetic sense.",
         },
         {
           question: "Can I use the conditioner without shampoo?",
           answer:
-            "Conditioner is formulated as a complement after washing. Some use small amounts as leave-in on the lengths — feel out what suits your hair.",
+            "Conditioner is formulated as a complement after washing. Some use small amounts as leave-in on the lengths — see what suits your hair.",
         },
       ],
       cta: { href: "/produkter/conditioner", label: "See Roots Conditioner" },
@@ -1363,7 +1363,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "When cosmetics are not enough",
           paragraphs: [
-            "If you have strong redness, sores, patchy hair loss or issues that do not ease — contact healthcare or a skin therapist. Roots products are cosmetic and do not replace medical assessment.",
+            "If you have strong redness, sores, patchy hair loss or issues that do not ease — contact a healthcare professional or a skin therapist. Roots products are cosmetic and do not replace medical assessment.",
             "Prefer to understand the products first? Start at [Products](/produkter) or [Natural hair care in the Nordics](/guider/naturlig-harvard-norden).",
           ],
         },
@@ -1380,12 +1380,12 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           question: "Can shampoo cure dandruff?",
           answer:
-            "We do not promise medical results. For persistent dandruff, consult a pharmacy or healthcare — cosmetic care can feel gentle but is not treatment.",
+            "We do not promise medical results. For persistent dandruff, consult a pharmacist or healthcare professional — cosmetic care can feel gentle but is not treatment.",
         },
         {
           question: "How often should I wash my scalp?",
           answer:
-            "It varies with hair type, training and climate. Many who train often wash more often — then milder surfactants become especially important.",
+            "It varies with hair type, training and climate. People who train a lot often wash more often, which makes mild surfactants especially important.",
         },
       ],
       cta: { href: "/produkter", label: "Explore the products" },
@@ -1431,7 +1431,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "Så testar du i praktiken",
           paragraphs: [
-            "Ge en ny rutin ett par veckor. Anpassa mängd efter hårets längd. Skölj ordentligt. Notera känslan dag 1 och dag 14 — inte bara lodret i duschen.",
+            "Ge en ny rutin ett par veckor. Anpassa mängd efter hårets längd. Skölj ordentligt. Notera känslan dag 1 och dag 14 — inte bara löddret i duschen.",
             "Handla via din förenings shop eller läs mer på [Produkter](/produkter). Aktuellt pris syns på produktsidan.",
           ],
         },
@@ -1474,13 +1474,13 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Sugar-based surfactants",
           paragraphs: [
             "In [Roots Schampoo](/produkter/shampoo) sugar-based and other mild surfactants are used among other things to lift dirt and oil without the feel becoming “scrubbed”. The goal is clean, light hair and a scalp that gets to rest.",
-            "Together with [SyriCalm®](/guider/syricalm) the whole becomes: cleansing + pleasant feel.",
+            "Together with [SyriCalm®](/guider/syricalm) the result is cleansing plus a pleasant feel.",
           ],
         },
         {
-          heading: "Who benefits most from low-sulphate?",
+          heading: "Who benefits most from a low-sulphate shampoo?",
           paragraphs: [
-            "You who wash often after training, you who find ordinary shampoos leave hair squeaky, and you who want a more restrained everyday routine. It does not replace specialist shampoo prescribed by healthcare.",
+            "People who wash often after training, people who find that ordinary shampoos leave their hair static, and anyone who wants a more restrained everyday routine. It does not replace specialist shampoo prescribed by a healthcare professional.",
             "You can pair it with [conditioner](/produkter/conditioner) for the lengths — see [MultiMoist / moisture](/guider/multimoist).",
           ],
         },
@@ -1611,7 +1611,7 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "How you choose in the range",
           paragraphs: [
-            "Start with [shampoo](/produkter/shampoo) and [conditioner](/produkter/conditioner), add [body wash](/produkter/body-wash) if you want the same language on the skin, or take the [Premium pack](/produkter/paket). Prices are updated on the product pages.",
+            "Start with [shampoo](/produkter/shampoo) and [conditioner](/produkter/conditioner), add [body wash](/produkter/body-wash) if you want the same feel on your skin, or take the [Premium pack](/produkter/paket). Prices are updated on the product pages.",
             "Curious about the ingredients? Continue to [MultiMoist / Beta Vulgaris](/guider/multimoist).",
           ],
         },
@@ -1619,21 +1619,21 @@ export const guideDefinitions: GuideDefinition[] = [
           heading: "Transparency before trends",
           paragraphs: [
             "Good hair-care communication makes it easier to make a considered choice. That is why Roots describes ingredients and product experience with cosmetic words like cleansing, moisture and comfort, instead of borrowing medical claims. It is also more consistent with how a product is actually used day to day.",
-            "When you choose a product you can start from your routine, not a label. [Shampoo](/produkter/shampoo) fits the wash step, [conditioner](/produkter/conditioner) complements the lengths and [body wash](/produkter/body-wash) belongs in the body shower. If you want to support a team at the same time, you get that link via the club's shop.",
-            "Nordic feel for us also means restraint: clear choices, few exaggerations and products that are easy to use after everyday life, work and training. Always read the product information if you want to know exactly what is in the routine you choose. See current prices on the product page when you want to compare options.",
+            "When you choose a product you can start from your routine, not a label. [Shampoo](/produkter/shampoo) fits the wash step, [conditioner](/produkter/conditioner) complements the lengths and [body wash](/produkter/body-wash) is for washing your body. If you want to support a team at the same time, you can do so through the club's shop.",
+            "Nordic feel for us also means restraint: clear choices, few exaggerations and products that are easy to use after a normal day, work and training. Always read the product information if you want to know exactly what is in the routine you choose. See current prices on the product page when you want to compare options.",
           ],
         },
       ],
       faqs: [
         {
-          question: "Is Roots organically certified?",
+          question: "Is Roots certified organic?",
           answer:
             "We communicate formula and feel based on our chosen ingredients. For certification questions — contact us and we will point you to current product documentation.",
         },
         {
           question: "Do the products suit children?",
           answer:
-            "The range is developed as everyday care for people who train and shower often. For sensitive skin or uncertainty: follow labelling and ask a pharmacy if needed.",
+            "The range is developed as everyday care for people who train and shower often. For sensitive skin or uncertainty: follow labelling and ask a pharmacist if needed.",
         },
       ],
       cta: { href: "/om-oss", label: "About Roots" },
@@ -1739,14 +1739,14 @@ export const guideDefinitions: GuideDefinition[] = [
         {
           heading: "The link to the team",
           paragraphs: [
-            "When the whole team talks the same routine, selling becomes more natural — especially in [football](/guider/for-fotbollslag) and [ice hockey](/guider/for-ishockeylag). You share your [personal shop](/guider/personlig-shop), the team gets its share, and the product is used for real.",
+            "When the whole team shares the same routine, selling becomes more natural — especially in [football](/guider/for-fotbollslag) and [ice hockey](/guider/for-ishockeylag). You share your [personal shop](/guider/personlig-shop), the team gets its share, and the product is used for real.",
             "Get started with [How it works](/sa-har-gar-det-till) or [book a demo](/kontakt?intent=demo).",
           ],
         },
         {
           heading: "Make the routine possible even on tired days",
           paragraphs: [
-            "After a late training session it is rarely the right time for an advanced ritual. Instead pack your bag with what you use and decide a simple order that works in the hall shower. The most important thing is that you leave training clean and comfortable, without over-treating hair or skin.",
+            "After a late training session it is rarely the right time for an advanced ritual. Instead pack your bag with what you use and decide a simple order that works in the sports hall shower. The most important thing is that you leave training clean and comfortable, without over-treating hair or skin.",
             "On rest days the same products can still be part of everyday life, but the need may look different. Adapt amount and frequency to your training, hair and skin. For a coherent routine, explore [Roots products](/produkter) or the [Premium pack](/produkter/paket).",
           ],
         },
@@ -1758,9 +1758,9 @@ export const guideDefinitions: GuideDefinition[] = [
             "No. Adapt to hair length and feel. Short hair often needs less; long or coloured hair more.",
         },
         {
-          question: "Can I keep the products in the bag for the hall?",
+          question: "Can I take the products in my training bag?",
           answer:
-            "Yes, the 250 ml format is practical in a training bag. Mind hall rules around glass/plastic in the shower.",
+            "Yes, the 250 ml format is practical in a training bag. Check the venue's rules about glass/plastic in the shower.",
         },
         {
           question: "Does body wash replace face wash?",

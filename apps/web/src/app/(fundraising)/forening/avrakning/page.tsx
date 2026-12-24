@@ -71,6 +71,10 @@ function payoutVariant(status: string): "success" | "warning" | "secondary" {
   return status === "INVOICED" ? "warning" : "secondary";
 }
 
+const endedEarly = (camp: { phase: CampaignPhase; endDate: string }) =>
+  (camp.phase === "ENDED" || camp.phase === "SETTLED") &&
+  camp.endDate > new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+
 function phaseVariant(phase: CampaignPhase): "default" | "secondary" | "success" | "warning" {
   switch (phase) {
     case "SETTLED":
@@ -327,7 +331,22 @@ export default function SettlementPage() {
                       <Badge variant={phaseVariant(camp.phase)}>{phases[camp.phase]}</Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {tFill(t.endDateLabel, { date: camp.endDate })} ·{" "}
+                      {/* Avslutad i förtid: det planerade slutdatumet gäller inte längre. */}
+                      {!endedEarly(camp) && (
+                        <>
+                          {tFill(t.endDateLabel, {
+                            date:
+                              locale === "en"
+                                ? new Date(`${camp.endDate}T12:00:00`).toLocaleDateString("en-GB", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })
+                                : camp.endDate,
+                          })}{" "}
+                          ·{" "}
+                        </>
+                      )}
                       {tFill(x.campaignSums, {
                         sales: formatKrExact(camp.totals.salesOre, locale),
                         share: formatKrExact(camp.totals.clubShareOre, locale),

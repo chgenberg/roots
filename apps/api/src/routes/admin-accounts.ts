@@ -121,9 +121,8 @@ function publicAccount(account: AdminAccount, actorId: string) {
 async function deliverInvite(params: {
   invite: AdminInvite;
   inviterName: string;
-  locale: UiLocale;
 }): Promise<boolean> {
-  const { invite, inviterName, locale } = params;
+  const { invite, inviterName } = params;
   try {
     const result = await getEmailSender().sendEmail({
       to: invite.account.email,
@@ -132,7 +131,7 @@ async function deliverInvite(params: {
         inviterName,
         inviteUrl: invite.inviteUrl,
         expiresAt: invite.expiresAt,
-        locale,
+        locale: invite.locale,
       }),
     });
     const sent = isRealEmailSend(result);
@@ -193,7 +192,7 @@ adminAccounts.post("/accounts/invite", async (c) => {
     return errorResponse(c, err, locale, "couldNotSave");
   }
 
-  const emailSent = await deliverInvite({ invite, inviterName: guard.actorName, locale });
+  const emailSent = await deliverInvite({ invite, inviterName: guard.actorName });
   void auditLog({
     userId: guard.actorId,
     action: "admin.account.invited",
@@ -256,7 +255,7 @@ adminAccounts.post("/accounts/:id/invite", async (c) => {
     }
   }
 
-  const emailSent = await deliverInvite({ invite, inviterName: guard.actorName, locale });
+  const emailSent = await deliverInvite({ invite, inviterName: guard.actorName });
   void auditLog({
     userId: guard.actorId,
     action: invite.revived ? "admin.account.reenabled" : "admin.account.invite_resent",

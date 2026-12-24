@@ -1,4 +1,6 @@
+import { shortTitle } from "./short-title";
 import { appendLesson, stampBlocks } from "./briefing-blocks";
+import type { UiLocale } from "../ui-locale";
 import {
   actionAllowedForDesk,
   defaultGateFor,
@@ -12,6 +14,8 @@ import {
   followUpForText,
   greetingForDesk,
   intakeFallback,
+  isSeedBlurbEn,
+  localizeDesk,
   looksLikeAutomation,
   looksLikeOpenJob,
   looksLikeTraining,
@@ -55,7 +59,8 @@ export async function createDraftRule(
   desk: { id: string; key: string; name: string },
   userId: string,
   text: string,
-  hint?: DeskBrainDraft
+  hint?: DeskBrainDraft,
+  locale: UiLocale = "sv"
 ): Promise<RuleRow> {
   if (
     hint &&
@@ -67,18 +72,18 @@ export async function createDraftRule(
       ? hint.action
       : "card.open";
     return createRule({
-      title: hint.title.slice(0, 80),
+      title: shortTitle(hint.title),
       trigger: hint.trigger,
       action,
       gate: defaultGateFor(action),
       createdBy: userId,
       deskId: home.id,
       actionJson: JSON.stringify(
-        action === "card.open" ? { title: hint.title.slice(0, 80) } : {}
+        action === "card.open" ? { title: shortTitle(hint.title) } : {}
       ),
     });
   }
-  const draft = draftRuleFromText(text);
+  const draft = draftRuleFromText(text, locale);
   let action = isConductorAction(draft.action) ? draft.action : "card.open";
   const home = await deskForAction(desk, action);
   if (!actionAllowedForDesk(home.key, home.name, action)) action = "card.open";
@@ -103,7 +108,14 @@ async function persistBrain(
   rewriteReady = false
 ): Promise<void> {
   const data: { blurb?: string; briefing?: string } = {};
-  if (brain.blurb && brain.blurb !== desk.blurb) data.blurb = brain.blurb;
+  // Den engelska visningen av såddraden sparas inte över den svenska.
+  if (
+    brain.blurb &&
+    brain.blurb !== desk.blurb &&
+    !isSeedBlurbEn(desk.key, brain.blurb)
+  ) {
+    data.blurb = brain.blurb;
+  }
   if (brain.briefing && brain.briefing !== desk.briefing) {
     const clobber =
       briefingIsReady(desk.briefing) &&
@@ -120,11 +132,15 @@ export async function ingestDeskChat(args: {
   userId: string;
   text?: string;
   greet?: boolean;
+  locale?: UiLocale;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
+  const locale = args.locale ?? "sv";
+  const en = locale === "en";
   const text = args.text?.trim().slice(0, 400) ?? "";
   const desk = await getDesk(args.deskId);
   if (!desk) return { status: 404, body: { error: "NOT_FOUND" } };
 
+  const shown = localizeDesk(desk, locale);
   const rules = await listRulesForDesk(desk.id);
   const waiting = rules.filter((r) => !r.approvedAt).length;
   const on = rules.filter((r) => r.enabled && r.approvedAt).length;
@@ -134,7 +150,8 @@ export async function ingestDeskChat(args: {
       return { status: 200, body: { ok: true, message: null, rule: null } };
     }
     const reply = greetingForDesk({
-      name: desk.name,
+      locale,
+      name: shown.name,
       on,
       waiting,
       titles: rules.map((r) => r.title),
@@ -159,12 +176,13 @@ export async function ingestDeskChat(args: {
 
   if (deskBrainEnabled()) {
     const prior = await listRecentDeskMessages(desk.id, 10);
-    const training = looksLikeTraining(text) || briefingNeedsIntake(desk.briefing);
+    const training =
+      looksLikeTraining(text, locale) || briefingNeedsIntake(desk.briefing);
     const brain = await thinkDeskTurn({
       desk: {
-        name: desk.name,
+        name: shown.name,
         key: desk.key,
-        blurb: desk.blurb,
+        blurb: shown.blurb,
         briefing: desk.briefing,
       },
       text,
@@ -177,14 +195,16 @@ export async function ingestDeskChat(args: {
         approved: Boolean(r.approvedAt),
       })),
       mode: training ? "train" : "task",
+      locale,
     });
     if (brain) {
       await persistBrain(desk, brain, training);
-      const guarded = guardDrafts(brain.drafts);
+      const guarded = guardDrafts(brain.drafts, locale);
       const usable = brain.ready && guarded.ok ? brain.drafts : [];
       let reply = brain.reply;
       if (brain.ready && !guarded.ok) {
-        reply = `${brain.reply}\n\nJag lade inget utkast. ${guarded.reason}`.slice(
+        const none = en ? "I did not add a draft." : "Jag lade inget utkast.";
+        reply = `${brain.reply}\n\n${none} ${guarded.reason}`.slice(
           0,
           1600
         );
@@ -206,7 +226,7 @@ export async function ingestDeskChat(args: {
       });
       let firstRule: RuleRow | null = null;
       for (const draft of usable) {
-        const rule = await createDraftRule(desk, args.userId, draft.title, draft);
+        const rule = await createDraftRule(desk, args.userId, draft.title, draft, locale);
         firstRule ??= rule;
       }
       const message = await insertMessage({
@@ -219,7 +239,7 @@ export async function ingestDeskChat(args: {
     }
   }
 
-  if (looksLikeTraining(text)) {
+  if (looksLikeTraining(text, locale)) {
     const briefing =
       openBriefingStub(text, desk.briefing) ??
       stampBlocks({
@@ -229,8 +249,10 @@ export async function ingestDeskChat(args: {
       });
     await updateDesk(desk.id, { briefing });
     const reply = briefingNeedsIntake(briefing)
-      ? intakeFallback(desk.name, text, desk)
-      : `Jag har antecknat det. Jag är ${desk.name}. Säg när något ska hända så lägger jag ett utkast.`;
+      ? intakeFallback(shown.name, text, desk, locale)
+      : en
+        ? `I have noted that. I am ${shown.name}. Tell me when something should happen and I will add a draft.`
+        : `Jag har antecknat det. Jag är ${desk.name}. Säg när något ska hända så lägger jag ett utkast.`;
     const message = await insertMessage({
       deskId: desk.id,
       thread: "desk",
@@ -240,8 +262,8 @@ export async function ingestDeskChat(args: {
     return { status: 200, body: { ok: true, message, rule: null } };
   }
 
-  const follow = followUpForText(text);
-  if (follow && !looksLikeAutomation(text)) {
+  const follow = followUpForText(text, locale);
+  if (follow && !looksLikeAutomation(text, locale)) {
     const message = await insertMessage({
       deskId: desk.id,
       thread: "desk",
@@ -251,10 +273,10 @@ export async function ingestDeskChat(args: {
     return { status: 200, body: { ok: true, message, rule: null } };
   }
 
-  if (looksLikeAutomation(text) || /när /.test(text.toLowerCase())) {
-    const blocked = guardDrafts([{ title: text }]);
+  if (looksLikeAutomation(text, locale) || /när /.test(text.toLowerCase())) {
+    const blocked = guardDrafts([{ title: text }], locale);
     if (!blocked.ok) {
-      const reply = `Jag kan inte ta det. ${blocked.reason}`;
+      const reply = `${en ? "I cannot take that on." : "Jag kan inte ta det."} ${blocked.reason}`;
       const message = await insertMessage({
         deskId: desk.id,
         thread: "desk",
@@ -270,12 +292,19 @@ export async function ingestDeskChat(args: {
       });
       return { status: 200, body: { ok: true, message, rule: null } };
     }
-    const rule = await createDraftRule(desk, args.userId, text);
+    const rule = await createDraftRule(
+      desk,
+      args.userId,
+      text,
+      undefined,
+      locale
+    );
     const action = isConductorAction(rule.action) ? rule.action : "card.open";
     const trigger = isConductorEvent(rule.trigger)
       ? rule.trigger
       : "order.created";
     const reply = replyForDraft({
+      locale,
       title: rule.title,
       trigger,
       action,
@@ -289,10 +318,12 @@ export async function ingestDeskChat(args: {
     return { status: 200, body: { ok: true, message, rule } };
   }
 
-  if (looksLikeOpenJob(text) || briefingNeedsIntake(desk.briefing)) {
+  if (looksLikeOpenJob(text, locale) || briefingNeedsIntake(desk.briefing)) {
     const reply = briefingNeedsIntake(desk.briefing)
-      ? `${desk.name} här. Jag har antecknat. Just nu når jag inte tanken — svara igen om en stund, eller fyll i det som saknas.`
-      : intakeFallback(desk.name, text, desk);
+      ? en
+        ? `${shown.name} here. I have noted that. I cannot think it through right now. Reply again in a while, or fill in what is missing.`
+        : `${desk.name} här. Jag har antecknat. Just nu når jag inte tanken — svara igen om en stund, eller fyll i det som saknas.`
+      : intakeFallback(shown.name, text, desk, locale);
     const stub = openBriefingStub(text, desk.briefing);
     if (stub) await updateDesk(desk.id, { briefing: stub });
     const message = await insertMessage({
@@ -312,8 +343,10 @@ export async function ingestDeskChat(args: {
   }
 
   const reply = briefingIsReady(desk.briefing)
-    ? `Jag har det jag behöver. Säg “när …” så lägger jag ett utkast till höger.`
-    : intakeFallback(desk.name, text, desk);
+    ? en
+      ? `I have what I need. Say “when …” and I will add a draft under the tasks.`
+      : `Jag har det jag behöver. Säg “när …” så lägger jag ett utkast under uppgifterna.`
+    : intakeFallback(shown.name, text, desk, locale);
   const message = await insertMessage({
     deskId: desk.id,
     thread: "desk",

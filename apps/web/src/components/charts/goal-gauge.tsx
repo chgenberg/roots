@@ -67,7 +67,7 @@ export function GoalGauge({
           className="fill-foreground"
           style={{ fontSize: 26, fontWeight: 800 }}
         >
-          {pctLabel}%
+          {goalOre > 0 ? `${pctLabel}%` : "–"}
         </text>
         <text
           x="100"
@@ -76,7 +76,7 @@ export function GoalGauge({
           className="fill-muted-foreground"
           style={{ fontSize: 9 }}
         >
-          {t.ofGoal}
+          {goalOre > 0 ? t.ofGoal : null}
         </text>
       </svg>
       <div className="mt-1 text-center">

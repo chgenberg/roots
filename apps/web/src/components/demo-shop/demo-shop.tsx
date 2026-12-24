@@ -475,7 +475,9 @@ function PhonePreview({
                     muted && "text-[#9A8D78]"
                   )}
                 >
-                  {tFill(t.shopSupport, { club })}
+                  {club === t.previewFallbackClub
+                    ? t.shopSupportFallback
+                    : tFill(t.shopSupport, { club })}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-[#7F715B]">
                   {team ? tFill(t.shopSellerLine, { team }) : t.shopShareLine}

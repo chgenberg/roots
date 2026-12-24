@@ -9,6 +9,7 @@ import { judgePayment, type OrderForReconcile, type ReconcileVerdict } from "./j
 export {
   isReconciled,
   judgePayment,
+  localizeReconcileNote,
   needsAcknowledgement,
   type ReconcileStatus,
   type ReconcileVerdict,

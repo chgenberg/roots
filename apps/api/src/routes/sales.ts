@@ -29,6 +29,7 @@ import { requireSession } from "../lib/http-session";
 import { auditLog, requestContext } from "../lib/audit";
 import { childLogger } from "../lib/logger";
 import { goodsSumSql } from "../lib/order-money";
+import { localizeDemoCampaignName } from "../lib/demo-i18n";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { brandErrorKey, hasBrand, parseBrandInput, saveOrgBrand } from "../lib/club-brand";
 
@@ -266,6 +267,7 @@ sales.get("/calendar", async (c) => {
     return c.json({
       campaigns: rows.map((r) => ({
         ...r,
+        name: localizeDemoCampaignName(locale, r.name),
         totalSalesOre: salesMap.get(r.id)?.total ?? 0,
         orderCount: salesMap.get(r.id)?.orders ?? 0,
       })),

@@ -21,6 +21,7 @@ import { isReviewerEmail, resolveCanonicalSiteUrl } from "@roots/contracts";
 import { db } from "@roots/db";
 import { users } from "@roots/db/schema";
 import { withLocalePath } from "./email/templates";
+import { mailLocale } from "./mail-locale";
 import { mfaRequiredForRole } from "./mfa";
 import { issuePasswordResetToken } from "./password-reset-tokens";
 import { isDemoEmail } from "./session";
@@ -78,6 +79,8 @@ export interface AdminInvite {
   account: AdminAccount;
   inviteUrl: string;
   expiresAt: Date;
+  /** Språket i länken, och därmed i mejlet: kontots eget, annars den som bjuder in. */
+  locale: UiLocale;
 }
 
 type AdminRow = {
@@ -212,19 +215,22 @@ export async function createInternalAdminInvite(input: {
       role: "INTERNAL_ADMIN",
       orgId: null,
       contactName: name,
+      locale: input.locale ?? null,
     })
     .onConflictDoNothing({ target: users.email })
     .returning(adminColumns);
   if (!created) throw new AdminAccountError("account_exists");
 
+  const locale = mailLocale(input.locale);
   return {
     account: toAccount(created),
     expiresAt,
+    locale,
     inviteUrl: buildInviteUrl({
       userId: created.id,
       placeholder,
       ttlSeconds: input.ttlSeconds,
-      locale: input.locale ?? "sv",
+      locale,
       siteUrl: input.siteUrl,
     }),
   };
@@ -253,6 +259,7 @@ export async function reissueInternalAdminInvite(input: {
       .select({
         ...adminColumns,
         role: users.role,
+        locale: users.locale,
         scheduledDeletionAt: users.scheduledDeletionAt,
       })
       .from(users)
@@ -293,15 +300,17 @@ export async function reissueInternalAdminInvite(input: {
       .where(eq(users.id, row.id))
       .returning(adminColumns);
 
+    const locale = mailLocale(row.locale, input.locale);
     return {
       account: toAccount(updated),
       expiresAt,
+      locale,
       revived: status === "disabled",
       inviteUrl: buildInviteUrl({
         userId: row.id,
         placeholder,
         ttlSeconds: input.ttlSeconds,
-        locale: input.locale ?? "sv",
+        locale,
         siteUrl: input.siteUrl,
       }),
     };

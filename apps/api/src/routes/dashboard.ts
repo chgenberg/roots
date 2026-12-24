@@ -36,7 +36,7 @@ import { goodsSumSql } from "../lib/order-money";
 import { listedOrderSql } from "../lib/order-visibility";
 import { packagesByTeam } from "../lib/packages-by-team";
 import { sellerAccountClosed } from "../lib/seller-account";
-import { beginPayoutAdjustment } from "../lib/settlement/compute";
+import { beginPayoutAdjustment, teamShareSumSql } from "../lib/settlement/compute";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
 import { auditLog, requestContext } from "../lib/audit";
 import {
@@ -51,6 +51,7 @@ import {
   guardianAddressChangeRateLimit,
   guardianApprovalResendRateLimit,
 } from "../lib/rate-limit";
+import { localizeStored } from "../lib/stored-text";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import { localizedProductName } from "../lib/product-i18n";
 import {
@@ -375,6 +376,7 @@ dashboard.get("/association", async (c) => {
         .where(eq(teams.orgId, orgId))
     ).filter((s) => !guardianDeclined(s) && !deletedWithoutOrders(s, s.hasOrders)).map(({ userRole, guardianEmail, guardianConsentAt, scheduledDeletionAt, deletedAt, status, hasOrders: _hasOrders, ...s }) => ({
       ...s,
+      displayName: localizeStored(locale, s.displayName),
       accountClosed: sellerAccountClosed({ status, deletedAt, scheduledDeletionAt }),
       guardianApproval: guardianApprovalState({
         role: userRole,
@@ -653,6 +655,7 @@ dashboard.get("/team/:teamId", async (c) => {
       .select({
         sellerId: customerOrders.sellerId,
         total: goodsSumSql,
+        teamShare: teamShareSumSql,
         count: sql<number>`COUNT(*)`,
       })
       .from(customerOrders)
@@ -696,7 +699,8 @@ dashboard.get("/team/:teamId", async (c) => {
       .limit(1);
 
     const marginPercent = LOCKED_MARGIN_PERCENT;
-    const teamEarningsOre = Math.round(totalSales * (marginPercent / 100));
+    // Avrundat per order, så att lagets siffra är densamma som avräkningens.
+    const teamEarningsOre = salesBySeller.reduce((s, r) => s + Number(r.teamShare), 0);
     // Delmålen gäller laget. Utan eget mål räknas inget "halvvägs" mot hela
     // föreningens.
     const teamGoal = campaign ? await teamGoalFor(teamId, campaign.id) : null;
@@ -743,7 +747,7 @@ dashboard.get("/team/:teamId", async (c) => {
         const sellerSalesOre = Number(sales?.total || 0);
         return {
           id: s.id,
-          displayName: s.displayName,
+          displayName: localizeStored(locale, s.displayName),
           shopSlug: s.shopSlug,
           totalSalesOre: sellerSalesOre,
           orderCount: Number(sales?.count || 0),
@@ -1534,7 +1538,7 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
         shippedAt: order.shippedAt,
         deliveredAt: order.deliveredAt,
         cancelledAt: order.cancelledAt,
-        cancelReason: order.cancelReason,
+        cancelReason: localizeStored(locale, order.cancelReason),
         refundedOre: order.refundedOre,
         refundedShippingOre: order.refundedShippingOre,
         refundedAt: order.refundedAt,
@@ -1618,7 +1622,7 @@ dashboard.get("/seller/orders/:orderId", async (c) => {
         id: r.id,
         amountOre: r.amountOre,
         shippingOre: r.shippingOre,
-        reason: isInternalAdmin ? r.reason : null,
+        reason: isInternalAdmin ? localizeStored(locale, r.reason) : null,
         createdAt: r.createdAt,
       })),
       unfinishedRefund: unfinishedRefund ?? null,
@@ -1951,7 +1955,7 @@ dashboard.post("/orders/:orderId/cancel", async (c) => {
           id: order.id,
           status: order.status,
           cancelledAt: order.cancelledAt,
-          cancelReason: order.cancelReason,
+          cancelReason: localizeStored(locale, order.cancelReason),
         },
       });
     }
@@ -2104,7 +2108,7 @@ dashboard.post("/orders/:orderId/cancel", async (c) => {
         id: updated.id,
         status: updated.status,
         cancelledAt: updated.cancelledAt,
-        cancelReason: updated.cancelReason,
+        cancelReason: localizeStored(locale, updated.cancelReason),
       },
       payout: payoutAdjustment,
     });
@@ -2365,7 +2369,7 @@ dashboard.get("/team/:teamId/stats", async (c) => {
       weekday,
       breakdown: bySeller.map((s) => ({
         id: s.id,
-        name: s.name,
+        name: localizeStored(locale, s.name),
         salesOre: Number(s.salesOre),
         orders: Number(s.orders),
       })),

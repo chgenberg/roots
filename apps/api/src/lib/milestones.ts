@@ -34,7 +34,7 @@ const GRADE_LABELS: Record<SellerGrade, Record<UiLocale, string>> = {
   gold: { sv: "Guld", en: "Gold" },
   silver: { sv: "Silver", en: "Silver" },
   bronze: { sv: "Brons", en: "Bronze" },
-  starter: { sv: "Starter", en: "Starter" },
+  starter: { sv: "Nybörjare", en: "Starter" },
 };
 
 const MILESTONE_COPY: Record<
@@ -57,8 +57,8 @@ const MILESTONE_COPY: Record<
       description: "Fantastiskt! Du har sålt 5 paket.",
     },
     en: {
-      label: "5 packages sold",
-      description: "Fantastic! You have sold 5 packages.",
+      label: "5 packs sold",
+      description: "Fantastic! You have sold 5 packs.",
     },
   },
   "10_packages": {
@@ -67,8 +67,8 @@ const MILESTONE_COPY: Record<
       description: "Dubbla siffror! 10 paket sålda.",
     },
     en: {
-      label: "10 packages sold",
-      description: "Double digits! 10 packages sold.",
+      label: "10 packs sold",
+      description: "Double digits! 10 packs sold.",
     },
   },
   "5000_sek": {
@@ -97,8 +97,8 @@ const MILESTONE_COPY: Record<
       description: "Imponerande! 25 paket sålda.",
     },
     en: {
-      label: "25 packages sold",
-      description: "Impressive! 25 packages sold.",
+      label: "25 packs sold",
+      description: "Impressive! 25 packs sold.",
     },
   },
   "10000_sek": {
@@ -117,8 +117,8 @@ const MILESTONE_COPY: Record<
       description: "50 paket! Ni är en riktig säljmaskin!",
     },
     en: {
-      label: "50 packages sold",
-      description: "50 packages! You are a real sales machine!",
+      label: "50 packs sold",
+      description: "50 packs! You are a real sales machine!",
     },
   },
   goal_reached: {
@@ -162,7 +162,7 @@ function localizeMilestone(def: MilestoneDef, locale: UiLocale): Milestone {
 }
 
 function formatPackagesLeft(n: number, locale: UiLocale): string {
-  if (locale === "en") return `${n} ${n === 1 ? "package" : "packages"} left`;
+  if (locale === "en") return `${n} ${n === 1 ? "pack" : "packs"} left`;
   return `${n} paket kvar`;
 }
 

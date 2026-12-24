@@ -9,10 +9,15 @@ import {
   SITE_EVENTS,
   type DeskRoleKey,
 } from "@/lib/orchestrator/desk-map";
+import { useLocale } from "@/i18n/locale-context";
+import { agentDesks } from "@/i18n/dictionaries/agent-desks";
 
 const STEP_MS = 1700;
 
 export function AdminDeskMap() {
+  const { locale } = useLocale();
+  const t = agentDesks[locale];
+  const en = locale === "en";
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [picked, setPicked] = useState<DeskRoleKey | null>(null);
@@ -34,14 +39,13 @@ export function AdminDeskMap() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              Förklaring
+              {t.explainer}
             </p>
             <h2 className="mt-2 text-2xl font-semibold leading-tight sm:text-3xl">
-              Så jobbar de anställda
+              {t.explainerTitle}
             </h2>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              Fem bord. Varje anställd vaktar en del av Roots. Bilden visar
-              stegen i tur och ordning, inte vad som händer just nu.
+              {t.explainerIntro}
             </p>
           </div>
           <button
@@ -54,7 +58,7 @@ export function AdminDeskMap() {
             ) : (
               <Play className="size-4" />
             )}
-            {playing ? "Pausa" : "Spela"}
+            {playing ? t.pause : t.play}
           </button>
         </div>
 
@@ -74,13 +78,13 @@ export function AdminDeskMap() {
                     : "border border-border text-muted-foreground"
                 }`}
               >
-                {s.title}
+                {en ? s.titleEn : s.title}
               </button>
             </li>
           ))}
         </ol>
 
-        <p className="text-sm text-muted-foreground">{current.note}</p>
+        <p className="text-sm text-muted-foreground">{en ? current.noteEn : current.note}</p>
 
         <div className="grid gap-3 sm:grid-cols-5">
           {DESK_ROLES.map((role) => (
@@ -96,9 +100,15 @@ export function AdminDeskMap() {
                   : "border-border"
               }`}
             >
-              <p className="text-sm font-medium">{role.name}</p>
+              <p className="text-sm font-medium">{en ? role.nameEn : role.name}</p>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                {focus?.key === role.key ? role.does : role.watches}
+                {focus?.key === role.key
+                  ? en
+                    ? role.doesEn
+                    : role.does
+                  : en
+                    ? role.watchesEn
+                    : role.watches}
               </p>
             </button>
           ))}
@@ -106,11 +116,12 @@ export function AdminDeskMap() {
 
         <div className="flex flex-wrap gap-4 text-[12px] text-muted-foreground">
           <p>
-            Händelser:{" "}
-            {SITE_EVENTS.map((e) => e.label).join(" · ")}
+            {t.events}{" "}
+            {SITE_EVENTS.map((e) => (en ? e.labelEn : e.label)).join(" · ")}
           </p>
           <p>
-            Gör: {DESK_ACTIONS.map((a) => a.label).join(" · ")}
+            {t.does}{" "}
+            {DESK_ACTIONS.map((a) => (en ? a.labelEn : a.label)).join(" · ")}
           </p>
         </div>
       </div>

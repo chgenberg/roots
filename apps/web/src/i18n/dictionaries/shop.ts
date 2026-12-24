@@ -100,14 +100,14 @@ export const shop = {
       progressTowardsGoal: "On the way to the goal",
       ordersSoFar: "{count} orders so far",
       orderSoFarOne: "1 order so far",
-      soldSoFar: "{name} has sold {amount}",
+      soldSoFar: "{name} has sold {amount} worth so far",
       firstCustomer: "You can be the first to buy from {name}.",
       quickBuy: "Buy {name} · {price}",
-      quickBuyShare: "About {amount} of every {product} goes to {club}.",
+      quickBuyShare: "About {amount} from each {product} goes to {club}.",
       cartCheckout: "Go to checkout · {amount}",
       cartShare: "About {amount} of what's in your basket goes to {club}.",
       shareOfPrice: "{percent}% of the product price goes to {club}.",
-      otherProducts: "Choose another pack or more",
+      otherProducts: "Choose a different pack, or more than one",
       aboutRoots:
         "Roots is hair care that clubs and teams sell to raise money. You pay securely by card.",
       clubFallback: "the club",
@@ -123,7 +123,7 @@ export const shop = {
       closedNoDelivery:
         "This sale only offers home delivery, and home delivery isn't open yet.",
       closedGuardianPending:
-        "The shop opens once an adult has approved that the seller sells.",
+        "The shop opens once an adult has approved the seller’s account.",
       guardianPendingTitle: "The shop opens soon",
       guardianPendingBody:
         "An adult needs to approve before the seller can take orders.",
@@ -133,10 +133,10 @@ export const shop = {
       addOne: "Add {name}",
       deliveryHeading: "Delivery",
       deliveryBulk:
-        "All orders are collected, and the seller hands over your items after the sales period.",
+        "All orders are delivered together, and the seller hands over your items after the sales period.",
       deliveryDirect: "The products are sent straight to your home.",
       deliveryChoice: "At checkout you choose home delivery or group delivery.",
-      freeShippingOver: " Free shipping when you order for {amount}.",
+      freeShippingOver: " Free shipping when you spend {amount}.",
       productOne: "{count} product",
       productMany: "{count} products",
       checkout: "Go to checkout",
@@ -243,10 +243,10 @@ export const shop = {
       freeOver: "(free from {amount})",
       shippingHome: "Shipping, home delivery",
       shippingFree: "Free shipping",
-      leftToFreeShipping: "Add {amount} more to get free shipping.",
+      leftToFreeShipping: "Spend {amount} more to get free shipping.",
       homeHintFee: "Straight to your door. Shipping {amount}.",
       homeHintFeeFreeOver:
-        "Straight to your door. Shipping {amount}, free shipping when you order for {threshold}.",
+        "Straight to your door. Shipping {amount}, free shipping when you spend {threshold}.",
       homeHintFree: "Straight to your door. Free shipping.",
       noDeliveryAvailable:
         "This sale cannot take orders right now. Contact hej@roots.nu and we will help you.",

@@ -11,7 +11,6 @@ import { formatKrExact } from "@/lib/association-overview";
 import { nothingToPay } from "@/lib/payout-review";
 import { LEGAL_IDENTITY } from "@/lib/legal-identity";
 import { useLocale } from "@/i18n/locale-context";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
 
@@ -95,7 +94,6 @@ export function SettlementStatement({
 }) {
   const { locale } = useLocale();
   const t = associationFinance.statement[locale];
-  const dateLocale = appCommon[locale].dateLocale;
   const { toast } = useToast();
 
   const [statement, setStatement] = useState<Statement | null>(null);
@@ -171,7 +169,9 @@ export function SettlementStatement({
   }
 
   const money = (ore: number) => formatKrExact(ore, locale);
-  const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale);
+  // Perioden och tabellen skriver datum som 2026-12-24. Samma här på båda språken.
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
   const s = statement;
   const refundedOrders = s.orders.filter((order) => order.fullyRefunded).length;
   const notes = [

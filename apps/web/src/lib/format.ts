@@ -19,6 +19,16 @@ export function formatKr(ore: number, locale: "sv" | "en" = "sv"): string {
   return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
 }
 
+/** Ett redan formaterat belopp med valuta: "299 kr" / "SEK 299". */
+export function withCurrency(amount: string | number, locale: "sv" | "en"): string {
+  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
+}
+
+/** Procent: "35 %" / "35%". */
+export function formatPercent(value: string | number, locale: "sv" | "en"): string {
+  return locale === "en" ? `${value}%` : `${value} %`;
+}
+
 /** Öre → "12 300" utan enhet, för när vyn sätter enheten själv. */
 export function formatKrValue(ore: number, locale: "sv" | "en" = "sv"): string {
   return Math.round(ore / 100).toLocaleString(

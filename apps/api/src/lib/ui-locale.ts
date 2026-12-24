@@ -147,7 +147,7 @@ const ERRORS = {
   },
   demoCannotChangePassword: {
     sv: "Demo-konton kan inte byta lösenord. Skapa ett riktigt konto.",
-    en: "Demo accounts cannot change password. Please create a real account.",
+    en: "Demo accounts cannot change passwords. Please create a real account.",
   },
   demoCannotDelete: {
     sv: "Demo-konton kan inte raderas — de saknar persistent data.",
@@ -230,7 +230,7 @@ const ERRORS = {
   // Auth — registration
   registrationRateLimited: {
     sv: "För många registreringar från denna IP. Försök igen senare.",
-    en: "Too many registrations from this IP. Please try again later.",
+    en: "Too many registrations from this IP address. Please try again later.",
   },
   emailAlreadyRegistered: {
     sv: "E-postadressen är redan registrerad.",
@@ -258,11 +258,11 @@ const ERRORS = {
   },
   teamStartsViaClub: {
     sv: "Ett lag eller en klass startar försäljningen via sin förening eller tillsammans med Roots. Be föreningens admin om en inbjudan, eller gör en intresseanmälan så hör vi av oss.",
-    en: "A team or class starts its sale through the club or together with Roots. Ask the club administrator for an invite, or send us a request and we will get in touch.",
+    en: "A team or class starts its sale through the club or together with Roots. Ask the club administrator for an invitation, or register your interest and we will get in touch.",
   },
   useTeamInvite: {
     sv: "För att gå med i en befintlig förening, använd ett team-invite från föreningens admin.",
-    en: "To join an existing club, use a team invite from the club administrator.",
+    en: "To join an existing club, use a team invitation from the club administrator.",
   },
   enterBirthYear: {
     sv: "Ange ditt födelseår.",
@@ -365,7 +365,7 @@ const ERRORS = {
   // Checkout
   checkoutRateLimited: {
     sv: "För många kassa-försök från denna IP. Försök igen om en stund.",
-    en: "Too many checkout attempts from this IP. Please try again in a moment.",
+    en: "Too many checkout attempts from this IP address. Please try again in a moment.",
   },
   requiredFields: {
     sv: "Alla obligatoriska fält krävs.",
@@ -373,7 +373,7 @@ const ERRORS = {
   },
   mustAcceptTerms: {
     sv: "Du måste godkänna köpvillkoren och integritetspolicyn.",
-    en: "You must accept the terms of purchase and the privacy policy.",
+    en: "You must accept the terms of sale and the privacy policy.",
   },
   sellerNotFound: {
     sv: "Säljare hittades inte.",
@@ -512,8 +512,8 @@ const ERRORS = {
   invalidLine: { sv: "Ogiltig rad", en: "Invalid line" },
   invalidProductId: { sv: "Ogiltigt productId", en: "Invalid productId" },
   qtyMustBe1To10000: { sv: "qty måste vara 1–10000", en: "qty must be 1–10000" },
-  associationNotFound: { sv: "Förening hittades inte", en: "Organisation not found" },
-  associationNotFoundThe: { sv: "Föreningen hittades inte", en: "The organisation was not found" },
+  associationNotFound: { sv: "Förening hittades inte", en: "Club not found" },
+  associationNotFoundThe: { sv: "Föreningen hittades inte", en: "The club was not found" },
   unknownProductPrefix: { sv: "Okänd produkt: ", en: "Unknown product: " },
   couldNotCreateQuote: { sv: "Kunde inte skapa offert", en: "Could not create the quote" },
   couldNotFetchStats: { sv: "Kunde inte hämta statistik", en: "Could not fetch statistics" },
@@ -537,8 +537,8 @@ const ERRORS = {
   clubNameLength: { sv: "Klubbnamn måste vara 2–255 tecken.", en: "Club name must be 2–255 characters." },
   invalidLeadSourcePrefix: { sv: "Ogiltig lead-källa. Tillåtna: ", en: "Invalid lead source. Allowed: " },
   potentialScoreRange: { sv: "potentialScore måste vara 0–100.", en: "potentialScore must be 0–100." },
-  invalidOrgNumber: { sv: "Ogiltigt organisationsnummer.", en: "Invalid organisation number." },
-  orgNumberExists: { sv: "Organisationsnumret finns redan.", en: "That organisation number already exists." },
+  invalidOrgNumber: { sv: "Ogiltigt organisationsnummer.", en: "Invalid company registration number." },
+  orgNumberExists: { sv: "Organisationsnumret finns redan.", en: "That company registration number already exists." },
   couldNotCreateLead: { sv: "Kunde inte skapa lead just nu.", en: "Could not create the lead right now." },
   invalidBrandColor: { sv: "Färgerna måste anges som #RRGGBB.", en: "Colours must be given as #RRGGBB." },
   invalidBrandLogo: { sv: "Loggan kunde inte sparas. Hämta den igen från webbplatsen.", en: "The logo could not be saved. Fetch it again from the website." },
@@ -550,9 +550,9 @@ const ERRORS = {
   campaignNotFoundThe: { sv: "Kampanjen hittades inte", en: "The campaign was not found" },
   campaignNotFoundPeriod: { sv: "Kampanjen hittades inte.", en: "The campaign was not found." },
   permissionDeniedForCampaign: { sv: "Behörighet saknas för denna kampanj", en: "Permission denied for this campaign" },
-  campaignMustBeEndedForSettlement: { sv: "Kampanjen måste vara avslutad innan avräkning kan genereras", en: "The campaign must be ended before a payout statement can be created" },
-  settlementFailed: { sv: "Avräkning misslyckades", en: "Could not create the payout statement" },
-  couldNotFetchSettlement: { sv: "Kunde inte hämta avräkning", en: "Could not load the payout statement" },
+  campaignMustBeEndedForSettlement: { sv: "Kampanjen måste vara avslutad innan avräkning kan genereras", en: "The campaign must have ended before the settlement can be created" },
+  settlementFailed: { sv: "Avräkning misslyckades", en: "Could not create the settlement" },
+  couldNotFetchSettlement: { sv: "Kunde inte hämta avräkning", en: "Could not load the settlement" },
   payoutNotFound: { sv: "Utbetalning hittades inte", en: "Payout not found" },
   payoutNotFoundPeriod: { sv: "Utbetalning hittades inte.", en: "Payout not found." },
   payoutCannotInvoiceStatusPrefix: { sv: "Utbetalningen kan inte faktureras i status ", en: "The payout cannot be invoiced in status " },
@@ -591,26 +591,26 @@ const ERRORS = {
   endDateAfterStart: { sv: "Slutdatum måste vara efter startdatum.", en: "End date must be after start date." },
   deliveryDateFormat: { sv: "Leveransdatum måste vara YYYY-MM-DD.", en: "Delivery date must be YYYY-MM-DD." },
   couldNotCreateCampaign: { sv: "Kunde inte skapa kampanj just nu.", en: "Could not create the campaign right now." },
-  couldNotFetchAssociationDetails: { sv: "Kunde inte hämta föreningsuppgifter.", en: "Could not fetch organisation details." },
-  demoCannotChangeAssociation: { sv: "Demo-konton kan inte ändra föreningsuppgifter.", en: "Demo accounts cannot change organisation details." },
+  couldNotFetchAssociationDetails: { sv: "Kunde inte hämta föreningsuppgifter.", en: "Could not fetch club details." },
+  demoCannotChangeAssociation: { sv: "Demo-konton kan inte ändra föreningsuppgifter.", en: "Demo accounts cannot change club details." },
   orgNumberFormat: { sv: "Organisationsnummer måste vara i formatet 556677-8899.", en: "Company registration number must be in the format 556677-8899." },
   postalCodeFiveDigits: { sv: "Postnummer måste vara fem siffror.", en: "Postcode must be five digits." },
-  couldNotSaveAssociation: { sv: "Kunde inte spara föreningsuppgifter.", en: "Could not save organisation details." },
+  couldNotSaveAssociation: { sv: "Kunde inte spara föreningsuppgifter.", en: "Could not save club details." },
   demoCannotEndCampaigns: { sv: "Demo-konton kan inte avsluta kampanjer.", en: "Demo accounts cannot end campaigns." },
   campaignCannotEndStatusPrefix: { sv: "Kampanjen kan inte avslutas i status ", en: "The campaign cannot be ended in status " },
   couldNotEndCampaign: { sv: "Kunde inte avsluta kampanjen.", en: "Could not end the campaign." },
   // Bankuppgifter, avräkningsnota, avslut från portalen och avvisning (spår D).
   campaignNotPastEndDate: {
     sv: "Kampanjens slutdatum har inte passerat. Föreningen kan avsluta den själv när den vill.",
-    en: "The campaign's end date has not passed. The club can end it themselves at any time.",
+    en: "The campaign’s end date has not passed. The club can end it itself at any time.",
   },
   statementNotAvailable: {
     sv: "Avräkningsnotan finns när kampanjen är avslutad.",
-    en: "The payout statement is available once the campaign has ended.",
+    en: "The settlement statement is available once the campaign has ended.",
   },
   statementFailed: {
     sv: "Kunde inte skapa avräkningsnotan.",
-    en: "Could not create the payout statement.",
+    en: "Could not create the settlement statement.",
   },
   payoutMethodInvalid: {
     sv: "Välj bankgiro, plusgiro eller bankkonto.",
@@ -702,7 +702,7 @@ const ERRORS = {
   },
   campaignEndDateNotPast: {
     sv: "Slutdatum kan inte ligga före i dag. Vill ni avsluta kampanjen gör ni det under Avräkning.",
-    en: "The end date cannot be before today. To end the campaign, use Payout statement.",
+    en: "The end date cannot be before today. To end the campaign, go to Settlement.",
   },
   campaignGoalInvalid: {
     sv: "Målet måste vara ett heltal, noll eller mer.",
@@ -738,15 +738,15 @@ const ERRORS = {
   demoCannotChangeSellers: { sv: "Demoläget kan inte ändra riktiga säljare.", en: "Demo mode cannot change real sellers." },
   invalidSellerId: { sv: "Ogiltigt säljar-ID.", en: "Invalid seller ID." },
   individualGoalOrStatusRequired: { sv: "individualGoal eller status krävs.", en: "individualGoal or status is required." },
-  individualGoalRange: { sv: "individualGoal måste vara ett heltal mellan 0 och 10 000 000 kr.", en: "individualGoal must be a whole number between 0 and 10,000,000 SEK." },
+  individualGoalRange: { sv: "individualGoal måste vara ett heltal mellan 0 och 10 000 000 kr.", en: "individualGoal must be a whole number between 0 and SEK 10,000,000." },
   statusActiveOrInactive: { sv: "status måste vara ACTIVE eller INACTIVE.", en: "status must be ACTIVE or INACTIVE." },
   couldNotUpdateSeller: { sv: "Kunde inte uppdatera säljaren", en: "Could not update the seller" },
   invalidTeamId: { sv: "Ogiltigt lag-ID.", en: "Invalid team ID." },
-  demoCannotRotateInviteTokens: { sv: "I demoläget går det inte att byta inbjudningslänk.", en: "The invite link cannot be replaced in demo mode." },
+  demoCannotRotateInviteTokens: { sv: "I demoläget går det inte att byta inbjudningslänk.", en: "The invitation link cannot be replaced in demo mode." },
   couldNotFetchInviteLink: { sv: "Kunde inte hämta inbjudningslänken just nu.", en: "Could not fetch the invitation link right now." },
   expiresInDaysRange: { sv: "expiresInDays måste vara 0–365 (0 = ingen utgång).", en: "expiresInDays must be 0–365 (0 = no expiry)." },
   maxUsesRange: { sv: "maxUses måste vara mellan 1 och 10000 (eller utelämnat).", en: "maxUses must be between 1 and 10000 (or omitted)." },
-  couldNotRotateInviteLink: { sv: "Kunde inte byta inbjudningslänken just nu. Försök igen.", en: "Could not replace the invite link right now. Try again." },
+  couldNotRotateInviteLink: { sv: "Kunde inte byta inbjudningslänken just nu. Försök igen.", en: "Could not replace the invitation link right now. Try again." },
   atLeastOneItemRequired: { sv: "Minst en vara krävs.", en: "At least one item is required." },
   sellerProfileInactive: { sv: "Din säljprofil är inte aktiv.", en: "Your seller profile is not active." },
   salesPeriodInactive: {
@@ -788,7 +788,7 @@ const ERRORS = {
   },
   leadOwnerNotSales: {
     sv: "Välj en säljare i listan.",
-    en: "Choose a sales person from the list.",
+    en: "Choose a sales rep from the list.",
   },
   demoNoWarehouseAccess: {
     sv: "Demokonton har inte tillgång till kundordrar och lager. Logga in med ditt eget adminkonto.",
@@ -901,11 +901,11 @@ const ERRORS = {
   },
   refundDoneNotSaved: {
     sv: "Pengarna är återbetalda hos Stripe, men ordern kunde inte uppdateras. Försök igen för att slutföra. Kunden får inte pengarna två gånger.",
-    en: "The money has been refunded at Stripe, but the order could not be updated. Try again to finish. The customer is not refunded twice.",
+    en: "The money has been refunded in Stripe, but the order could not be updated. Try again to finish. The customer is not refunded twice.",
   },
   refundPreviousRecovered: {
     sv: "En tidigare återbetalning på ordern hade gått igenom hos Stripe utan att bokföras. Den är bokförd nu. Kontrollera ordern innan du återbetalar mer.",
-    en: "An earlier refund on this order had gone through at Stripe without being recorded. It is recorded now. Check the order before refunding more.",
+    en: "An earlier refund on this order had gone through in Stripe without being recorded. It is recorded now. Check the order before refunding more.",
   },
   refundBooksMismatch: {
     sv: "Stripe har återbetalat ett annat belopp på ordern än vad som är bokfört här. Tryck på Hämta återbetalningar från Stripe och kontrollera ordern innan du återbetalar mer.",
@@ -957,7 +957,7 @@ const ERRORS = {
   },
   warehouseDeviationsBlock: {
     sv: "Urvalet innehåller ordrar som inte stämmer. Inget har skickats till lagret.",
-    en: "The selection contains orders that do not reconcile. Nothing has been sent to the warehouse.",
+    en: "The selection contains orders that do not match. Nothing has been sent to the warehouse.",
   },
   warehouseOrderChanged: {
     sv: "En order ändrades medan sändningen skapades. Inget har skickats till lagret. Ladda om och försök igen.",
@@ -977,7 +977,7 @@ const ERRORS = {
   },
   warehousePicklistFailed: {
     sv: "Plocklistan kunde inte skapas.",
-    en: "The pick list could not be created.",
+    en: "The picking list could not be created.",
   },
   cardOrderAwaitingPayment: {
     sv: "Ordern väntar på kundens kortbetalning och kan inte avbokas nu. Betalar kunden inte stängs den av sig själv inom ett par timmar.",
@@ -1009,7 +1009,7 @@ const ERRORS = {
   },
   settlementInvoiceCreateFailed: {
     sv: "Faktura kunde inte skapas hos leverantören",
-    en: "Invoice could not be created with the supplier",
+    en: "The invoice could not be created with the provider",
   },
   cartEmpty: { sv: "Varukorgen är tom.", en: "The basket is empty." },
   manualOrdersClosed: {
@@ -1033,7 +1033,7 @@ const ERRORS = {
   reasonMax500: { sv: "Skälet får vara högst 500 tecken.", en: "The reason may be at most 500 characters." },
   statusCancelledOrRefunded: { sv: "status måste vara CANCELLED eller REFUNDED.", en: "status must be CANCELLED or REFUNDED." },
   orderCancelledOrRefundedLocked: { sv: "Ordern är avbokad eller återbetald och kan inte ändras. Registrera en ny order istället.", en: "The order is cancelled or refunded and cannot be changed. Register a new order instead." },
-  orderPaidUseRefund: { sv: "Ordern är betald via Stripe. Använd återbetalning istället för avbokning.", en: "The order is paid via Stripe. Use a refund instead of cancellation." },
+  orderPaidUseRefund: { sv: "Ordern är betald via Stripe. Använd återbetalning istället för avbokning.", en: "The order is paid via Stripe. Use a refund instead of a cancellation." },
   teamPayoutAlreadyInvoicedCancel: {
     sv: "Lagets utbetalning är redan fakturerad eller genomförd. Ordern räknades in i den, så avbokningen måste hanteras manuellt i bokföringen också.",
     en: "The team's payout is already invoiced or completed. The order was included, so the cancellation must also be handled manually in the accounts.",
@@ -1041,14 +1041,14 @@ const ERRORS = {
   orderChangedByOther: { sv: "Ordern ändrades av någon annan. Ladda om och försök igen.", en: "The order was changed by someone else. Reload and try again." },
   couldNotCancelOrder: { sv: "Kunde inte avboka ordern.", en: "Could not cancel the order." },
   couldNotMarkDelivery: { sv: "Kunde inte markera leverans.", en: "Could not mark delivery." },
-  settlementAlreadyRunning: { sv: "Avräkning körs redan för denna kampanj. Vänta ett par minuter och försök igen.", en: "A payout statement is already being created for this campaign. Wait a couple of minutes and try again." },
+  settlementAlreadyRunning: { sv: "Avräkning körs redan för denna kampanj. Vänta ett par minuter och försök igen.", en: "A settlement is already being created for this campaign. Wait a couple of minutes and try again." },
   settlementLockUnavailable: {
     sv: "Avräkningen kan inte köras just nu (låstjänsten är otillgänglig). Försök igen om några minuter.",
-    en: "The payout statement cannot run right now (the lock service is unavailable). Try again in a few minutes.",
+    en: "The settlement cannot run right now (the lock service is unavailable). Try again in a few minutes.",
   },
   orgMissingOrgNumberInvoice: {
     sv: "Föreningen saknar organisationsnummer — fyll i det i inställningar innan fakturering.",
-    en: "The club is missing a company registration number — add it under settings before invoicing.",
+    en: "The club is missing a company registration number — add it under Settings before invoicing.",
   },
   fortnoxNotEnabledInvoice: {
     sv: "Fortnox är inte aktiverat. Sätt FORTNOX_ENABLED=true och giltig FORTNOX_ACCESS_TOKEN innan utbetalningsfaktura skapas.",
@@ -1072,7 +1072,7 @@ const ERRORS = {
   },
   invitesWaitForApproval: {
     sv: "Inbjudan skickas automatiskt när vi har godkänt föreningen. Länken går att dela redan nu.",
-    en: "The invite is sent automatically once we have approved the club. You can share the link already now.",
+    en: "The invitation is sent automatically once we have approved the club. You can share the link now.",
   },
   inviteEmailHasAccount: {
     sv: "{email} har redan ett konto hos Roots. Ange en annan e-postadress till lagledaren. Ska samma person leda ett lag till, hör av er till hej@roots.nu.",
@@ -1112,7 +1112,7 @@ const ERRORS = {
   },
   orgNotApprovedForPublicSales: {
     sv: "Föreningen är inte godkänd för publik försäljning ännu. Vi hör av oss så snart vi granskat uppgifterna.",
-    en: "The organisation is not yet approved for public sales. We will get in touch once we have reviewed the details.",
+    en: "The club is not yet approved for public sales. We will get in touch once we have reviewed the details.",
   },
   // Calculator admin / shareable links
   demoCannotCreateShareableLinks: {
@@ -1162,7 +1162,7 @@ const ERRORS = {
   },
   couldNotFetchOrgsToReview: {
     sv: "Kunde inte hämta föreningar att granska",
-    en: "Could not fetch organisations to review",
+    en: "Could not fetch clubs to review",
   },
   invalidOrgId: {
     sv: "Ogiltigt organisations-id.",
@@ -1170,11 +1170,11 @@ const ERRORS = {
   },
   associationNotFoundPeriod: {
     sv: "Föreningen hittades inte.",
-    en: "The organisation was not found.",
+    en: "The club was not found.",
   },
   couldNotUpdateAssociation: {
     sv: "Kunde inte uppdatera föreningen",
-    en: "Could not update the organisation",
+    en: "Could not update the club",
   },
   // BankID
   bankIdRateLimited: {
@@ -1204,7 +1204,7 @@ const ERRORS = {
   },
   unknownOrganisation: {
     sv: "Okänd förening",
-    en: "Unknown organisation",
+    en: "Unknown club",
   },
   unknownCampaign: {
     sv: "Okänd kampanj",
