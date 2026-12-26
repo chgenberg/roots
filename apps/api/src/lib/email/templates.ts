@@ -86,6 +86,12 @@ function fmtDate(date: Date, locale: EmailLocale): string {
   });
 }
 
+/**
+ * För rubrikkolumnen i en tabell. Mejlets ram tillåter brytning mitt i ord, och
+ * då blir kolumnen så smal på mobilen att rubrikerna delas ("Sälja-re").
+ */
+const WHOLE_WORDS = "word-break:normal;overflow-wrap:normal";
+
 function wrap(content: string, locale: EmailLocale = "sv"): string {
   const url = siteUrl();
   const host = siteHost();
@@ -302,7 +308,7 @@ export function orderConfirmationEmail(params: {
   const cell = "padding:4px 0;color:#666;font-size:13px";
   const row = (label: string, value: string) =>
     `<tr>
-          <td style="${cell};vertical-align:top;padding-right:12px">${label}</td>
+          <td style="${cell};vertical-align:top;padding-right:12px;${WHOLE_WORDS}">${label}</td>
           <td style="${cell};text-align:right">${value}</td>
         </tr>`;
 
@@ -568,7 +574,7 @@ export function payoutPaidEmail(params: {
   const about = [params.teamName, params.campaignName].filter(Boolean).join(", ");
   const teamRow = params.teamName
     ? `<tr>
-          <td style="padding:12px 16px;color:#666;font-size:13px">${locale === "en" ? "Team" : "Lag"}</td>
+          <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS}">${locale === "en" ? "Team" : "Lag"}</td>
           <td style="padding:12px 16px;text-align:right;font-weight:600">${esc(params.teamName)}</td>
         </tr>`
     : "";
@@ -588,17 +594,17 @@ export function payoutPaidEmail(params: {
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
         ${teamRow}
         <tr>
-          <td style="padding:12px 16px;color:#666;font-size:13px">Amount</td>
+          <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS}">Amount</td>
           <td style="padding:12px 16px;text-align:right;font-weight:600">${amountLabel}</td>
         </tr>
         <tr>
-          <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Date</td>
+          <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS};border-top:1px solid #eee">Date</td>
           <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee">${dateFmt}</td>
         </tr>
         ${
           params.paymentReference
             ? `<tr>
-                 <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Reference</td>
+                 <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS};border-top:1px solid #eee">Reference</td>
                  <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${esc(params.paymentReference)}</td>
                </tr>`
             : ""
@@ -631,17 +637,17 @@ export function payoutPaidEmail(params: {
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;background:#f9f7f5;border-radius:8px">
         ${teamRow}
         <tr>
-          <td style="padding:12px 16px;color:#666;font-size:13px">Belopp</td>
+          <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS}">Belopp</td>
           <td style="padding:12px 16px;text-align:right;font-weight:600">${amountSek} kr</td>
         </tr>
         <tr>
-          <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Datum</td>
+          <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS};border-top:1px solid #eee">Datum</td>
           <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee">${dateFmt}</td>
         </tr>
         ${
           params.paymentReference
             ? `<tr>
-                 <td style="padding:12px 16px;color:#666;font-size:13px;border-top:1px solid #eee">Referens</td>
+                 <td style="padding:12px 16px;color:#666;font-size:13px;${WHOLE_WORDS};border-top:1px solid #eee">Referens</td>
                  <td style="padding:12px 16px;text-align:right;border-top:1px solid #eee;font-family:monospace">${esc(params.paymentReference)}</td>
                </tr>`
             : ""

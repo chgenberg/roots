@@ -100,6 +100,21 @@ describe("payoutPaidEmail", () => {
     expect(en).toContain("SEK 558.25");
     expect(en).toContain("under\n        Settings");
   });
+
+  it("delar inte rubrikerna mitt i ord på en telefon", () => {
+    const params = { ...base, teamName: "P12 Vikingarna", paymentReference: "RT-1234" };
+    const labels = {
+      sv: ["Lag", "Belopp", "Datum", "Referens"],
+      en: ["Team", "Amount", "Date", "Reference"],
+    };
+    for (const locale of ["sv", "en"] as const) {
+      const { html } = payoutPaidEmail({ ...params, locale });
+      for (const label of labels[locale]) {
+        const cell = html.slice(0, html.indexOf(`>${label}</td>`)).split("<td").at(-1);
+        expect(cell).toContain("word-break:normal;overflow-wrap:normal");
+      }
+    }
+  });
 });
 
 describe("orderConfirmationEmail", () => {
@@ -134,6 +149,21 @@ describe("orderConfirmationEmail", () => {
     expect(html).toContain("P12 Vikingarna, IK Test");
     expect(html).toContain("Samlad leverans via laget. Säljaren lämnar din beställning till dig.");
     expect(html).toContain("15 januari 2027");
+  });
+
+  it("delar inte rubrikerna mitt i ord på en telefon", () => {
+    const html = orderConfirmationEmail({
+      ...base,
+      deliveryType: "BULK",
+      sellerName: "Anna K.",
+      teamName: "P12 Vikingarna",
+      associationName: "IK Test",
+    }).html;
+    for (const label of ["Säljare", "Du stöttar", "Leverans"]) {
+      const cell = html.slice(0, html.indexOf(`>${label}</td>`)).split("<td").at(-1);
+      expect(cell).toContain("word-break:normal");
+      expect(cell).toContain("overflow-wrap:normal");
+    }
   });
 
   it("visar adressen vid hemleverans, och inget leveransdatum till laget", () => {
