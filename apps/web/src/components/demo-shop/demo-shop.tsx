@@ -21,6 +21,8 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 import { rememberDemo } from "@/lib/visitor-memory";
 import { accentTokens, dominantColour, isHexColour, type AccentTokens } from "@/lib/club-brand/colour";
 import { cn } from "@/lib/utils";
+import { localeTag, type Locale } from "@/i18n/config";
+import { withCurrency } from "@/lib/format";
 
 export type DemoProduct = { slug: string; name: string; priceSek: number; image: string };
 
@@ -60,9 +62,9 @@ function initials(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-function kr(value: number, locale: "sv" | "en"): string {
-  const n = Math.round(value).toLocaleString(locale === "en" ? "en-GB" : "sv-SE");
-  return locale === "en" ? `SEK ${n}` : `${n} kr`;
+function kr(value: number, locale: Locale): string {
+  const n = Math.round(value).toLocaleString(localeTag(locale));
+  return withCurrency(n, locale);
 }
 
 /** Räknar mjukt upp mot `target` när det ändras. */
@@ -418,7 +420,7 @@ function PhonePreview({
   raised: number;
   pct: number;
   products: DemoProduct[];
-  locale: "sv" | "en";
+  locale: Locale;
   t: (typeof demo)["sv"];
   muted: boolean;
   logo: string | null;
@@ -479,7 +481,7 @@ function PhonePreview({
                     ? t.shopSupportFallback
                     : tFill(t.shopSupport, { club })}
                 </p>
-                <p className="mt-0.5 truncate text-xs text-[#7F715B]">
+                <p className="mt-0.5 break-words text-xs text-[#7F715B]">
                   {team ? tFill(t.shopSellerLine, { team }) : t.shopShareLine}
                 </p>
               </div>
@@ -514,7 +516,7 @@ function PhonePreview({
                   <Image src={p.image} alt="" fill sizes="56px" className="object-cover" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-[#3F372B]">{p.name}</p>
+                  <p className="break-words text-sm font-medium leading-snug text-[#3F372B]">{p.name}</p>
                   <p className="text-xs tabular-nums text-[#7F715B]">{kr(p.priceSek, locale)}</p>
                 </div>
                 <span

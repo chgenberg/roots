@@ -30,6 +30,7 @@ import {
   supportedClubLine,
   type FetchFailure,
 } from "@/lib/shop-ordering";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -84,7 +85,7 @@ function OrderStatusPageInner() {
   const viewToken = searchParams.get("t");
   const { locale } = useLocale();
   const t = shop.orderStatus[locale];
-  const dateLocale = locale === "en" ? "en-GB" : "sv-SE";
+  const dateLocale = localeTag(locale);
 
   const statusSteps = [
     { key: "PENDING" as const, label: t.stepPending },

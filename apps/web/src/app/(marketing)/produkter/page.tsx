@@ -12,11 +12,13 @@ import { getPage, getProduct, getProductListingExtras } from "@/i18n/get-diction
 import { getRequestLocale } from "@/i18n/request-locale";
 import { withLocale } from "@/i18n/paths";
 import type { Metadata } from "next";
+import { withCurrency } from "@/lib/format";
+import type { Locale } from "@/i18n/config";
 
 const PRODUCT_SLUGS = ["shampoo", "conditioner", "body-wash"] as const;
 
-function formatPriceSek(priceSek: number, locale: "sv" | "en") {
-  return locale === "en" ? `SEK ${priceSek}` : `${priceSek} kr`;
+function formatPriceSek(priceSek: number, locale: Locale) {
+  return withCurrency(priceSek, locale);
 }
 
 export async function generateMetadata(): Promise<Metadata> {

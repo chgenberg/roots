@@ -25,6 +25,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 const PAGE_SIZE = 50;
@@ -191,8 +192,8 @@ export default function AuditLogPage() {
           <p className="text-sm text-muted-foreground">{t.subtitle}</p>
         </div>
         <Badge variant="outline" className="text-xs">
-          {tFill(t.eventsCount, {
-            count: total.toLocaleString(shared.dateLocale),
+          {tFill(total === 1 ? t.eventsCountOne : t.eventsCount, {
+            count: total.toLocaleString(localeTag(locale)),
           })}
         </Badge>
       </div>
@@ -205,7 +206,7 @@ export default function AuditLogPage() {
               <span className="text-sm font-medium">{t.filter}</span>
               {activeFilterCount > 0 && (
                 <Badge variant="outline" className="text-[10px]">
-                  {tFill(t.activeFilters, { count: activeFilterCount })}
+                  {tFill(activeFilterCount === 1 ? t.activeFiltersOne : t.activeFilters, { count: activeFilterCount })}
                 </Badge>
               )}
               <ChevronDown
@@ -347,7 +348,7 @@ export default function AuditLogPage() {
                       </Badge>
                       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
                         <p className="break-words text-xs text-muted-foreground">
-                          {formatDateTime(it.createdAt, shared.dateLocale)}
+                          {formatDateTime(it.createdAt, localeTag(locale))}
                           {it.entityType && (
                             <>
                               {" · "}

@@ -1,8 +1,5 @@
-import { defaultLocale, locales, type Locale } from "./config";
-
-function isLocale(value: string | undefined): value is Locale {
-  return !!value && (locales as readonly string[]).includes(value);
-}
+import { isLocale, localePath } from "@roots/contracts";
+import { defaultLocale, type Locale } from "./config";
 
 /** Read the active locale from a pathname (`/en/...` → `en`, else default). */
 export function getLocaleFromPathname(pathname: string): Locale {
@@ -10,7 +7,7 @@ export function getLocaleFromPathname(pathname: string): Locale {
   return isLocale(segment) ? segment : defaultLocale;
 }
 
-/** Remove a leading `/sv` or `/en` segment, leaving the locale-agnostic path. */
+/** Remove a leading locale segment (`/sv`, `/en`, `/da`, …), leaving the locale-agnostic path. */
 export function stripLocalePrefix(pathname: string): string {
   const segments = pathname.split("/");
   if (!isLocale(segments[1])) {
@@ -24,7 +21,7 @@ export function stripLocalePrefix(pathname: string): string {
 
 /**
  * Prefix an internal href with the locale when needed.
- * Default locale (`sv`) stays unprefixed; `en` becomes `/en/...`.
+ * Default locale (`sv`) stays unprefixed; the others become `/en/...`, `/da/...`.
  * Absolute URLs, protocol-relative URLs, and bare hashes are left unchanged.
  */
 export function withLocale(href: string, locale: Locale): string {
@@ -48,21 +45,7 @@ export function withLocale(href: string, locale: Locale): string {
   const path = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
 
   const bare = stripLocalePrefix(path || "/");
-  const localized =
-    locale === defaultLocale
-      ? bare
-      : bare === "/"
-        ? `/${locale}`
-        : `/${locale}${bare}`;
-
-  return `${localized}${search}${hash}`;
-}
-
-/** Toggle the pathname between Swedish (unprefixed) and English (`/en/...`). */
-export function switchLocalePath(pathname: string): string {
-  const current = getLocaleFromPathname(pathname);
-  const target: Locale = current === "sv" ? "en" : "sv";
-  return withLocale(stripLocalePrefix(pathname), target);
+  return `${localePath(bare, locale)}${search}${hash}`;
 }
 
 /**

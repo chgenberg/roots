@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
+import { stripLocalePrefix } from "@/i18n/paths";
 
 /**
  * Sätter fliktiteln på klientrenderade sidor.
@@ -30,7 +31,7 @@ export function titleFromNav(
   fallback: string
 ): string {
   // Locale-prefixed paths (`/en/portal/...`) must compare against bare hrefs.
-  const bare = pathname.replace(/^\/(en|sv)(?=\/|$)/, "") || "/";
+  const bare = stripLocalePrefix(pathname);
   const exact = items.find((i) => i.href === bare);
   if (exact) return exact.label;
   const prefix = items
@@ -41,15 +42,26 @@ export function titleFromNav(
   return prefix?.label ?? fallback;
 }
 
+/**
+ * Next skriver sidans egen titel efter vår, både när sidan laddas och vid
+ * navigering, och då stod det bara "Roots". Titeln sätts därför tillbaka när
+ * den ändras. Layout-effekt: städningen måste hinna före den nya sidans titel.
+ */
 export function useDocumentTitle(title: string | null | undefined) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!title) return;
+    const full = `${title} — Roots`;
     const previous = document.title;
-    document.title = `${title} — Roots`;
-    // Återställer vid unmount så att en navigering ut ur portalen inte
-    // lämnar kvar en titel som inte hör till sidan man landar på.
+    const apply = () => {
+      if (document.title !== full) document.title = full;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
-      document.title = previous;
+      observer.disconnect();
+      // Lämnar inte kvar en titel som inte hör till sidan man landar på.
+      if (document.title === full) document.title = previous;
     };
   }, [title]);
 }

@@ -1,5 +1,6 @@
 import type { ShopStorefrontCopy } from "@/i18n/dictionaries/shop";
 import { tFill } from "@/i18n/format";
+import { localeTag, type Locale } from "@/i18n/config";
 
 /** Skälet API:t ger när en shop inte tar emot beställningar (`closedReason`). */
 export type ShopClosedReason =
@@ -73,12 +74,12 @@ export function clubShareOre(goodsOre: number, percent: number): number {
 /** "2026-12-15" → "15 december" / "15 December". */
 export function formatDayMonth(
   isoDate: string | null | undefined,
-  locale: "sv" | "en"
+  locale: Locale
 ): string | null {
   const m = isoDate ? /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate) : null;
   if (!m) return null;
   const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return day.toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+  return day.toLocaleDateString(localeTag(locale), {
     day: "numeric",
     month: "long",
   });
@@ -87,7 +88,7 @@ export function formatDayMonth(
 /** Leveransdagen i text, bara om den är i dag eller senare. */
 export function upcomingDeliveryDay(
   isoDate: string | null | undefined,
-  locale: "sv" | "en",
+  locale: Locale,
   today: string = todayInSweden()
 ): string | null {
   return isoDate && isoDate.slice(0, 10) >= today ? formatDayMonth(isoDate, locale) : null;
@@ -95,7 +96,7 @@ export function upcomingDeliveryDay(
 
 export function closedReasonText(
   t: ShopStorefrontCopy,
-  locale: "sv" | "en",
+  locale: Locale,
   reason: ShopClosedReason | null | undefined,
   campaign: { status?: string; startDate?: string; endDate?: string } | null
 ): string {

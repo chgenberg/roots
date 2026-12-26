@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { publicSellerName } from "@roots/contracts";
+import { LOCALE_INFO, publicSellerName } from "@roots/contracts";
 import { getShop } from "@/i18n/get-dictionary";
 import { tFill } from "@/i18n/format";
 import { getRequestLocale, LOCALE_HEADER } from "@/i18n/request-locale";
@@ -115,6 +115,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       url: canonical,
+      locale: LOCALE_INFO[locale].og,
       title,
       description,
       // Samma Roots-bild för alla butiker. Säljarens eget foto visas aldrig.

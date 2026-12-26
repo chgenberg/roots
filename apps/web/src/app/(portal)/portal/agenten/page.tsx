@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { AdminDesks } from "@/components/admin-desks";
 import { AdminDeskMap } from "@/components/admin-desk-map";
+import { localeTag } from "@/i18n/config";
 
 type Gate = "none" | "deploy" | "irreversible" | "email" | "money";
 type CardStatus = "inbox" | "ready" | "doing" | "blocked" | "done";
@@ -467,10 +468,10 @@ export default function AgentenPage() {
                       </Badge>
                       <p className="text-xs text-muted-foreground">
                         {new Date(lastRun.startedAt).toLocaleString(
-                          locale === "en" ? "en-GB" : "sv-SE"
+                          localeTag(locale)
                         )}
                         {!pulseStale && lastRun.findings > 0
-                          ? ` · ${tFill(t.findings, { count: String(lastRun.findings) })}`
+                          ? ` · ${tFill(lastRun.findings === 1 ? t.findingsOne : t.findings, { count: String(lastRun.findings) })}`
                           : ""}
                       </p>
                     </>

@@ -1,4 +1,6 @@
-export type Locale = "sv" | "en";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 type NavKey = "products" | "clubLife" | "howItWorks" | "guides" | "about";
 
@@ -37,7 +39,7 @@ type ChromeCopy = {
   };
 };
 
-export const chrome: Record<Locale, ChromeCopy> = {
+const chromeSource: Record<SourceLocale, ChromeCopy> = {
   sv: {
     nav: {
       products: "Produkter",
@@ -193,3 +195,5 @@ export const chrome: Record<Locale, ChromeCopy> = {
     },
   },
 };
+export type ChromeTexts = Texts<typeof chromeSource>;
+export const chrome = withTranslations("chrome", chromeSource);

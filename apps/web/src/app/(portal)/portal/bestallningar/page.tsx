@@ -31,6 +31,7 @@ import { usePortalUser } from "@/lib/portal-context";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { ui } from "@/i18n/dictionaries/ui";
 
 type DisplayStatus = "delivered" | "shipped" | "processing";
 
@@ -249,9 +250,7 @@ export default function BestallningarPage() {
                       variant="outline"
                       onClick={() =>
                         downloadPortalOrdersCsv(
-                          locale === "en"
-                            ? "club-orders"
-                            : "klubb-bestallningar",
+                          ui[locale].fileClubOrders,
                           filtered.map((o) => ({
                             id: o.id,
                             createdAt: o.createdAt,

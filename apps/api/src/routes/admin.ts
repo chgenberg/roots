@@ -28,7 +28,7 @@ import {
   contactMessages,
   trafficEvents,
 } from "@roots/db/schema";
-import { ShippingSettingsSchema } from "@roots/contracts";
+import { ShippingSettingsSchema, localePath } from "@roots/contracts";
 import { isDemoSession } from "../lib/session";
 import type { SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
@@ -55,7 +55,7 @@ import {
   saveOrgDeliveryAddress,
 } from "../lib/warehouse/delivery-address";
 import { getEmailSender, isRealEmailSend } from "../lib/email";
-import { associationRejectedEmail, withLocalePath } from "../lib/email/templates";
+import { associationRejectedEmail } from "../lib/email/templates";
 import { pauseBetweenSends } from "../lib/team-invite-email";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
 import {
@@ -532,7 +532,7 @@ admin.post("/organizations/:orgId/reject", async (c) => {
             contactName: recipient.contactName,
             orgName: outcome.org.name,
             reason,
-            settingsUrl: `${resolveCanonicalSiteUrl()}${withLocalePath("/installningar", recipientLocale)}`,
+            settingsUrl: `${resolveCanonicalSiteUrl()}${localePath("/installningar", recipientLocale)}`,
             locale: recipientLocale,
           }),
         });

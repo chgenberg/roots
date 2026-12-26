@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Inbox } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import type { Locale } from "@/i18n/config";
+import { localeTag, type Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/locale-context";
 import { feedback } from "@/i18n/dictionaries/feedback";
 import { tFill } from "@/i18n/format";
@@ -23,7 +23,7 @@ type Item = {
 function formatWhen(iso: string, locale: Locale) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+  return d.toLocaleString(localeTag(locale), {
     day: "numeric",
     month: "short",
     hour: "2-digit",

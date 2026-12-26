@@ -1,3 +1,6 @@
+import { localeTag, type Locale } from "@/i18n/config";
+import { withCurrency } from "@/lib/format";
+
 /** Små rena regler för lagledarens och säljarens vyer. */
 
 /** Listor visar så här många rader innan "Visa fler". */
@@ -12,13 +15,13 @@ export function rowAmountOre(order: { goodsOre?: number; totalOre: number }): nu
 }
 
 /** Öre → "333,33 kr" / "400 kr": ören visas bara när de finns. */
-export function formatKrExact(ore: number, locale: "sv" | "en" = "sv"): string {
+export function formatKrExact(ore: number, locale: Locale = "sv"): string {
   const digits = ore % 100 === 0 ? 0 : 2;
-  const amount = (ore / 100).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+  const amount = (ore / 100).toLocaleString(localeTag(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
-  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
+  return withCurrency(amount, locale);
 }
 
 /**

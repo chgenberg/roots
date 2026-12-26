@@ -54,15 +54,15 @@ import { auditLog, requestContext } from "../lib/audit";
 import { getEmailSender } from "../lib/email";
 import {
   payoutPaidEmail,
-  withLocalePath,
 } from "../lib/email/templates";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { resolveCanonicalSiteUrl, localePath } from "@roots/contracts";
 import { mailLocale } from "../lib/mail-locale";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
 import {
   localizeDemoCampaignName,
   localizeDemoOrgName,
 } from "../lib/demo-i18n";
+import { emails } from "../i18n/texts/emails";
 
 const log = childLogger("payouts");
 
@@ -576,19 +576,19 @@ payoutsRoute.patch("/:id/status", async (c) => {
               adminName:
                 admin.contactName?.split(" ")[0] ||
                 admin.email.split("@")[0] ||
-                (recipientLocale === "en" ? "there" : "där"),
+                emails.fallback[recipientLocale].there,
               orgName:
                 org?.displayName ??
                 org?.name ??
-                (recipientLocale === "en" ? "your club" : "er förening"),
+                emails.fallback[recipientLocale].yourAssociation,
               campaignName:
                 localizeDemoCampaignName(recipientLocale, campaign?.name, campaign?.slug) ||
-                (recipientLocale === "en" ? "the campaign" : "kampanjen"),
+                emails.fallback[recipientLocale].theCampaign,
               teamName: team?.name ?? null,
               amountOre: payout.teamShareOre,
               paidAt: now,
               paymentReference,
-              payoutsUrl: `${SITE_URL}${withLocalePath("/forening/avrakning", recipientLocale)}`,
+              payoutsUrl: `${SITE_URL}${localePath("/forening/avrakning", recipientLocale)}`,
               locale: recipientLocale,
             }),
           });

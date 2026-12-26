@@ -23,6 +23,8 @@ import {
   normalizeEmail,
   normalizeName,
   resolveCanonicalSiteUrl,
+  fillText,
+  localePath,
 } from "@roots/contracts";
 import { getShippingSettings } from "../lib/platform-settings";
 import {
@@ -93,7 +95,6 @@ import { getEmailSender, isRealEmailSend } from "../lib/email";
 import {
   teamLeaderInviteEmail,
   teamLeaderClaimedEmail,
-  withLocalePath,
 } from "../lib/email/templates";
 import { mailLocale, pageLocale } from "../lib/mail-locale";
 import { resolveUiLocale, uiError, uiErrorFill, type UiLocale } from "../lib/ui-locale";
@@ -103,6 +104,9 @@ import {
   localizeDemoOrgName,
   localizeDemoTeamName,
 } from "../lib/demo-i18n";
+import { emails } from "../i18n/texts/emails";
+import { onboardingSteps } from "../i18n/texts/portal";
+import { defaultCampaignName as defaultCampaignNames } from "../i18n/texts/demo-data";
 const SITE_URL = resolveCanonicalSiteUrl();
 
 const log = childLogger("association");
@@ -252,162 +256,87 @@ association.get("/onboarding-status", async (c) => {
     const firstSaleMade = (paidOrderCount?.c ?? 0) > 0;
     const hasDeliveryAddress = isCompleteDeliveryAddress(deliveryAddress);
 
-    const en = locale === "en";
+    const t = onboardingSteps[locale];
     const steps = [
       {
         // Ligger först eftersom det är det enda steget föreningen inte kan
         // bocka av själv. Utan det hade "Starta kampanj" bara gett ett
         // avslag utan förklaring.
         id: "approval" as const,
-        label: en ? "We are reviewing the club" : "Vi granskar föreningen",
+        label: t.approval.label,
         description: org.verified
-          ? en
-            ? "The club is approved and can accept orders."
-            : "Föreningen är godkänd och kan ta emot beställningar."
+          ? t.approval.approved
           : rejection
-            ? en
-              ? "We could not approve the club yet. Correct the details under Settings and save, and we will look again."
-              : "Vi kunde inte godkänna föreningen ännu. Rätta uppgifterna under Inställningar och spara, så tittar vi igen."
-            : en
-              ? "Before your shop can accept payments we check that the details are correct. You can set everything else up in the meantime."
-              : "Innan er butik kan ta emot betalningar kontrollerar vi att uppgifterna stämmer. Ni kan sätta upp allt annat under tiden.",
+            ? t.approval.rejected
+            : t.approval.waiting,
         completed: !!org.verified,
         ctaHref: "/installningar",
         // "Komplettera" bara när något faktiskt saknas för granskningen.
-        ctaLabel: !org.verified && rejection
-          ? en
-            ? "Correct the details"
-            : "Rätta uppgifterna"
-          : !org.verified && !hasOrgDetails
-            ? en
-              ? "Complete details"
-              : "Komplettera uppgifter"
-            : en
-              ? "View details"
-              : "Visa uppgifter",
+        ctaLabel:
+          !org.verified && rejection
+            ? t.approval.correct
+            : !org.verified && !hasOrgDetails
+              ? t.approval.complete
+              : t.approval.view,
       },
       {
         id: "org_details" as const,
-        label: en
-          ? "Fill in the club details"
-          : "Fyll i föreningens uppgifter",
-        description: en
-          ? "We need your company registration number (org.nr) to invoice and pay out."
-          : "Vi behöver organisationsnummer för att kunna fakturera och göra utbetalningar.",
+        label: t.orgDetails.label,
+        description: t.orgDetails.description,
         completed: hasOrgDetails,
         ctaHref: "/installningar",
-        ctaLabel: hasOrgDetails
-          ? en
-            ? "View details"
-            : "Visa uppgifter"
-          : en
-            ? "Fill in now"
-            : "Fyll i nu",
+        ctaLabel: hasOrgDetails ? t.orgDetails.done : t.orgDetails.todo,
       },
       {
         id: "campaign" as const,
-        label: en ? "Start your first campaign" : "Starta din första kampanj",
-        description: en
-          ? "Set a goal and start/end dates. This becomes your shared sales period."
-          : "Sätt mål, start- och slutdatum. Den blir er gemensamma försäljningsperiod.",
+        label: t.campaign.label,
+        description: t.campaign.description,
         completed: hasCampaign,
         ctaHref: hasCampaign ? "/forening?editCampaign=1" : "/forening?openCampaign=1",
-        ctaLabel: hasCampaign
-          ? en
-            ? "Manage campaign"
-            : "Hantera kampanj"
-          : en
-            ? "Start campaign"
-            : "Starta kampanj",
+        ctaLabel: hasCampaign ? t.campaign.done : t.campaign.todo,
       },
       {
         id: "team" as const,
-        label: en ? "Create or invite a team" : "Skapa eller bjud in ett lag",
-        description: en
-          ? "Team leaders then invite sellers. You can start with a single team."
-          : "Lagansvariga bjuder sedan in säljare. Du kan börja med ett enda lag.",
+        label: t.team.label,
+        description: t.team.description,
         completed: hasTeam,
         ctaHref: "/forening/lag",
-        ctaLabel: hasTeam
-          ? en
-            ? "Manage teams"
-            : "Hantera lag"
-          : en
-            ? "Create team"
-            : "Skapa lag",
+        ctaLabel: hasTeam ? t.team.done : t.team.todo,
       },
       {
         // Samlad leverans är det enda leveranssättet i piloten: utan adress
         // vet lagret inte vart lådan ska.
         id: "delivery_address" as const,
-        label: en ? "Add the delivery address" : "Lägg in leveransadressen",
-        description: en
-          ? "Where the boxes are delivered when the sale is over. You can change it until then."
-          : "Hit levereras lådorna när försäljningen är klar. Ni kan ändra den fram till dess.",
+        label: t.deliveryAddress.label,
+        description: t.deliveryAddress.description,
         completed: hasDeliveryAddress,
         ctaHref: "/installningar#leverans",
-        ctaLabel: hasDeliveryAddress
-          ? en
-            ? "View address"
-            : "Visa adressen"
-          : en
-            ? "Fill in now"
-            : "Fyll i nu",
+        ctaLabel: hasDeliveryAddress ? t.deliveryAddress.done : t.deliveryAddress.todo,
       },
       {
         id: "team_leader" as const,
-        label: en
-          ? "Get a team leader in place"
-          : "Få en lagansvarig på plats",
-        description: en
-          ? "When someone clicks your invitation link and registers, you get a team leader."
-          : "När någon klickar på er inbjudningslänk och registrerar sig får ni en lagansvarig.",
+        label: t.teamLeader.label,
+        description: t.teamLeader.description,
         completed: hasTeamLeader,
         ctaHref: "/forening/lag",
-        ctaLabel: hasTeamLeader
-          ? en
-            ? "View team leaders"
-            : "Visa lagansvariga"
-          : en
-            ? "View pending invites"
-            : "Visa pågående inbjudningar",
+        ctaLabel: hasTeamLeader ? t.teamLeader.done : t.teamLeader.todo,
       },
       {
         id: "first_sale" as const,
-        label: en
-          ? "Get your first paid order"
-          : "Få in er första betalda order",
-        description: en
-          ? "When a customer has paid the first order it shows up here — then you are truly up and running."
-          : "När en kund har betalat den första beställningen syns den här. Då är ni igång på riktigt.",
+        label: t.firstSale.label,
+        description: t.firstSale.description,
         completed: firstSaleMade,
         ctaHref: firstSaleMade ? "/forening/statistik" : "/forening/lag",
-        ctaLabel: firstSaleMade
-          ? en
-            ? "View sales"
-            : "Visa försäljning"
-          : en
-            ? "Invite sellers"
-            : "Bjud in säljare",
+        ctaLabel: firstSaleMade ? t.firstSale.done : t.firstSale.todo,
       },
       {
         // Sist i listan: uppgifterna behövs först när Roots ska betala ut.
         id: "payout_details" as const,
-        label: en
-          ? "Add bank details for the payout"
-          : "Lägg in bankuppgifter för utbetalningen",
-        description: en
-          ? "We need to know where to pay the club share after the settlement. This can wait until the campaign is coming to an end."
-          : "Vi behöver veta vart föreningens andel ska betalas efter avräkningen. Det kan vänta tills kampanjen närmar sig slutet.",
+        label: t.payoutDetails.label,
+        description: t.payoutDetails.description,
         completed: hasPayoutDetails,
         ctaHref: "/installningar#utbetalning",
-        ctaLabel: hasPayoutDetails
-          ? en
-            ? "View details"
-            : "Visa uppgifter"
-          : en
-            ? "Fill in now"
-            : "Fyll i nu",
+        ctaLabel: hasPayoutDetails ? t.payoutDetails.done : t.payoutDetails.todo,
       },
     ];
 
@@ -754,7 +683,7 @@ association.get("/team-invites", async (c) => {
           usedAt: r.usedAt ? r.usedAt.toISOString() : null,
           // Länken gäller bara så länge inbjudan är öppen.
           inviteUrl: open
-            ? `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${r.token}`, locale)}`
+            ? `${SITE_URL}${localePath(`/registrera/lagansvarig/${r.token}`, locale)}`
             : null,
           canResend: open && Boolean(r.invitedEmail) && approved,
         };
@@ -1021,14 +950,14 @@ association.post("/team-invites/claim", async (c) => {
               adminName:
                 admin.contactName?.split(" ")[0] ||
                 admin.email.split("@")[0] ||
-                (recipientLocale === "en" ? "there" : "där"),
+                emails.fallback[recipientLocale].there,
               leaderName: contactName,
               leaderEmail: email,
               teamName: invite.teamName,
               campaignName:
                 localizeDemoCampaignName(recipientLocale, campaign?.name) ||
-                (recipientLocale === "en" ? "the campaign" : "kampanjen"),
-              teamUrl: `${SITE_URL}${withLocalePath("/forening", recipientLocale)}`,
+                emails.fallback[recipientLocale].theCampaign,
+              teamUrl: `${SITE_URL}${localePath("/forening", recipientLocale)}`,
               locale: recipientLocale,
             }),
           });
@@ -1184,9 +1113,9 @@ association.post("/team-invites/:id/resend", async (c) => {
     const inviterName =
       inviter?.contactName ||
       inviter?.email?.split("@")[0] ||
-      (locale === "en" ? "Club admin" : "Föreningsadmin");
+      emails.fallback[locale].clubAdmin;
 
-    const inviteUrl = `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${invite.token}`, locale)}`;
+    const inviteUrl = `${SITE_URL}${localePath(`/registrera/lagansvarig/${invite.token}`, locale)}`;
 
     // Spara override-adressen så efterföljande resends defaultar till
     // den nya adressen + UI:t kan visa "skickad till X".
@@ -1203,12 +1132,12 @@ association.post("/team-invites/:id/resend", async (c) => {
         inviterName,
         orgName: localizeDemoOrgName(
           locale,
-          org?.name ?? (locale === "en" ? "the club" : "föreningen")
+          org?.name ?? emails.fallback[locale].theClub
         ),
         campaignName: localizeDemoCampaignName(
           locale,
           campaign?.name ??
-            (locale === "en" ? "the campaign" : "kampanjen")
+            emails.fallback[locale].theCampaign
         ),
         teamName: localizeDemoTeamName(locale, invite.teamName),
         inviteUrl,
@@ -1411,9 +1340,8 @@ function oneLine(raw: unknown): string {
 function defaultCampaignName(startDate: string, locale: UiLocale): string {
   const [year, month] = startDate.split("-").map(Number);
   const spring = month <= 6;
-  return locale === "en"
-    ? `Roots sale ${spring ? "spring" : "autumn"} ${year}`
-    : `Roots-försäljning ${spring ? "våren" : "hösten"} ${year}`;
+  const t = defaultCampaignNames[locale];
+  return fillText(spring ? t.spring : t.autumn, { year });
 }
 
 association.post("/quick-start", async (c) => {
@@ -1645,7 +1573,7 @@ association.post("/quick-start", async (c) => {
         teamName: invite.teamName,
         invitedEmail: invite.invitedEmail,
         token: invite.token,
-        inviteUrl: `${SITE_URL}${withLocalePath(`/registrera/lagansvarig/${invite.token}`, locale)}`,
+        inviteUrl: `${SITE_URL}${localePath(`/registrera/lagansvarig/${invite.token}`, locale)}`,
         emailSent,
         emailQueued: !approved && isNew && Boolean(invite.invitedEmail),
         alreadyInvited: !isNew,

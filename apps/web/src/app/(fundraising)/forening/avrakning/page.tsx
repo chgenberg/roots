@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { pluralSv } from "@/lib/format";
+import { countOf, formatDate } from "@/lib/format";
 import {
   currentCampaign,
   fetchAssociationOverview,
@@ -336,13 +336,7 @@ export default function SettlementPage() {
                         <>
                           {tFill(t.endDateLabel, {
                             date:
-                              locale === "en"
-                                ? new Date(`${camp.endDate}T12:00:00`).toLocaleDateString("en-GB", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric",
-                                  })
-                                : camp.endDate,
+                              formatDate(camp.endDate, locale),
                           })}{" "}
                           ·{" "}
                         </>
@@ -475,7 +469,7 @@ export default function SettlementPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-medium [overflow-wrap:anywhere]">{team.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
+                        {countOf(team.orderCount, c.orderSingular, c.orderPlural, locale)}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">

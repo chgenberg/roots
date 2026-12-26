@@ -15,10 +15,12 @@ import { recordAiUsage, recordAiIncident } from "../lib/ai/usage";
 import {
   checkMedicalClaims,
   createClaimsStreamFilter,
-  CLAIMS_BLOCKED_REPLY,
-  CLAIMS_BLOCKED_REPLY_EN,
 } from "../lib/ai/claims-guard";
 import { flags } from "../lib/flags";
+import { fillText, isLocale } from "@roots/contracts";
+import { claimsBlocked, publicChatTexts } from "../i18n/texts/chat";
+import { pageLocale } from "../lib/mail-locale";
+import type { UiLocale } from "../lib/ui-locale";
 import { childLogger } from "../lib/logger";
 
 const log = childLogger("public-chat");
@@ -28,32 +30,12 @@ export const publicChat = new Hono();
 const MAX_HISTORY = 10;
 const MAX_MESSAGE_LENGTH = 1000;
 
-function chatCopy(locale: string | undefined) {
-  const en = locale === "en";
+function chatCopy(locale: UiLocale) {
+  const t = publicChatTexts[locale];
   return {
-    rateLimited: en
-      ? "You have sent too many messages. Please try again in a moment."
-      : "Du har skickat för många meddelanden. Försök igen om en stund.",
-    dailyCap: en
-      ? "The agent has reached today's capacity. Please try again after midnight."
-      : "Agenten har nått dagens kapacitetstak. Försök igen efter midnatt.",
-    invalid: en ? "Invalid message." : "Ogiltigt meddelande.",
-    tooLong: en
-      ? `Messages may be at most ${MAX_MESSAGE_LENGTH} characters.`
-      : `Meddelandet får vara max ${MAX_MESSAGE_LENGTH} tecken.`,
-    fallback: en
-      ? "The agent is unavailable right now. Contact us at hej@roots.nu and we will help you."
-      : "Agenten är inte tillgänglig just nu. Kontakta oss på hej@roots.nu så hjälper vi dig.",
-    streamError: en
-      ? "Something went wrong. Please try again or contact hej@roots.nu."
-      : "Något gick fel. Försök igen eller kontakta hej@roots.nu.",
-    completionError: en
-      ? "Something went wrong. Please try again or contact us at hej@roots.nu."
-      : "Något gick fel. Försök igen eller kontakta oss på hej@roots.nu.",
-    disclaimer: en
-      ? "Reply from the agent — please verify important information"
-      : "Svar från agenten — verifiera viktig information",
-    claimsBlocked: en ? CLAIMS_BLOCKED_REPLY_EN : CLAIMS_BLOCKED_REPLY,
+    ...t,
+    tooLong: fillText(t.tooLong, { max: MAX_MESSAGE_LENGTH }),
+    claimsBlocked: claimsBlocked[locale].reply,
   };
 }
 
@@ -107,18 +89,10 @@ publicChat.post("/public-chat", async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    const headerLocale =
-      c.req.header("x-roots-locale") === "en" ? "en" : "sv";
-    return c.json(
-      {
-        error:
-          headerLocale === "en" ? "Invalid message." : "Ogiltigt meddelande.",
-      },
-      400
-    );
+    return c.json({ error: publicChatTexts[pageLocale(c) ?? "sv"].invalid }, 400);
   }
 
-  const locale = body.locale === "en" ? "en" : "sv";
+  const locale = isLocale(body.locale) ? body.locale : "sv";
   const copy = chatCopy(locale);
 
   const rateCheck = await publicChatRateLimit(ip);

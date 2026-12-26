@@ -1,5 +1,7 @@
 import { shortTitle } from "./short-title";
 import { appendLesson, stampBlocks } from "./briefing-blocks";
+import { fillText } from "@roots/contracts";
+import { agentReplies } from "../../i18n/texts/agent";
 import type { UiLocale } from "../ui-locale";
 import {
   actionAllowedForDesk,
@@ -14,7 +16,7 @@ import {
   followUpForText,
   greetingForDesk,
   intakeFallback,
-  isSeedBlurbEn,
+  isSeedBlurb,
   localizeDesk,
   looksLikeAutomation,
   looksLikeOpenJob,
@@ -108,11 +110,11 @@ async function persistBrain(
   rewriteReady = false
 ): Promise<void> {
   const data: { blurb?: string; briefing?: string } = {};
-  // Den engelska visningen av såddraden sparas inte över den svenska.
+  // Såddraden visad på ett annat språk sparas inte över den svenska.
   if (
     brain.blurb &&
     brain.blurb !== desk.blurb &&
-    !isSeedBlurbEn(desk.key, brain.blurb)
+    !isSeedBlurb(desk.key, brain.blurb)
   ) {
     data.blurb = brain.blurb;
   }
@@ -135,7 +137,7 @@ export async function ingestDeskChat(args: {
   locale?: UiLocale;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const locale = args.locale ?? "sv";
-  const en = locale === "en";
+  const t = agentReplies[locale];
   const text = args.text?.trim().slice(0, 400) ?? "";
   const desk = await getDesk(args.deskId);
   if (!desk) return { status: 404, body: { error: "NOT_FOUND" } };
@@ -203,8 +205,7 @@ export async function ingestDeskChat(args: {
       const usable = brain.ready && guarded.ok ? brain.drafts : [];
       let reply = brain.reply;
       if (brain.ready && !guarded.ok) {
-        const none = en ? "I did not add a draft." : "Jag lade inget utkast.";
-        reply = `${brain.reply}\n\n${none} ${guarded.reason}`.slice(
+        reply = `${brain.reply}\n\n${t.noDraft} ${guarded.reason}`.slice(
           0,
           1600
         );
@@ -250,9 +251,7 @@ export async function ingestDeskChat(args: {
     await updateDesk(desk.id, { briefing });
     const reply = briefingNeedsIntake(briefing)
       ? intakeFallback(shown.name, text, desk, locale)
-      : en
-        ? `I have noted that. I am ${shown.name}. Tell me when something should happen and I will add a draft.`
-        : `Jag har antecknat det. Jag är ${desk.name}. Säg när något ska hända så lägger jag ett utkast.`;
+      : fillText(t.noted, { name: shown.name });
     const message = await insertMessage({
       deskId: desk.id,
       thread: "desk",
@@ -276,7 +275,7 @@ export async function ingestDeskChat(args: {
   if (looksLikeAutomation(text, locale) || /när /.test(text.toLowerCase())) {
     const blocked = guardDrafts([{ title: text }], locale);
     if (!blocked.ok) {
-      const reply = `${en ? "I cannot take that on." : "Jag kan inte ta det."} ${blocked.reason}`;
+      const reply = `${t.refuse} ${blocked.reason}`;
       const message = await insertMessage({
         deskId: desk.id,
         thread: "desk",
@@ -320,9 +319,7 @@ export async function ingestDeskChat(args: {
 
   if (looksLikeOpenJob(text, locale) || briefingNeedsIntake(desk.briefing)) {
     const reply = briefingNeedsIntake(desk.briefing)
-      ? en
-        ? `${shown.name} here. I have noted that. I cannot think it through right now. Reply again in a while, or fill in what is missing.`
-        : `${desk.name} här. Jag har antecknat. Just nu når jag inte tanken — svara igen om en stund, eller fyll i det som saknas.`
+      ? fillText(t.notedLater, { name: shown.name })
       : intakeFallback(shown.name, text, desk, locale);
     const stub = openBriefingStub(text, desk.briefing);
     if (stub) await updateDesk(desk.id, { briefing: stub });
@@ -343,9 +340,7 @@ export async function ingestDeskChat(args: {
   }
 
   const reply = briefingIsReady(desk.briefing)
-    ? en
-      ? `I have what I need. Say “when …” and I will add a draft under the tasks.`
-      : `Jag har det jag behöver. Säg “när …” så lägger jag ett utkast under uppgifterna.`
+    ? t.ready
     : intakeFallback(shown.name, text, desk, locale);
   const message = await insertMessage({
     deskId: desk.id,

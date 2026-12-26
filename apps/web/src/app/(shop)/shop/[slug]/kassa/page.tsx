@@ -57,6 +57,7 @@ import {
 } from "@/lib/shop-ordering";
 import { ShopUnavailable } from "../shop-unavailable";
 import { keepOnLanguageSwitch } from "@/lib/keep-form";
+import type { Locale } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -69,7 +70,7 @@ interface CheckoutProduct {
 
 function localizedProductName(
   product: CheckoutProduct,
-  locale: "sv" | "en"
+  locale: Locale
 ): string {
   const slug = product.slug;
   if (slug && slug in productDict) {
@@ -613,7 +614,7 @@ function CheckoutPageInner() {
                         className="flex items-start justify-between gap-3 py-2"
                       >
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{l.name}</p>
+                          <p className="break-words font-medium">{l.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {tFill(t.lineQtyPrice, {
                               qty: l.qty,

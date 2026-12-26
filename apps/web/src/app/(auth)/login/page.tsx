@@ -204,7 +204,7 @@ function LoginPageInner() {
               />
               {useBackup && backupCodesLeft > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {tFill(t.mfaBackupRemaining, { count: backupCodesLeft })}
+                  {tFill(backupCodesLeft === 1 ? t.mfaBackupRemainingOne : t.mfaBackupRemaining, { count: backupCodesLeft })}
                 </p>
               )}
               <button

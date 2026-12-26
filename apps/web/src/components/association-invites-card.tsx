@@ -9,9 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 type InviteStatus = "SENT" | "WAITING_APPROVAL" | "USED" | "EXPIRED" | "NOT_SENT" | "LINK_ONLY";
 
@@ -71,7 +71,7 @@ export function AssociationInvitesCard({
 }) {
   const { locale } = useLocale();
   const t = associationFinance.invites[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { toast } = useToast();
 
   const [invites, setInvites] = useState<Invite[] | null>(null);

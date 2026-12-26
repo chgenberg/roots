@@ -1,9 +1,15 @@
 import type { NextConfig } from "next";
+import { resolve } from "node:path";
+import { LOCALE_PREFIXES } from "@roots/contracts";
 
-const SHOP_PATH_PATTERNS = ["/shop/:path*", "/en/shop/:path*"];
+/** Adressen på alla språk: `/shop/:path*`, `/en/shop/:path*`, … */
+const PREFIXES = ["", ...LOCALE_PREFIXES];
+const onEveryLocale = (path: string) => PREFIXES.map((prefix) => `${prefix}${path}`);
+
+const SHOP_PATH_PATTERNS = onEveryLocale("/shop/:path*");
 const SHOP_ROBOTS_TAG = "noindex, nofollow";
 // Vårdnadshavarens godkännande visar barnets namn och födelseår.
-const GUARDIAN_APPROVAL_PATH_PATTERNS = ["/godkann/:path*", "/en/godkann/:path*"];
+const GUARDIAN_APPROVAL_PATH_PATTERNS = onEveryLocale("/godkann/:path*");
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -11,6 +17,19 @@ const nextConfig: NextConfig = {
   // i demofilm-inspelningar. Ingen effekt i produktion.
   devIndicators: false,
   transpilePackages: ["@roots/ui", "@roots/contracts"],
+  webpack(config, { isServer, webpack }) {
+    // Webbläsaren får danska, norska och finska i egna skript, bara på sidor
+    // på det språket (src/i18n/text-pack.ts), i stället för i varje sidas JS.
+    if (!isServer) {
+      config.plugins.push(
+        new webpack.NormalModuleReplacementPlugin(
+          /\/translation-source$/,
+          resolve(__dirname, "src/i18n/translation-source.browser.ts")
+        )
+      );
+    }
+    return config;
+  },
   typescript: {
     // P2.38 (audit 2026-05-26): vi vill att build alltid type-checkar.
     // Tidigare lät vi Dockerfile sätta SKIP_TYPECHECK=true permanent
@@ -178,18 +197,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [
-      {
-        source: "/guider/jamfor-godisforsaljning",
-        destination: "/guider/foreningsforsaljning",
-        permanent: true,
-      },
-      {
-        source: "/en/guider/jamfor-godisforsaljning",
-        destination: "/en/guider/foreningsforsaljning",
-        permanent: true,
-      },
-    ];
+    return PREFIXES.map((prefix) => ({
+      source: `${prefix}/guider/jamfor-godisforsaljning`,
+      destination: `${prefix}/guider/foreningsforsaljning`,
+      permanent: true,
+    }));
   },
 };
 

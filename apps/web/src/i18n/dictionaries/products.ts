@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 /** Per-slug product marketing copy (listing + detail). Prices stay numeric. */
 export type ProductCopy = {
@@ -26,7 +28,7 @@ export type ProductCopy = {
   };
 };
 
-type LocalizedProduct = Record<Locale, ProductCopy>;
+type LocalizedProduct = Record<SourceLocale, ProductCopy>;
 
 const sharedUi = {
   sv: {
@@ -47,7 +49,7 @@ const sharedUi = {
   },
 } as const;
 
-export const products: Record<
+const productsSource: Record<
   "shampoo" | "conditioner" | "body-wash" | "paket-basic" | "paket" | "paket-exclusive",
   LocalizedProduct
 > = {
@@ -301,11 +303,13 @@ export const products: Record<
     },
   },
 };
+export type ProductsTexts = Texts<typeof productsSource>;
+export const products = withTranslations("products", productsSource);
 
 /** Short listing card copy (index page) — overlaps detail but keeps listing taglines. */
-export const productListingExtras: Record<
+const productListingExtrasSource: Record<
   keyof typeof products,
-  Record<Locale, { listingTagline: string; listingHighlights: string[] }>
+  Record<SourceLocale, { listingTagline: string; listingHighlights: string[] }>
 > = {
   shampoo: {
     sv: {
@@ -376,9 +380,11 @@ export const productListingExtras: Record<
     },
   },
 };
+export type ProductListingExtrasTexts = Texts<typeof productListingExtrasSource>;
+export const productListingExtras = withTranslations("productListingExtras", productListingExtrasSource);
 
 /** Copy for the three-pack showcase on the home page and /produkter. */
-export const packageShowcase = {
+const packageShowcaseSource = {
   sv: {
     eyebrow: "Paket",
     title: "Mer rutin, lägre pris",
@@ -408,3 +414,5 @@ export const packageShowcase = {
     },
   },
 } as const;
+export type PackageShowcaseTexts = Texts<typeof packageShowcaseSource>;
+export const packageShowcase = withTranslations("packageShowcase", packageShowcaseSource);

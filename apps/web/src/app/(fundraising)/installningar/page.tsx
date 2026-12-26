@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 import { LocaleLink } from "@/components/locale-link";
 
@@ -63,6 +62,7 @@ import { ClubBrandCard } from "@/components/club-brand/club-brand-card";
 import { AssociationPayoutDetailsCard } from "@/components/association-payout-details-card";
 import { AssociationDeliveryAddressCard } from "@/components/association-delivery-address-card";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -80,7 +80,7 @@ export default function InstallningarPage() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.settings[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const { toast } = useToast();
 
@@ -358,13 +358,13 @@ export default function InstallningarPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                 {t.name}
               </Label>
-              <p className="mt-1 flex items-center gap-2 text-sm font-medium">
-                <User className="h-4 w-4 text-muted-foreground" />
+              <p className="mt-1 flex items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]">
+                <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {me.name || "—"}
               </p>
             </div>
@@ -372,8 +372,8 @@ export default function InstallningarPage() {
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                 {t.email}
               </Label>
-              <p className="mt-1 flex items-center gap-2 text-sm font-medium">
-                <Mail className="h-4 w-4 text-muted-foreground" />
+              <p className="mt-1 flex items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]">
+                <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {me.email}
               </p>
             </div>
@@ -391,8 +391,8 @@ export default function InstallningarPage() {
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                 {t.organisation}
               </Label>
-              <p className="mt-1 flex items-center gap-2 text-sm font-medium">
-                <Building2 className="h-4 w-4 text-muted-foreground" />
+              <p className="mt-1 flex items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]">
+                <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {me.orgName || "—"}
               </p>
             </div>
@@ -411,7 +411,7 @@ export default function InstallningarPage() {
               {t.language}
             </Label>
             <div className="mt-2">
-              <LanguageSwitcher />
+              <LanguageSwitcher align="left" />
             </div>
           </div>
           <div>
@@ -456,7 +456,7 @@ export default function InstallningarPage() {
               </div>
             )}
             <form onSubmit={handleSaveOrg} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Label htmlFor="orgNumber">{t.orgNumber}</Label>
                   <Input
@@ -613,7 +613,7 @@ export default function InstallningarPage() {
                 required
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="newPassword">{t.newPassword}</Label>
                 <Input

@@ -59,6 +59,7 @@ import {
   isTownName,
   tooLongCheckoutField,
   type CheckoutTextField,
+  localePath,
 } from "@roots/contracts";
 import { getShippingSettings } from "../lib/platform-settings";
 import { stockholmDateIso } from "../lib/date";
@@ -70,6 +71,13 @@ import {
   uiErrorFill,
   type UiLocale,
 } from "../lib/ui-locale";
+
+/** Fältets text på skärmen → namnet i svarets `fields`. */
+const DELIVERY_FIELD_NAMES = {
+  fieldAddress: "address",
+  fieldCity: "city",
+  fieldPostalCode: "postalCode",
+} as const;
 
 const log = childLogger("checkout");
 
@@ -232,8 +240,6 @@ checkout.post("/create", async (c) => {
   }
 
   const locale = resolveUiLocale(c, body?.locale);
-  const localePrefix = locale === "en" ? "/en" : "";
-
 
   // P2.13 (audit 2026-05-26): klient-skickad Idempotency-Key (RFC-stil)
   // eller fallback till hash av request body. Två POST /create från
@@ -338,8 +344,7 @@ checkout.post("/create", async (c) => {
     // Stripe-sessionen skapades men varan kunde inte skickas. Vi blockerar
     // INNAN Stripe anropas så ingen fastnar i halv-betalt limbo.
     if (deliveryType === "DIRECT") {
-      const missingKeys: Array<"fieldAddress" | "fieldCity" | "fieldPostalCode"> =
-        [];
+      const missingKeys: Array<keyof typeof DELIVERY_FIELD_NAMES> = [];
       if (!isDeliverableAddress(shippingAddressLine1)) {
         missingKeys.push("fieldAddress");
       }
@@ -351,22 +356,7 @@ checkout.post("/create", async (c) => {
       }
       if (missingKeys.length > 0) {
         const fieldLabels = missingKeys.map((k) => uiError(locale, k));
-        const fieldKeys =
-          locale === "en"
-            ? missingKeys.map((k) =>
-                k === "fieldAddress"
-                  ? "address"
-                  : k === "fieldCity"
-                    ? "city"
-                    : "postalCode"
-              )
-            : missingKeys.map((k) =>
-                k === "fieldAddress"
-                  ? "adress"
-                  : k === "fieldCity"
-                    ? "ort"
-                    : "postnummer"
-              );
+        const fieldKeys = missingKeys.map((k) => DELIVERY_FIELD_NAMES[k]);
         return c.json(
           {
             error: uiErrorFill(locale, "homeDeliveryFieldsRequired", {
@@ -673,8 +663,8 @@ checkout.post("/create", async (c) => {
           quantity: line.quantity,
           unitAmountOre: line.unit_price,
         })),
-        successUrl: `${SITE_URL}${localePrefix}/shop/${sellerSlug}/bekraftelse?order_id=${order.id}&t=${encodeURIComponent(issueOrderViewToken(order.id))}&session_id={CHECKOUT_SESSION_ID}`,
-        cancelUrl: `${SITE_URL}${localePrefix}/shop/${sellerSlug}/kassa?cancelled=1`,
+        successUrl: `${SITE_URL}${localePath(`/shop/${sellerSlug}/bekraftelse`, locale)}?order_id=${order.id}&t=${encodeURIComponent(issueOrderViewToken(order.id))}&session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${SITE_URL}${localePath(`/shop/${sellerSlug}/kassa`, locale)}?cancelled=1`,
         metadata: {
           sellerId: seller.id,
           locale,

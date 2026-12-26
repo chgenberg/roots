@@ -44,6 +44,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 interface Contact {
   email: string;
@@ -298,7 +299,7 @@ export default function GranskningPage() {
                 <h2 className="font-semibold [overflow-wrap:anywhere]">{org.name}</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {tFill(t.registered, {
-                    date: formatDate(org.createdAt, shared.dateLocale),
+                    date: formatDate(org.createdAt, localeTag(locale)),
                   })}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -348,7 +349,7 @@ export default function GranskningPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {r.rejectedReason} ·{" "}
                 {tFill(r.rejectedOn, {
-                  date: formatDate(org.rejection.rejectedAt, shared.dateLocale),
+                  date: formatDate(org.rejection.rejectedAt, localeTag(locale)),
                 })}
               </p>
               <p className="mt-1 whitespace-pre-line text-pretty">{org.rejection.reason}</p>

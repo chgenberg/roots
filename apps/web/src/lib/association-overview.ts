@@ -1,4 +1,6 @@
 import { apiFetch } from "@/lib/api";
+import { localeTag, type Locale } from "@/i18n/config";
+import { withCurrency } from "@/lib/format";
 
 /**
  * Föreningens sidor läser kampanjens läge, målet och försäljningen härifrån
@@ -157,10 +159,10 @@ export function payoutDifference(row: {
 }
 
 /** Öre med två decimaler: "1 234,50 kr" / "SEK 1,234.50". För belopp som ska betalas eller bokföras. */
-export function formatKrExact(ore: number, locale: "sv" | "en" = "sv"): string {
-  const amount = (ore / 100).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+export function formatKrExact(ore: number, locale: Locale = "sv"): string {
+  const amount = (ore / 100).toLocaleString(localeTag(locale), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
+  return withCurrency(amount, locale);
 }

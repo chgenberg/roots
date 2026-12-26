@@ -7,7 +7,7 @@ import { BreadcrumbJsonLd } from "@/components/json-ld";
 import { ClubMorphLink } from "@/components/club-morph-link";
 import { LocaleLink } from "@/components/locale-link";
 import { Button } from "@/components/ui/button";
-import { connectedClubs, getClub } from "@/content/clubs";
+import { connectedClubs, getClub, getClubCopy } from "@/content/clubs";
 import { getHome, getPage } from "@/i18n/get-dictionary";
 import { withLocale } from "@/i18n/paths";
 import { getRequestLocale } from "@/i18n/request-locale";
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!club) {
     return pageMetadata({ title: "Roots", description: "", path: `/klubbar/${slug}`, locale, noindex: true });
   }
-  const copy = club.copy[locale];
+  const copy = getClubCopy(club, locale);
   return pageMetadata({
     title: `${club.name} – ${copy.sport}`,
     description: copy.summary,
@@ -45,7 +45,7 @@ export default async function ClubPage({ params }: PageProps) {
   const club = getClub(slug);
   if (!club) notFound();
 
-  const copy = club.copy[locale];
+  const copy = getClubCopy(club, locale);
   const t = getHome(locale).clubs;
   const homeLabel = getPage("produkter", locale).breadcrumbHome;
   const others = connectedClubs.filter((c) => c.slug !== club.slug);
@@ -69,7 +69,7 @@ export default async function ClubPage({ params }: PageProps) {
             ]}
           />
 
-          <div className="mt-10 grid gap-10 md:grid-cols-[minmax(0,1fr)_320px] md:gap-14">
+          <div className="mt-10 grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_320px] md:gap-14">
             <div>
               <p className="text-sm font-semibold text-brand-700">{copy.sport}</p>
               <h1 className="mt-2 text-4xl tracking-tight md:text-5xl">{club.name}</h1>
@@ -81,7 +81,7 @@ export default async function ClubPage({ params }: PageProps) {
                 ))}
               </div>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button size="lg" asChild>
+                <Button size="lg" className="px-5 sm:px-8" asChild>
                   <a href={club.website} target="_blank" rel="noopener noreferrer">
                     {t.visitSite}
                     <ArrowUpRight className="ml-1 h-4 w-4" aria-hidden />
@@ -144,7 +144,7 @@ export default async function ClubPage({ params }: PageProps) {
                     />
                   </div>
                   <p className="mt-3 text-sm font-semibold leading-tight text-[#5E5341]">{other.name}</p>
-                  <p className="mt-1 text-xs text-[#7F715B]">{other.copy[locale].sport}</p>
+                  <p className="mt-1 text-xs text-[#7F715B]">{getClubCopy(other, locale).sport}</p>
                 </ClubMorphLink>
               </li>
             ))}

@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
-import { REVENUE_ORDER_STATUSES } from "@roots/contracts";
+import { REVENUE_ORDER_STATUSES, isLocale } from "@roots/contracts";
 import { db } from "@roots/db";
 import { customerOrders } from "@roots/db/schema";
 import { redis } from "../redis";
@@ -501,7 +501,7 @@ async function retryMissingConfirmations(input: {
     await input.pacer.before();
     const outcome = await sendOrderConfirmationIfNeeded(
       order.id,
-      order.locale === "en" ? "en" : "sv"
+      isLocale(order.locale) ? order.locale : "sv"
     ).catch(() => "failed" as const);
     input.pacer.after();
     if (

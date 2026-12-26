@@ -11,6 +11,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { withCurrency } from "@/lib/format";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 interface MonthRow {
   month: string;
@@ -109,7 +110,7 @@ export default function IntakterPage() {
               <Wallet className="h-5 w-5 text-brand-400" />
               <div>
                 <p className="text-2xl font-bold">
-                  {withCurrency(totalEarned.toLocaleString(shared.dateLocale), locale)}
+                  {withCurrency(totalEarned.toLocaleString(localeTag(locale)), locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {isPlatform ? t.totalSold : t.totalEarned}
@@ -125,7 +126,7 @@ export default function IntakterPage() {
               <div>
                 <p className="text-2xl font-bold">
                   {thisMonth
-                    ? withCurrency(thisMonthRevenue.toLocaleString(shared.dateLocale), locale)
+                    ? withCurrency(thisMonthRevenue.toLocaleString(localeTag(locale)), locale)
                     : "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.thisMonth}</p>
@@ -174,7 +175,7 @@ export default function IntakterPage() {
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <p className="font-semibold">
-                        {withCurrency(m.revenue.toLocaleString(shared.dateLocale), locale)}
+                        {withCurrency(m.revenue.toLocaleString(localeTag(locale)), locale)}
                       </p>
                     </div>
                   </div>

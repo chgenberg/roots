@@ -1,7 +1,8 @@
 "use client";
 
-import { LEGAL_IDENTITY, formatAddressSingleLine } from "@/lib/legal-identity";
+import { LEGAL_IDENTITY, contactPhone, formatAddressSingleLine } from "@/lib/legal-identity";
 import { useLocale } from "@/i18n/locale-context";
+import { ui } from "@/i18n/dictionaries/ui";
 
 interface LegalIdentityBlockProps {
   /** "compact" = comma-separated inline; "block" = stacked multi-line. */
@@ -22,8 +23,8 @@ export function LegalIdentityBlock({
   showContact = false,
 }: LegalIdentityBlockProps) {
   const { locale } = useLocale();
-  const orgLabel = locale === "en" ? "Company reg. no." : "Org.nr";
-  const phone = LEGAL_IDENTITY.contact.phone;
+  const orgLabel = ui[locale].orgNumber;
+  const phone = contactPhone(locale);
   const phoneDigits = LEGAL_IDENTITY.contact.phoneE164;
 
   if (variant === "block") {

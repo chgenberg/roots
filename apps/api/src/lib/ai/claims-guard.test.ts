@@ -20,6 +20,16 @@ describe("checkMedicalClaims", () => {
     "A gentle treatment for psoriasis.",
     "It is clinically proven to make hair thicker.",
     "You seem to have seborrhoeic dermatitis.",
+    "Shampooen fjerner skæl på en uge.",
+    "Den behandler eksem og psoriasis.",
+    "Balsammen forebygger hårtab.",
+    "Sjampoen fjerner flass på en uke.",
+    "Den motvirker hårtap.",
+    "Den lindrer kløende hodebunn og behandler betennelse.",
+    "Shampoo poistaa hilseen viikossa.",
+    "Se parantaa ihottuman ja psoriasiksen.",
+    "Hoitoaine ehkäisee hiustenlähtöä.",
+    "Hilsettä voi hoitaa shampoollamme.",
   ];
 
   for (const text of blocked) {
@@ -37,6 +47,12 @@ describe("checkMedicalClaims", () => {
     "Om du har problem med hårbotten är det bäst att prata med en frisör.",
     "The shampoo is made for a dry scalp and contains aloe vera.",
     "The conditioner makes your hair softer and easier to comb.",
+    "Shampooen er lavet til en tør hovedbund og indeholder aloe vera.",
+    "Balsammen gør håret blødere og lettere at rede.",
+    "Sjampoen er laget for tørr hodebunn og inneholder aloe vera.",
+    "Balsamen gjør håret mykere og lettere å gre.",
+    "Shampoo on tehty kuivalle hiuspohjalle ja sisältää aloe veraa.",
+    "Hoitoaine tekee hiuksista pehmeät ja helpommat kammata.",
     "Leave it in for a minute, then rinse to remove any residue.",
     "If your scalp is bothering you, a hairdresser or doctor is the right place to turn.",
     "It is a mild shampoo for all hair types and works well as a treat after training.",
@@ -50,6 +66,14 @@ describe("checkMedicalClaims", () => {
 
   it("hanterar tom sträng", () => {
     expect(checkMedicalClaims("").ok).toBe(true);
+  });
+});
+
+describe("checkMedicalClaims på norska", () => {
+  it("släpper igenom att chatten avstår från råd men stoppar påståenden", () => {
+    expect(checkMedicalClaims("Jeg kan ikke gi medisinske råd.").ok).toBe(true);
+    expect(checkMedicalClaims("Sjampoen har medisinske egenskaper.").ok).toBe(false);
+    expect(checkMedicalClaims("Det er en medisinsk sjampo.").ok).toBe(false);
   });
 });
 

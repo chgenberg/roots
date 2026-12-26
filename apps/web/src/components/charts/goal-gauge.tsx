@@ -2,7 +2,8 @@
 
 import { CHART } from "./theme";
 import { useLocale } from "@/i18n/locale-context";
-import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { formatPercent } from "@/lib/format";
+import { charts } from "@/i18n/dictionaries/charts";
 import { tFill } from "@/i18n/format";
 
 interface GoalGaugeProps {
@@ -27,7 +28,7 @@ export function GoalGauge({
   goalLabel,
 }: GoalGaugeProps) {
   const { locale } = useLocale();
-  const t = fundraisingPages.stats[locale];
+  const t = charts[locale];
   const pct = goalOre > 0 ? Math.min(1, currentOre / goalOre) : 0;
   const pctLabel = goalOre > 0 ? Math.round((currentOre / goalOre) * 100) : 0;
   const dash = pct * SEMI;
@@ -40,7 +41,7 @@ export function GoalGauge({
         height={size / 2 + 16}
         viewBox="0 0 200 116"
         role="img"
-        aria-label={t.chartGoalAria}
+        aria-label={t.goalAria}
       >
         {/* track */}
         <path
@@ -67,7 +68,7 @@ export function GoalGauge({
           className="fill-foreground"
           style={{ fontSize: 26, fontWeight: 800 }}
         >
-          {goalOre > 0 ? `${pctLabel}%` : "–"}
+          {goalOre > 0 ? formatPercent(pctLabel, locale) : "–"}
         </text>
         <text
           x="100"
@@ -83,8 +84,8 @@ export function GoalGauge({
         <p className="text-lg font-bold">{format(currentOre)}</p>
         <p className="text-xs text-muted-foreground">
           {goalOre > 0
-            ? tFill(goalLabel ?? t.goalLabel, { amount: format(goalOre) })
-            : t.noGoalYet}
+            ? tFill(goalLabel ?? t.goal, { amount: format(goalOre) })
+            : t.noGoal}
         </p>
       </div>
     </div>

@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const auth = {
+const authSource = {
   layout: {
     sv: { ariaHome: "Roots — startsida" },
     en: { ariaHome: "Roots — home" },
@@ -59,6 +61,7 @@ export const auth = {
       mfaBackupLabel: "Reservkod",
       mfaUseBackup: "Har du inte appen? Använd en reservkod",
       mfaUseApp: "Använd koden från appen",
+      mfaBackupRemainingOne: "Du har {count} reservkod kvar.",
       mfaBackupRemaining: "Du har {count} reservkoder kvar.",
       signedOut:
         "Du har blivit utloggad. Logga in igen så kommer du tillbaka till sidan.",
@@ -92,6 +95,7 @@ export const auth = {
       mfaBackupLabel: "Backup code",
       mfaUseBackup: "Do not have the app? Use a backup code",
       mfaUseApp: "Use the code from the app",
+      mfaBackupRemainingOne: "You have {count} backup code left.",
       mfaBackupRemaining: "You have {count} backup codes left.",
       signedOut:
         "You have been signed out. Sign in again and you will return to the page.",
@@ -526,7 +530,9 @@ export const auth = {
       errorServer: "Could not reach the server. Please try again.",
     },
   },
-} as const satisfies Record<string, Record<Locale, Record<string, string>>>;
+} as const satisfies Record<string, Record<SourceLocale, Record<string, string>>>;
+export type AuthTexts = Texts<typeof authSource>;
+export const auth = withTranslations("auth", authSource);
 
 export type AuthLoginCopy = (typeof auth.login)[Locale];
 export type AuthForgotCopy = (typeof auth.forgot)[Locale];

@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 type ProductPreview = {
   slug: string;
@@ -85,7 +87,7 @@ type HomeCopy = {
   };
 };
 
-export const home: Record<Locale, HomeCopy> = {
+const homeSource: Record<SourceLocale, HomeCopy> = {
   sv: {
     hero: {
       titleLine1: "Allt som växer börjar med starka rötter",
@@ -336,3 +338,5 @@ export const home: Record<Locale, HomeCopy> = {
     },
   },
 };
+export type HomeTexts = Texts<typeof homeSource>;
+export const home = withTranslations("home", homeSource);

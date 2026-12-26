@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@roots/contracts";
+import { emails } from "../../i18n/texts/emails";
 import {
   associationApprovedEmail,
   guardianApprovalRequestEmail,
@@ -98,18 +100,16 @@ describe("payoutPaidEmail", () => {
     expect(sv).not.toContain("vid registreringen");
     const en = payoutPaidEmail({ ...base, locale: "en" }).html;
     expect(en).toContain("SEK 558.25");
-    expect(en).toContain("under\n        Settings");
+    expect(en).toContain("under Settings");
   });
 
   it("delar inte rubrikerna mitt i ord på en telefon", () => {
     const params = { ...base, teamName: "P12 Vikingarna", paymentReference: "RT-1234" };
-    const labels = {
-      sv: ["Lag", "Belopp", "Datum", "Referens"],
-      en: ["Team", "Amount", "Date", "Reference"],
-    };
-    for (const locale of ["sv", "en"] as const) {
+    for (const locale of LOCALES) {
       const { html } = payoutPaidEmail({ ...params, locale });
-      for (const label of labels[locale]) {
+      const t = emails.payoutPaid[locale];
+      for (const label of [t.team, t.amount, t.date, t.reference]) {
+        expect(html).toContain(`>${label}</td>`);
         const cell = html.slice(0, html.indexOf(`>${label}</td>`)).split("<td").at(-1);
         expect(cell).toContain("word-break:normal;overflow-wrap:normal");
       }
@@ -152,17 +152,26 @@ describe("orderConfirmationEmail", () => {
   });
 
   it("delar inte rubrikerna mitt i ord på en telefon", () => {
-    const html = orderConfirmationEmail({
-      ...base,
-      deliveryType: "BULK",
-      sellerName: "Anna K.",
-      teamName: "P12 Vikingarna",
-      associationName: "IK Test",
-    }).html;
-    for (const label of ["Säljare", "Du stöttar", "Leverans"]) {
-      const cell = html.slice(0, html.indexOf(`>${label}</td>`)).split("<td").at(-1);
-      expect(cell).toContain("word-break:normal");
-      expect(cell).toContain("overflow-wrap:normal");
+    for (const locale of LOCALES) {
+      const { html } = orderConfirmationEmail({
+        ...base,
+        deliveryType: "BULK",
+        sellerName: "Anna K.",
+        teamName: "P12 Vikingarna",
+        associationName: "IK Test",
+        locale,
+      });
+      const t = emails.orderConfirmation[locale];
+      for (const label of [t.seller, t.supports, t.delivery]) {
+        expect(html).toContain(`>${label}</td>`);
+        const cell = html.slice(0, html.indexOf(`>${label}</td>`)).split("<td").at(-1);
+        expect(cell).toContain("word-break:normal;overflow-wrap:normal");
+      }
+      for (const label of [t.product, t.qty, t.sum]) {
+        expect(html).toContain(`>${label}</th>`);
+        const cell = html.slice(0, html.indexOf(`>${label}</th>`)).split("<th").at(-1);
+        expect(cell).toContain("word-break:normal;overflow-wrap:normal");
+      }
     }
   });
 

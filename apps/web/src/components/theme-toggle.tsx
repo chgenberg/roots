@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
 import { useLocale } from "@/i18n/locale-context";
+import { ui } from "@/i18n/dictionaries/ui";
 
 const STORAGE_KEY = "roots-theme";
 
@@ -33,13 +34,7 @@ export function ThemeToggle() {
       onClick={toggle}
       className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-brand-50 hover:text-foreground"
       aria-label={
-        dark
-          ? locale === "en"
-            ? "Switch to light mode"
-            : "Byt till ljust läge"
-          : locale === "en"
-            ? "Switch to dark mode"
-            : "Byt till mörkt läge"
+        dark ? ui[locale].toLightMode : ui[locale].toDarkMode
       }
     >
       {dark ? (

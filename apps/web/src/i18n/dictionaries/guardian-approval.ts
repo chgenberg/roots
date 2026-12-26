@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 type GuardianApprovalCopy = {
   metaTitle: string;
@@ -49,7 +51,7 @@ type GuardianApprovalCopy = {
   questions: string;
 };
 
-export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
+const guardianApprovalSource: Record<SourceLocale, GuardianApprovalCopy> = {
   sv: {
     metaTitle: "Godkänn säljarkonto",
     metaDescription:
@@ -165,3 +167,5 @@ export const guardianApproval: Record<Locale, GuardianApprovalCopy> = {
     questions: "Questions? Email hej@roots.nu.",
   },
 };
+export type GuardianApprovalTexts = Texts<typeof guardianApprovalSource>;
+export const guardianApproval = withTranslations("guardianApproval", guardianApprovalSource);

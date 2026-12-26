@@ -221,7 +221,7 @@ export function MfaSection({ onDone }: { onDone?: () => void } = {}) {
         <p className="text-sm text-muted-foreground">
           {t.enabledBody}
           {status.backupCodesRemaining > 0
-            ? tFill(t.backupRemaining, {
+            ? tFill(status.backupCodesRemaining === 1 ? t.backupRemainingOne : t.backupRemaining, {
                 count: status.backupCodesRemaining,
               })
             : t.backupNone}

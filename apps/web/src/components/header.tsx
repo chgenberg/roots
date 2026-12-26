@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { ArrowRight, User, Search } from "lucide-react";
+import { LOCALE_INFO } from "@roots/contracts";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchTrigger } from "@/components/search-dialog";
 import { AnnouncementBar } from "@/components/announcement-bar";
@@ -12,6 +13,7 @@ import { RootsLogo } from "@/components/brand";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
+import { stripLocalePrefix } from "@/i18n/paths";
 
 const NAV_HREFS = [
   { href: "/produkter", key: "products" as const },
@@ -92,7 +94,7 @@ export function Header() {
   }, [pathname]);
 
   useEffect(() => {
-    document.documentElement.lang = locale;
+    document.documentElement.lang = LOCALE_INFO[locale].htmlLang;
   }, [locale]);
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -100,7 +102,7 @@ export function Header() {
 
   // usePathname, not window.location: on a soft navigation the header
   // re-renders before the browser URL changes, so window.location is stale.
-  const barePath = (pathname || "/").replace(/^\/en(?=\/|$)/, "") || "/";
+  const barePath = stripLocalePrefix(pathname || "/");
   const isActive = (href: string) =>
     barePath === href || barePath.startsWith(href + "/");
 

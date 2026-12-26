@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { LOCALE_PREFIXES, resolveCanonicalSiteUrl } from "@roots/contracts";
 
 const BASE_URL = resolveCanonicalSiteUrl();
 
@@ -44,7 +44,7 @@ export default function robots(): MetadataRoute.Robots {
           "/konto/",
           // Vårdnadshavarens godkännande: token i länken, barnets namn på sidan.
           "/godkann/",
-          "/en/godkann/",
+          ...LOCALE_PREFIXES.map((prefix) => `${prefix}/godkann/`),
           "/login",
           "/registrera",
           "/glomt-losenord",

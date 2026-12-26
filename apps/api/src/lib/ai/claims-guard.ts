@@ -51,6 +51,19 @@ const CONDITIONS = [
   "diseases?",
   "dandruff",
   "itchy scalp",
+  // Danska och norska.
+  "hårtab",
+  "hårtap",
+  "skæl",
+  "flass",
+  "sopp",
+  "svampe\\w*",
+  "betændelse",
+  "betennelse",
+  "kviser",
+  "sygdom(?:me)?",
+  "sykdom(?:mer)?",
+  "kløende (?:hovedbund|hodebunn)",
 ];
 
 const TREATMENT_VERBS = [
@@ -82,7 +95,28 @@ const TREATMENT_VERBS = [
   "relieves?",
   "prevents?",
   "stops?",
+  "helbreder?",
+  "kurerer",
+  "behandler",
+  "fjerner",
+  "forebygger",
+  "modvirker",
+  "motvirker",
+  "stopper",
+  "lindrer",
+  "kvitter",
+  "blir kvitt",
+  "slipper af med",
 ];
+
+/**
+ * Finskan böjer orden, så där räcker början av ordet. `\b` räknar inte ä och
+ * ö som bokstäver och kan inte användas i kanten av dem.
+ */
+const FINNISH_CONDITIONS =
+  "(?:ihottum|ekseem|psoria|sieni|hilse|hiustenläh|kaljuun|tulehdu|infektio|akne|ruusufinn|syöp|sairau|taudi|taute)";
+const FINNISH_VERBS =
+  "(?:paranta|paranee|hoita|hoito|hoide|lievit|poista|ehkäis|estä|torju|eroon)";
 
 /**
  * "botar mjäll", "behandlar eksem", "tar bort svamp" — verb och tillstånd
@@ -99,11 +133,19 @@ const TREATMENT_PATTERNS: RegExp[] = [
     `\\b(?:${CONDITIONS.join("|")})\\b[^.!?]{0,40}?\\b(?:${TREATMENT_VERBS.join("|")}|försvinner|botas|behandlas)\\b`,
     "i"
   ),
+  new RegExp(
+    `(?<!\\p{L})(?:${FINNISH_VERBS}\\p{L}*[^.!?]{0,40}?(?<!\\p{L})${FINNISH_CONDITIONS}|${FINNISH_CONDITIONS}\\p{L}*[^.!?]{0,40}?(?<!\\p{L})${FINNISH_VERBS})`,
+    "iu"
+  ),
   // Direkta läkemedelsanspråk och diagnoser.
   /\b(?:medicinsk|kliniskt bevisad|klinisk studie visar|receptfri|läkemedel|diagnos(?:tiserar|en)?)\b/i,
   /\bdu (?:har|lider av|verkar ha)\b[^.!?]{0,30}?\b(?:eksem|psoriasis|svamp|dermatit|alopeci|infektion)\b/i,
   /\b(?:clinically (?:proven|tested)|clinical (?:study|studies|trials?) (?:shows?|proves?)|medicinal|over-the-counter|diagnos(?:e[sd]?|is))\b/i,
   /\byou (?:have|suffer from|(?:seem|appear) to have|(?:may|might|probably) have)\b[^.!?]{0,30}?\b(?:eczema|psoriasis|fung(?:us|al)|(?:seborrh?o?eic )?dermatitis|alopecia|ringworm|infection)\b/i,
+  /\b(?:medisinske?\b(?! råd)|klinisk (?:bevist|testet|dokumenteret|dokumentert)|lægemid|legemid|diagnose[rn]?\b)/i,
+  /\bdu (?:har|lider (?:af|av)|ser ud til at have|ser ut til å ha)\b[^.!?]{0,30}?\b(?:eksem|psoriasis|svamp|sopp|dermatit|alopeci|infeksjon)/i,
+  /(?<!\p{L})(?:lääkinnälli|lääkkee|lääke(?!tie)|kliinisesti (?:todiste|testat)|diagnoos)/iu,
+  /(?<!\p{L})sinulla (?:on|näyttää olevan|saattaa olla)[^.!?]{0,30}?(?:ihottum|ekseem|psoria|sieni|infektio|tulehdu)/iu,
 ];
 
 export interface ClaimsCheck {
@@ -188,22 +230,7 @@ export function createClaimsStreamFilter() {
 export interface StreamFilterResult {
   /** Text som är granskad och säker att skicka vidare. */
   emit: string;
-  /** True när svaret ska stoppas och ersättas med CLAIMS_BLOCKED_REPLY. */
+  /** True när svaret ska stoppas och ersättas med `claimsBlocked`. */
   blocked: boolean;
   matched?: string;
 }
-
-/** Vad användaren ser i stället för ett blockerat svar. */
-export const CLAIMS_BLOCKED_REPLY =
-  "Där vill jag inte gissa. Roots är hudvård och hårvård, inte läkemedel, " +
-  "så jag kan inte uttala mig om hudbesvär eller behandlingar. Handlar det " +
-  "om något som besvärar dig är frisör, hudterapeut eller läkare rätt " +
-  "instans. Vill du veta vad produkterna innehåller och hur de används " +
-  "svarar jag gärna på det — eller maila hej@roots.nu.";
-
-export const CLAIMS_BLOCKED_REPLY_EN =
-  "I would rather not guess there. Roots is skin and hair care, not medicine, " +
-  "so I cannot comment on skin conditions or treatments. If something is " +
-  "bothering you, a hairdresser, skin therapist or doctor is the right place " +
-  "to turn. If you want to know what is in the products and how to use them, " +
-  "I am happy to help — or email hej@roots.nu.";

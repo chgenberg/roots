@@ -168,7 +168,7 @@ export default function RegisterPage() {
             onClick={() => {
               setType("association");
             }}
-            className="flex w-full items-start gap-4 rounded-2xl border-2 border-brand-700/20 bg-brand-50 p-6 text-left transition-all hover:border-brand-700/40 hover:shadow-sm"
+            className="flex w-full items-start gap-3 rounded-2xl border-2 border-brand-700/20 bg-brand-50 p-4 sm:gap-4 sm:p-6 text-left transition-all hover:border-brand-700/40 hover:shadow-sm"
           >
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-700 text-white">
               <Building2 className="h-7 w-7" />

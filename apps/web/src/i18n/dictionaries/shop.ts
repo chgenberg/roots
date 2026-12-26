@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const shop = {
+const shopSource = {
   footer: {
     sv: {
       legalNavAria: "Juridiskt",
@@ -488,7 +490,9 @@ export const shop = {
       orgFallback: "the club",
     },
   },
-} as const satisfies Record<string, Record<Locale, Record<string, string>>>;
+} as const satisfies Record<string, Record<SourceLocale, Record<string, string>>>;
+export type ShopTexts = Texts<typeof shopSource>;
+export const shop = withTranslations("shop", shopSource);
 
 export type ShopStorefrontCopy = (typeof shop.storefront)[Locale];
 export type ShopCheckoutCopy = (typeof shop.checkout)[Locale];

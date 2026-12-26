@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const appCommon = {
+const appCommonSource = {
   sv: {
     retry: "Försök igen",
     cancel: "Avbryt",
@@ -21,7 +23,6 @@ export const appCommon = {
     notificationsClose: "Stäng notifikationer",
     justNow: "nyss",
     noData: "Inget att visa än.",
-    dateLocale: "sv-SE",
     serviceUnavailable:
       "Tjänsten är tillfälligt otillgänglig. Försök igen om en stund.",
     serviceUnavailableShort: "Tjänsten är tillfälligt otillgänglig",
@@ -52,7 +53,6 @@ export const appCommon = {
     notificationsClose: "Close notifications",
     justNow: "just now",
     noData: "Nothing to show yet.",
-    dateLocale: "en-GB",
     serviceUnavailable:
       "The service is temporarily unavailable. Please try again shortly.",
     serviceUnavailableShort: "The service is temporarily unavailable",
@@ -63,4 +63,6 @@ export const appCommon = {
     hidePassword: "Hide password",
     signedOut: "You have been signed out. Please sign in again.",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type AppCommonTexts = Texts<typeof appCommonSource>;
+export const appCommon = withTranslations("appCommon", appCommonSource);

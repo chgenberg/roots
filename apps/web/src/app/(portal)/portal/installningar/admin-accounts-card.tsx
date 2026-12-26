@@ -12,8 +12,9 @@ import { useToast } from "@/components/ui/toast";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
-import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
+import { portalPages } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 /**
  * Personliga adminkonton: lista, bjud in en kollega, stäng av ett konto.
@@ -48,7 +49,7 @@ interface ChangeResponse {
 export function AdminAccountsCard() {
   const { locale } = useLocale();
   const t = portalPages.adminkonton[locale];
-  const dateLocale = portalShared[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { toast } = useToast();
 
   const [accounts, setAccounts] = useState<AdminAccount[] | null>(null);

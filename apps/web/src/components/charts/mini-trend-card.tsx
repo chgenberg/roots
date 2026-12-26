@@ -10,7 +10,7 @@ import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
+import { localeTag } from "@/i18n/config";
 
 interface MiniTrendCardProps {
   /** Stats-endpoint, t.ex. "/v1/dashboard/association/stats". */
@@ -35,7 +35,7 @@ function fromFirstSale(points: TrendPoint[]): TrendPoint[] {
 export function MiniTrendCard({ path, href, hideTotal = false }: MiniTrendCardProps) {
   const { locale } = useLocale();
   const t = fundraisingPages.miniTrend[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { data, loading } = useStats(path);
 
   return (

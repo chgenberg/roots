@@ -8,6 +8,7 @@ import { ProductsPreview } from "@/components/sections/products-preview";
 import { PackageShowcase } from "@/components/sections/package-showcase";
 import { Gamification } from "@/components/sections/gamification";
 import { WebPageJsonLd } from "@/components/json-ld";
+import { site } from "@/i18n/dictionaries/site";
 import { pageMetadata } from "@/lib/seo";
 import { withLocale } from "@/i18n/paths";
 import { getRequestLocale } from "@/i18n/request-locale";
@@ -15,27 +16,13 @@ import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
-  const title =
-    locale === "en"
-      ? "Hair care that clubs sell"
-      : "Hårvård som föreningar säljer";
-  const description =
-    locale === "en"
-      ? "Shampoo, conditioner and body wash. Clubs sell Roots and keep 35% of every purchase."
-      : "Schampo, balsam och body wash. Föreningar säljer Roots och behåller 35 % av varje köp.";
+  const { homeTitle: title, homeDescription: description } = site[locale];
   return pageMetadata({ title, description, path: "/", locale });
 }
 
 export default async function Home() {
   const locale = await getRequestLocale();
-  const title =
-    locale === "en"
-      ? "Hair care that clubs sell"
-      : "Hårvård som föreningar säljer";
-  const description =
-    locale === "en"
-      ? "Shampoo, conditioner and body wash. Clubs sell Roots and keep 35% of every purchase."
-      : "Schampo, balsam och body wash. Föreningar säljer Roots och behåller 35 % av varje köp.";
+  const { homeTitle: title, homeDescription: description } = site[locale];
 
   return (
     <>

@@ -43,6 +43,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import { cn } from "@/lib/utils";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -114,7 +115,7 @@ export default function KundordrarPage() {
   const shared = portalShared[locale];
   const user = usePortalUser();
   const { toast } = useToast();
-  const dateLocale = locale === "en" ? "en-GB" : "sv-SE";
+  const dateLocale = localeTag(locale);
 
   const [view, setView] = useState<View>("queue");
   const [date, setDate] = useState("");

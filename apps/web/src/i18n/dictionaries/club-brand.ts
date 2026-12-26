@@ -1,4 +1,7 @@
-export const clubBrand = {
+import type { Texts } from "@roots/contracts";
+import { withTranslations } from "../translations";
+
+const clubBrandSource = {
   sv: {
     websiteLabel: "Föreningens webbplats eller webbshop",
     websiteHint:
@@ -58,3 +61,5 @@ export const clubBrand = {
       "Shown in the club's shops, on the invite pages and in the dashboards for the club, teams and sellers — together with Roots' colours.",
   },
 } as const;
+export type ClubBrandTexts = Texts<typeof clubBrandSource>;
+export const clubBrand = withTranslations("clubBrand", clubBrandSource);

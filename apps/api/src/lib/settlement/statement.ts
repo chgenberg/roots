@@ -1,8 +1,9 @@
 import ExcelJS from "exceljs";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
+import { LOCKED_MARGIN_PERCENT, fillText, withCurrency } from "@roots/contracts";
 import { db } from "@roots/db";
 import { auditLogs, campaigns, customerOrders, organizations, payouts, teams } from "@roots/db/schema";
+import { settlement } from "../../i18n/texts/settlement";
 import { goodsOreSql } from "../order-money";
 import type { UiLocale } from "../ui-locale";
 import {
@@ -386,103 +387,6 @@ export async function buildSettlementStatement(
 
 // ── Filer ────────────────────────────────────────────────────────
 
-const LABELS = {
-  sv: {
-    title: "Avräkningsnota",
-    preliminaryTitle: "Preliminär avräkningsnota",
-    from: "Från",
-    association: "Förening",
-    orgNumber: "Organisationsnummer",
-    campaign: "Kampanj",
-    period: "Period",
-    created: "Skapad",
-    payoutStatus: "Utbetalning",
-    order: "Ordernummer",
-    date: "Datum",
-    team: "Lag",
-    goods: "Varuvärde (kr)",
-    refunded: "Återbetalt (kr)",
-    net: "Försäljning (kr)",
-    percent: "Andel (%)",
-    share: "Föreningens andel (kr)",
-    note: "Anmärkning",
-    fullyRefunded: "Helt återbetald",
-    partlyRefunded: "Delvis återbetald",
-    sum: "Summa",
-    totalSales: "Summa försäljning",
-    clubShare: "Föreningens andel",
-    perTeam: "Per lag",
-    orders: "Antal ordrar",
-    paidOut: "Utbetalt (kr)",
-    paidAt: "Betald",
-    reference: "Referens",
-    differs:
-      "Utbetalt belopp skiljer sig från underlaget eftersom en order återbetalats efter utbetalningen. Roots reglerar mellanskillnaden med föreningen.",
-    differsLatePayment:
-      "Utbetalt belopp är lägre än underlaget eftersom en order betalades efter utbetalningen. Roots betalar ut mellanskillnaden till föreningen.",
-    differenceSettled:
-      "{team}: utbetalt belopp skiljer sig från underlaget eftersom en order ändrats efter utbetalningen. Mellanskillnaden reglerades {date}.",
-    basis:
-      "Varuvärdet är det kunderna betalat för varor, utan frakt. Återbetalt är avdraget. Föreningens andel räknas per order.",
-    unverified: "Manuella ordrar som inte är bekräftade ingår inte: {count} st, {amount} kr.",
-    statuses: {
-      NONE: "Inte avräknad",
-      PENDING: "Väntar på utbetalning",
-      INVOICED: "Fakturerad",
-      PAID: "Utbetald",
-      PARTLY_PAID: "Delvis utbetald",
-      NOTHING_DUE: "Inget att betala ut",
-    },
-  },
-  en: {
-    title: "Settlement statement",
-    preliminaryTitle: "Preliminary settlement statement",
-    from: "From",
-    association: "Club",
-    orgNumber: "Company registration number",
-    campaign: "Campaign",
-    period: "Period",
-    created: "Created",
-    payoutStatus: "Payout",
-    order: "Order number",
-    date: "Date",
-    team: "Team",
-    goods: "Goods value (SEK)",
-    refunded: "Refunded (SEK)",
-    net: "Sales (SEK)",
-    percent: "Share (%)",
-    share: "Club share (SEK)",
-    note: "Note",
-    fullyRefunded: "Fully refunded",
-    partlyRefunded: "Partly refunded",
-    sum: "Total",
-    totalSales: "Total sales",
-    clubShare: "Club share",
-    perTeam: "Per team",
-    orders: "Orders",
-    paidOut: "Paid out (SEK)",
-    paidAt: "Paid",
-    reference: "Reference",
-    differs:
-      "The amount paid differs from this statement because an order was refunded after the payout. Roots settles the difference with the club.",
-    differsLatePayment:
-      "The amount paid is lower than this statement because an order was paid after the payout. Roots pays the difference to the club.",
-    differenceSettled:
-      "{team}: the amount paid differs from this statement because an order changed after the payout. The difference was settled on {date}.",
-    basis:
-      "Goods value is what customers paid for goods, without shipping. Refunds are deducted. The club share is calculated per order.",
-    unverified: "Manual orders that are not confirmed are not included: {count}, SEK {amount}.",
-    statuses: {
-      NONE: "Not settled",
-      PENDING: "Awaiting payout",
-      INVOICED: "Invoiced",
-      PAID: "Paid out",
-      PARTLY_PAID: "Partly paid out",
-      NOTHING_DUE: "Nothing to pay out",
-    },
-  },
-} as const;
-
 /** Öre till kronor som tal med två decimaler. */
 const kr = (ore: number) => Math.round(ore) / 100;
 
@@ -495,7 +399,7 @@ function safeText(value: string): string {
 }
 
 function metaRows(statement: SettlementStatement, locale: UiLocale): Array<[string, string]> {
-  const t = LABELS[locale];
+  const t = settlement[locale];
   return [
     [t.from, `${statement.issuer.name}, ${statement.issuer.orgNumber}`],
     [t.association, statement.organization.name],
@@ -510,26 +414,27 @@ function metaRows(statement: SettlementStatement, locale: UiLocale): Array<[stri
 function teamPayoutStatus(
   team: StatementTeam,
   preliminary: boolean
-): keyof (typeof LABELS)["sv"]["statuses"] {
+): keyof (typeof settlement)["sv"]["statuses"] {
   // Avräkningen lägger ingen utbetalning för ett lag utan något att få.
   if (!team.payout) return !preliminary && team.teamShareOre === 0 ? "NOTHING_DUE" : "NONE";
   return nothingDue(team.payout) ? "NOTHING_DUE" : team.payout.status;
 }
 
 function orderNote(order: StatementOrder, locale: UiLocale): string {
-  const t = LABELS[locale];
+  const t = settlement[locale];
   if (order.fullyRefunded) return t.fullyRefunded;
   return order.refundedOre > 0 ? t.partlyRefunded : "";
 }
 
 function footnotes(statement: SettlementStatement, locale: UiLocale): string[] {
-  const t = LABELS[locale];
+  const t = settlement[locale];
   const notes: string[] = [t.basis];
   if (statement.unverifiedManual.count > 0) {
     notes.push(
-      t.unverified
-        .replace("{count}", String(statement.unverifiedManual.count))
-        .replace("{amount}", kr(statement.unverifiedManual.ore).toFixed(2))
+      fillText(t.unverified, {
+        count: statement.unverifiedManual.count,
+        amount: withCurrency(kr(statement.unverifiedManual.ore).toFixed(2), locale),
+      })
     );
   }
   if (statement.teams.some((team) => team.payout?.differenceReason === "refund")) {
@@ -541,9 +446,10 @@ function footnotes(statement: SettlementStatement, locale: UiLocale): string[] {
   for (const team of statement.teams) {
     if (!team.payout?.differenceSettledAt) continue;
     notes.push(
-      t.differenceSettled
-        .replace("{team}", () => team.teamName)
-        .replace("{date}", stockholmDay(new Date(team.payout.differenceSettledAt)))
+      fillText(t.differenceSettled, {
+        team: team.teamName,
+        date: stockholmDay(new Date(team.payout.differenceSettledAt)),
+      })
     );
   }
   return notes;
@@ -553,7 +459,7 @@ export async function statementToXlsx(
   statement: SettlementStatement,
   locale: UiLocale = "sv"
 ): Promise<Buffer> {
-  const t = LABELS[locale];
+  const t = settlement[locale];
   const workbook = new ExcelJS.Workbook();
   workbook.created = new Date(statement.generatedAt);
   const money = "#,##0.00";
@@ -666,7 +572,7 @@ const CSV_BOM = String.fromCharCode(0xfeff);
 
 /** Semikolonseparerad med BOM och decimalkomma, så att svensk Excel öppnar den rätt. */
 export function statementToCsv(statement: SettlementStatement, locale: UiLocale = "sv"): string {
-  const t = LABELS[locale];
+  const t = settlement[locale];
   const amount = (ore: number) => kr(ore).toFixed(2).replace(".", ",");
   const cell = (value: string | number) => {
     const text = typeof value === "number" ? String(value) : safeText(value);

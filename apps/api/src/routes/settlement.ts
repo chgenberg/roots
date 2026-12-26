@@ -34,7 +34,9 @@ import {
   statementToXlsx,
 } from "../lib/settlement/statement";
 import { localizeDemoCampaignName } from "../lib/demo-i18n";
+import { slugify } from "../lib/slug";
 import { resolveUiLocale, uiError, uiErrorFill } from "../lib/ui-locale";
+import { settlement as settlementTexts } from "../i18n/texts/settlement";
 
 const log = childLogger("settlement");
 
@@ -278,13 +280,12 @@ settlement.get("/statement/:campaignId", async (c) => {
     if (format === "json") return c.json({ statement });
 
     const day = stockholmDateIso(new Date(statement.generatedAt));
-    const en = locale === "en";
+    const t = settlementTexts[locale];
     const slug =
-      statement.campaign.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 60) ||
-      (en ? "campaign" : "kampanj");
+      statement.campaign.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 60) || slugify(t.campaign);
     c.header(
       "Content-Disposition",
-      `attachment; filename="Roots_${en ? "settlement-statement" : "avrakningsnota"}_${slug}_${day}.${format}"`
+      `attachment; filename="Roots_${slugify(t.title)}_${slug}_${day}.${format}"`
     );
     if (format === "csv") {
       c.header("Content-Type", "text/csv; charset=utf-8");

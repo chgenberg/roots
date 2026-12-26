@@ -36,6 +36,8 @@ import { PortalOrderDialog } from "@/components/portal-order-dialog";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { localeTag, type Locale } from "@/i18n/config";
+import { withCurrency, csvDecimal } from "@/lib/format";
 
 type ApiOrder = {
   id: string;
@@ -54,15 +56,15 @@ const INVOICE_BADGE: Record<ApiOrder["invoiceStatus"], string> = {
   CANCELLED: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-function formatSek(ore: number, locale: "sv" | "en"): string {
+function formatSek(ore: number, locale: Locale): string {
   const amount = (ore / 100).toLocaleString(
-    locale === "en" ? "en-GB" : "sv-SE",
+    localeTag(locale),
     {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }
   );
-  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
+  return withCurrency(amount, locale);
 }
 
 function formatDate(iso: string, dateLocale: string): string {
@@ -148,7 +150,7 @@ export default function ClubInvoicesPage() {
         const day = o.createdAt.slice(0, 10);
         const amount = (o.totalOre / 100).toFixed(2);
         const formatted =
-          locale === "en" ? amount : amount.replace(".", ",");
+          csvDecimal(amount, locale);
         const fortnox = o.fortnoxInvoiceId || "";
         return `${o.id};${day};${o.invoiceStatus};${formatted};${fortnox}`;
       })
@@ -323,7 +325,7 @@ export default function ClubInvoicesPage() {
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {formatDate(o.createdAt, shared.dateLocale)}
+                      {formatDate(o.createdAt, localeTag(locale))}
                       {o.fortnoxInvoiceId && (
                         <>
                           {" · "}

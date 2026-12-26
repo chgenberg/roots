@@ -12,9 +12,11 @@ import {
 } from "@/lib/product-catalog";
 import { getPackageShowcase, getProduct, getProducts } from "@/i18n/get-dictionary";
 import { getRequestLocale } from "@/i18n/request-locale";
+import { withCurrency } from "@/lib/format";
+import type { Locale } from "@/i18n/config";
 
-function kr(n: number, locale: "sv" | "en") {
-  return locale === "en" ? `SEK ${n}` : `${n} kr`;
+function kr(n: number, locale: Locale) {
+  return withCurrency(n, locale);
 }
 
 /** Basic, Premium och Exclusive sida vid sida. Premium är det paket vi lyfter. */

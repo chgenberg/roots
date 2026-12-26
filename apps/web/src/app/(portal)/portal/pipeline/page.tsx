@@ -67,6 +67,7 @@ import {
   ClubBrandPicker,
   type BrandDraft,
 } from "@/components/club-brand/club-brand-picker";
+import type { Locale } from "@/i18n/config";
 
 const LEAD_SOURCE_KEYS = [
   "INBOUND",
@@ -116,7 +117,7 @@ const STAGE_SCAFFOLD: Record<
 function dealValue(
   deal: BoardDeal,
   notQuoted: string,
-  locale: "sv" | "en"
+  locale: Locale
 ): string {
   return deal.totalOre > 0 ? formatKr(deal.totalOre, locale) : notQuoted;
 }
@@ -147,7 +148,7 @@ function DealCard({
   stageLabels: Record<string, string>;
   notQuoted: string;
   openDetailsAria: string;
-  locale: "sv" | "en";
+  locale: Locale;
 }) {
   return (
     <div
@@ -675,7 +676,7 @@ export default function PipelinePage() {
                       {dealValue(deal, shared.notQuoted, locale)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {tFill(t.daysInStage, {
+                      {tFill(daysSince(deal.stageSince) === 1 ? t.daysInStageOne : t.daysInStage, {
                         days: daysSince(deal.stageSince),
                       })}
                     </TableCell>

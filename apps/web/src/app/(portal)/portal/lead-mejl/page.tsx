@@ -186,7 +186,7 @@ export default function LeadMailPage() {
               <Upload className="h-4 w-4" /> {t.importExcel}
             </button>
             {!denied && (
-              <a href={`/api/v1/outreach/senders/${sender.id}/export${locale === "en" ? "?locale=en" : ""}`} className={btn.ghost}>
+              <a href={`/api/v1/outreach/senders/${sender.id}/export?locale=${locale}`} className={btn.ghost}>
                 <Download className="h-4 w-4" /> {t.downloadExcel}
               </a>
             )}

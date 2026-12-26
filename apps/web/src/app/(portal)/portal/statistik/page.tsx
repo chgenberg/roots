@@ -344,7 +344,7 @@ export default function StatistikPage() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {tFill(t.soldUnits, { count: p.soldUnits })}
+                    {tFill(p.soldUnits === 1 ? t.soldUnitsOne : t.soldUnits, { count: p.soldUnits })}
                   </p>
                 </div>
               ))}

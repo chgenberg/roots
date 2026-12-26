@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { Check, Mail, Reply } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import type { Locale } from "@/i18n/config";
+import { localeTag, type Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/locale-context";
 import { feedback } from "@/i18n/dictionaries/feedback";
 import { tFill } from "@/i18n/format";
+import { DEFAULT_LOCALE, isLocale } from "@roots/contracts";
+import { languageName } from "@/lib/format";
 
 type ContactMessage = {
   id: string;
@@ -23,7 +25,7 @@ type ContactMessage = {
 function formatWhen(iso: string, locale: Locale) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+  return d.toLocaleString(localeTag(locale), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -116,13 +118,15 @@ export function ContactMessagesSection() {
                   <p className="font-semibold text-foreground">{m.subject}</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">
                     {m.name} · {m.email} · {formatWhen(m.createdAt, locale)}
-                    {m.locale === "en" ? ` · ${t.writtenInEnglish}` : ""}
+                    {isLocale(m.locale) && m.locale !== DEFAULT_LOCALE
+                      ? ` · ${languageName(m.locale, locale)}`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a
                     // Ämnesraden följer avsändarens språk när adminen läser på engelska.
-                    href={`mailto:${m.email}?subject=${encodeURIComponent(`${locale === "en" && m.locale === "en" ? "Re" : "Sv"}: ${m.subject}`)}`}
+                    href={`mailto:${m.email}?subject=${encodeURIComponent(`${feedback[m.locale === locale ? locale : DEFAULT_LOCALE].replyPrefix}: ${m.subject}`)}`}
                     className="inline-flex h-9 items-center gap-1.5 rounded-full bg-inverse-surface px-3 text-[13px] font-semibold text-inverse-on-surface"
                   >
                     <Reply className="h-4 w-4" /> {t.reply}

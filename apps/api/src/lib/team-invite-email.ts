@@ -1,9 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { resolveCanonicalSiteUrl, localePath } from "@roots/contracts";
 import { db } from "@roots/db";
 import { campaigns, organizations, teamInvites, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
-import { teamLeaderInviteEmail, withLocalePath } from "./email/templates";
+import { teamLeaderInviteEmail } from "./email/templates";
 import { childLogger } from "./logger";
 import { mailLocale } from "./mail-locale";
 import {
@@ -12,6 +12,7 @@ import {
   localizeDemoTeamName,
 } from "./demo-i18n";
 import type { UiLocale } from "./ui-locale";
+import { emails } from "../i18n/texts/emails";
 
 const log = childLogger("team-invite-email");
 
@@ -74,8 +75,8 @@ export async function sendTeamLeaderInvite(params: {
     const inviterName =
       inviter?.contactName ||
       inviter?.email?.split("@")[0] ||
-      (locale === "en" ? "Club admin" : "Föreningsadmin");
-    const inviteUrl = `${resolveCanonicalSiteUrl()}${withLocalePath(
+      emails.fallback[locale].clubAdmin;
+    const inviteUrl = `${resolveCanonicalSiteUrl()}${localePath(
       `/registrera/lagansvarig/${invite.token}`,
       locale
     )}`;
@@ -86,11 +87,11 @@ export async function sendTeamLeaderInvite(params: {
         inviterName,
         orgName: localizeDemoOrgName(
           locale,
-          org?.name ?? (locale === "en" ? "the club" : "föreningen")
+          org?.name ?? emails.fallback[locale].theClub
         ),
         campaignName: localizeDemoCampaignName(
           locale,
-          campaign?.name ?? (locale === "en" ? "the campaign" : "kampanjen"),
+          campaign?.name ?? emails.fallback[locale].theCampaign,
           campaign?.slug
         ),
         teamName: localizeDemoTeamName(locale, invite.teamName),

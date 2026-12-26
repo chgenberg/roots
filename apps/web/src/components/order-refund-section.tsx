@@ -11,8 +11,8 @@ import { outstandingDirection } from "@/lib/payout-review";
 import { useLocale } from "@/i18n/locale-context";
 import { withCurrency } from "@/lib/format";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 /**
  * Återbetalning via Stripe. Visas bara när servern säger att användaren får
@@ -106,7 +106,7 @@ export function OrderRefundSection({
   const { locale } = useLocale();
   const t = fundraisingPages.orderDetail[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { toast } = useToast();
 
   const remainingOre = totalOre - refundedOre;

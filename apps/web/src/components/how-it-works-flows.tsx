@@ -161,9 +161,9 @@ function ShareFlow({ l }: { l: Labels }) {
         </span>
       </div>
       <Branch count={4} />
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-1 min-[400px]:gap-2">
         {l.audiences.map((a) => (
-          <span key={a} className="rounded-full border border-brand-200 bg-white/85 px-1 py-1.5 text-center text-[11px] font-medium sm:text-xs">
+          <span key={a} className="rounded-full border border-brand-200 bg-white/85 px-0.5 py-1.5 text-center text-[10px] min-[400px]:px-1 min-[400px]:text-[11px] font-medium sm:text-xs">
             {a}
           </span>
         ))}

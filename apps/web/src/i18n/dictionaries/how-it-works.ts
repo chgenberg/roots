@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 export type HowItWorksFlow =
   | "plan"
@@ -82,7 +84,7 @@ type HowItWorksCopy = {
   faqs: { question: string; answer: string }[];
 };
 
-export const howItWorks: Record<Locale, HowItWorksCopy> = {
+const howItWorksSource: Record<SourceLocale, HowItWorksCopy> = {
   sv: {
     metaTitle: "Så här går det till",
     metaDescription:
@@ -534,3 +536,5 @@ export const howItWorks: Record<Locale, HowItWorksCopy> = {
     ],
   },
 };
+export type HowItWorksTexts = Texts<typeof howItWorksSource>;
+export const howItWorks = withTranslations("howItWorks", howItWorksSource);

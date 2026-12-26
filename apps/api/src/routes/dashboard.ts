@@ -52,12 +52,13 @@ import {
   guardianApprovalResendRateLimit,
 } from "../lib/rate-limit";
 import { localizeStored } from "../lib/stored-text";
-import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { resolveUiLocale, uiError, type UiLocale } from "../lib/ui-locale";
 import { localizedProductName } from "../lib/product-i18n";
 import {
   localizeDemoCampaignFields,
   localizeDemoTeamName,
 } from "../lib/demo-i18n";
+import { weekdaysShort } from "../i18n/texts/portal";
 
 const log = childLogger("dashboard");
 
@@ -304,7 +305,7 @@ async function paymentSeries(scope: ReturnType<typeof and> | undefined) {
 /** Försäljning per veckodag (0=söndag … 6=lördag). */
 async function weekdaySeries(
   scope: ReturnType<typeof and> | undefined,
-  locale: "sv" | "en" = "sv"
+  locale: UiLocale = "sv"
 ) {
   const dowExpr = sql<number>`EXTRACT(DOW FROM ${createdAtStockholm})`;
   const rows = await db
@@ -319,10 +320,7 @@ async function weekdaySeries(
   const byDow = new Map(rows.map((r) => [Number(r.dow), Number(r.salesOre)]));
   // Returnera må–sö (Mon–Sun) in calendar order.
   const order = [1, 2, 3, 4, 5, 6, 0];
-  const labels =
-    locale === "en"
-      ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-      : ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
+  const labels = weekdaysShort[locale];
   return order.map((dow, i) => ({
     label: labels[i],
     salesOre: byDow.get(dow) ?? 0,

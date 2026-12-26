@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const fundraising = {
+const fundraisingSource = {
   sv: {
     roleAssociation: "Förening",
     roleTeamLeader: "Lagansvarig",
@@ -37,4 +39,6 @@ export const fundraising = {
     navMyShop: "My shop",
     navTeamChat: "Team chat",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type FundraisingTexts = Texts<typeof fundraisingSource>;
+export const fundraising = withTranslations("fundraising", fundraisingSource);

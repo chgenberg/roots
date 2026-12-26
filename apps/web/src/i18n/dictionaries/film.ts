@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 type FilmCopy = {
   tab: string;
@@ -11,7 +13,7 @@ type FilmCopy = {
   loadFailed: string;
 };
 
-export const film: Record<Locale, FilmCopy> = {
+const filmSource: Record<SourceLocale, FilmCopy> = {
   sv: {
     tab: "Så fungerar det",
     tabLabel: "Se filmen: så fungerar Roots (30 sekunder)",
@@ -35,3 +37,5 @@ export const film: Record<Locale, FilmCopy> = {
     loadFailed: "The film could not be played right now.",
   },
 };
+export type FilmTexts = Texts<typeof filmSource>;
+export const film = withTranslations("film", filmSource);

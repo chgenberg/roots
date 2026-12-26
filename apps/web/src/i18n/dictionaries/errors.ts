@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const errors = {
+const errorsSource = {
   sv: {
     eyebrow: "Något gick fel",
     title: "Ett oväntat fel uppstod",
@@ -19,9 +21,11 @@ export const errors = {
     close: "Close",
     closeToast: "Dismiss message",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type ErrorsTexts = Texts<typeof errorsSource>;
+export const errors = withTranslations("errors", errorsSource);
 
-export const cancelDeletion = {
+const cancelDeletionSource = {
   sv: {
     metaTitle: "Avbryt radering — Roots",
     metaDescription: "Avbryt pågående radering av ditt Roots-konto.",
@@ -54,4 +58,6 @@ export const cancelDeletion = {
     keepAccount: "Keep my account",
     backToLogin: "Back to sign in",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type CancelDeletionTexts = Texts<typeof cancelDeletionSource>;
+export const cancelDeletion = withTranslations("cancelDeletion", cancelDeletionSource);

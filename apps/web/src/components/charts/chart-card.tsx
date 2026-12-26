@@ -3,7 +3,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/i18n/locale-context";
-import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { charts } from "@/i18n/dictionaries/charts";
 
 interface ChartCardProps {
   title: string;
@@ -27,7 +27,7 @@ export function ChartCard({
 }: ChartCardProps) {
   const { locale } = useLocale();
   const resolvedEmpty =
-    emptyLabel ?? fundraisingPages.stats[locale].chartEmpty;
+    emptyLabel ?? charts[locale].empty;
 
   return (
     <Card className={className}>

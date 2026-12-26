@@ -432,7 +432,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-lg font-bold tracking-tight">
+              <p className="truncate text-base font-bold tracking-tight min-[400px]:text-lg">
                 {pageTitle}
               </p>
               <p className="truncate text-xs text-muted-foreground">

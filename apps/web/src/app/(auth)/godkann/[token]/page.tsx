@@ -31,10 +31,10 @@ import { LocaleLink } from "@/components/locale-link";
 import { GATE_CARD, GATE_PRIMARY_BTN, GateWordmark } from "@/components/gate-room";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { guardianApproval } from "@/i18n/dictionaries/guardian-approval";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
+import { localeTag } from "@/i18n/config";
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
 
@@ -90,7 +90,7 @@ export default function GuardianApprovalPage() {
   const token = params.token as string;
   const { locale } = useLocale();
   const t = guardianApproval[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [view, setView] = useState<View>({ kind: "loading" });
   const [busy, setBusy] = useState<"APPROVE" | "DECLINE" | null>(null);

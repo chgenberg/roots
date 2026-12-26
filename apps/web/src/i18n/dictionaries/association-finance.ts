@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-type Dict<T extends Record<string, string>> = Record<Locale, T>;
+type Dict<T extends Record<string, string>> = Record<SourceLocale, T>;
 
 function d<T extends Record<string, string>>(sv: T, en: T): Dict<T> {
   return { sv, en };
@@ -11,7 +13,7 @@ function d<T extends Record<string, string>>(sv: T, en: T): Dict<T> {
  * avräkningsnota, kampanjens läge, inbjudningar till lagledare, och
  * adminens granskning och utbetalningsvy.
  */
-export const associationFinance = {
+const associationFinanceSource = {
   /** Kampanjens läge, samma ord på alla föreningens sidor. */
   phases: d(
     {
@@ -795,3 +797,5 @@ export const associationFinance = {
     }
   ),
 };
+export type AssociationFinanceTexts = Texts<typeof associationFinanceSource>;
+export const associationFinance = withTranslations("associationFinance", associationFinanceSource);

@@ -15,7 +15,7 @@ import { Users, TrendingUp, Target, Award, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApiData } from "@/lib/use-api-data";
 import { Button } from "@/components/ui/button";
-import { formatKr } from "@/lib/format";
+import { formatKr, formatPercent } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
@@ -139,7 +139,7 @@ export default function SaljarePage() {
               <div>
                 <p className="text-2xl font-bold">
                   {totals.avgConversion !== null
-                    ? `${totals.avgConversion}%`
+                    ? formatPercent(totals.avgConversion, locale)
                     : "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t.avgConversion}</p>
@@ -192,11 +192,11 @@ export default function SaljarePage() {
                             : "destructive"
                       }
                     >
-                      {s.conversion}%
+                      {formatPercent(s.conversion, locale)}
                     </Badge>
                   )}
                 </div>
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-xs [overflow-wrap:anywhere]">
                   <div>
                     <dt className="text-muted-foreground">{shared.clubs}</dt>
                     <dd className="font-medium">{s.clubs}</dd>
@@ -259,7 +259,7 @@ export default function SaljarePage() {
                                 : "destructive"
                           }
                         >
-                          {s.conversion}%
+                          {formatPercent(s.conversion, locale)}
                         </Badge>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>

@@ -23,6 +23,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import { TodayView } from "./today-view";
+import { withCurrency } from "@/lib/format";
 
 /**
  * Formen på `/portal/dashboard`. Backend returnerar olika fält beroende på
@@ -241,7 +242,7 @@ function SalesDashboard({ name }: { name: string }) {
                 label: t.pipelineValue,
                 value:
                   s.pipelineValue ??
-                  (locale === "en" ? "SEK 0" : "0 kr"),
+                  withCurrency(0, locale),
                 icon: TrendingUp,
               },
             ]);

@@ -18,3 +18,5 @@ export * from "./client-ip";
 export * from "./seller-name";
 export * from "./account-fields";
 export * from "./checkout-fields";
+export * from "./locales";
+export * from "./texts";

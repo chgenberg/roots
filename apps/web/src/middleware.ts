@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
+  DEFAULT_LOCALE,
+  isLocale,
   isReviewerEmail,
+  LOCALE_INFO,
   REVIEWER_HOME,
   PREVIEW_COOKIE_NAME,
   PREVIEW_TOKEN_HEX_LENGTH,
@@ -9,7 +12,9 @@ import {
 } from "@roots/contracts";
 import { HAIR_ANALYSIS_ENABLED } from "@/lib/feature-flags";
 import { LOCALE_HEADER } from "@/i18n/request-locale";
-import { defaultLocale } from "@/i18n/config";
+import { AREA_HEADER, textAreaFor } from "@/i18n/text-area";
+import type { Locale } from "@/i18n/config";
+import { serviceUnavailable as serviceTexts } from "@/i18n/dictionaries/service-unavailable";
 import {
   getLocaleFromPathname,
   stripLocalePrefix,
@@ -186,6 +191,7 @@ function withLocaleHeaders(
   const locale = getLocaleFromPathname(pathname);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER, locale);
+  requestHeaders.set(AREA_HEADER, textAreaFor(stripLocalePrefix(pathname)));
 
   const attachLocale = (res: NextResponse) => {
     res.headers.set(LOCALE_HEADER, locale);
@@ -199,7 +205,7 @@ function withLocaleHeaders(
     return res;
   };
 
-  if (locale === "en") {
+  if (locale !== DEFAULT_LOCALE) {
     const url = request.nextUrl.clone();
     url.pathname = stripLocalePrefix(pathname);
     return attachLocale(
@@ -221,7 +227,7 @@ function withLocaleHeaders(
 function passApiRequest(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   const sent = requestHeaders.get(LOCALE_HEADER);
-  if (sent !== "sv" && sent !== "en") requestHeaders.set(LOCALE_HEADER, defaultLocale);
+  if (!isLocale(sent)) requestHeaders.set(LOCALE_HEADER, DEFAULT_LOCALE);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
@@ -252,11 +258,7 @@ export async function middleware(request: NextRequest) {
       // P1.7: konfigurationsfel — vi får inte fall back till en
       // hårdkodad default. Skicka tillbaka 503 så ops märker att
       // SITE_PREVIEW_PASSWORD måste sättas (eller PREVIEW_GATE_DISABLED).
-      const misconfigured =
-        locale === "en"
-          ? "Preview is misconfigured. Contact hej@roots.nu."
-          : "Förhandsvisningen är felkonfigurerad. Kontakta hej@roots.nu.";
-      return new NextResponse(misconfigured, {
+      return new NextResponse(serviceTexts[locale].misconfigured, {
         status: 503,
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
@@ -265,11 +267,12 @@ export async function middleware(request: NextRequest) {
     if (!cookie || cookie.value !== expected) {
       // Rewrite (not redirect) so the URL bar still shows where the
       // user *intended* to go — they'll land there after unlock.
-      // Preserve locale header so /en/* unlock screens render in English.
+      // Preserve locale header so /en/* and /da/* unlock screens render in the right language.
       const gateUrl = new URL("/preview-gate", request.url);
       gateUrl.searchParams.set("next", pathname);
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set(LOCALE_HEADER, locale);
+      requestHeaders.set(AREA_HEADER, textAreaFor("/preview-gate"));
       const res = NextResponse.rewrite(gateUrl, {
         request: { headers: requestHeaders },
       });
@@ -395,7 +398,7 @@ export async function middleware(request: NextRequest) {
 async function redirectSignedInFromLogin(
   request: NextRequest,
   pathname: string,
-  locale: "sv" | "en"
+  locale: Locale
 ): Promise<NextResponse> {
   const sessionCookie = request.cookies.get("rootsSessionId");
   if (!sessionCookie?.value) return withLocaleHeaders(request, pathname);
@@ -420,21 +423,13 @@ async function redirectSignedInFromLogin(
   }
 }
 
-function serviceUnavailable(locale: "sv" | "en" = "sv"): NextResponse {
-  const en = locale === "en";
-  const title = en ? "Temporary issue — Roots" : "Tillfälligt problem — Roots";
-  const heading = en
-    ? "We are having a temporary issue"
-    : "Vi har ett tillfälligt problem";
-  const body = en
-    ? "The portal cannot be reached right now. You are still signed in — please try again shortly. If it persists, email hej@roots.nu."
-    : "Portalen kan inte nås just nu. Du är fortfarande inloggad — försök igen om en liten stund. Kvarstår det, mejla hej@roots.nu.";
-  const retry = en ? "Try again" : "Försök igen";
+function serviceUnavailable(locale: Locale): NextResponse {
+  const t = serviceTexts[locale];
   return new NextResponse(
-    `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
+    `<!doctype html><html lang="${LOCALE_INFO[locale].htmlLang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${title}</title>
+<title>${t.title}</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf9f7;
     color:#1c1917;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -444,9 +439,9 @@ function serviceUnavailable(locale: "sv" | "en" = "sv"): NextResponse {
   a{display:inline-block;background:#1c1917;color:#fff;padding:.7rem 1.6rem;
     border-radius:.5rem;text-decoration:none;font-weight:600;font-size:.9rem}
 </style></head><body><main>
-<h1>${heading}</h1>
-<p>${body}</p>
-<a href="javascript:location.reload()">${retry}</a>
+<h1>${t.heading}</h1>
+<p>${t.body}</p>
+<a href="javascript:location.reload()">${t.retry}</a>
 </main></body></html>`,
     {
       status: 503,

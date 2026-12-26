@@ -17,10 +17,9 @@
 
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
-import { isReviewerEmail, resolveCanonicalSiteUrl } from "@roots/contracts";
+import { isReviewerEmail, resolveCanonicalSiteUrl, localePath } from "@roots/contracts";
 import { db } from "@roots/db";
 import { users } from "@roots/db/schema";
-import { withLocalePath } from "./email/templates";
 import { mailLocale } from "./mail-locale";
 import { mfaRequiredForRole } from "./mfa";
 import { issuePasswordResetToken } from "./password-reset-tokens";
@@ -161,7 +160,7 @@ function buildInviteUrl(params: {
   const site = (params.siteUrl ?? resolveCanonicalSiteUrl()).replace(/\/$/, "");
   // `inbjudan=1` låter sidan tala om att kontot är nytt i stället för att
   // lösenordet byttes.
-  return `${site}${withLocalePath("/aterstall-losenord", params.locale)}?token=${encodeURIComponent(token)}&inbjudan=1`;
+  return `${site}${localePath("/aterstall-losenord", params.locale)}?token=${encodeURIComponent(token)}&inbjudan=1`;
 }
 
 export function normalizeAdminEmail(raw: unknown): string {

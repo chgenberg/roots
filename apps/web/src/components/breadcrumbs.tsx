@@ -1,14 +1,18 @@
 import { ChevronRight } from "lucide-react";
 import { LocaleLink } from "@/components/locale-link";
+import { getPage } from "@/i18n/get-dictionary";
+import { getRequestLocale } from "@/i18n/request-locale";
 
 interface BreadcrumbItem {
   label: string;
   href?: string;
 }
 
-export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+export async function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+  const t = getPage("produkter", await getRequestLocale());
+
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm">
+    <nav aria-label={t.breadcrumbNav} className="flex items-center gap-1 text-sm">
       {items.map((item, i) => {
         const isLast = i === items.length - 1;
 

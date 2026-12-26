@@ -1,3 +1,6 @@
+import type { Texts } from "@roots/contracts";
+import { withTranslations } from "../translations";
+
 /** Ringen och förklaringen på /portal/agenten (bara intern admin). */
 
 const sv = {
@@ -108,4 +111,6 @@ const en: typeof sv = {
   does: "Does:",
 };
 
-export const agentDesks = { sv, en };
+const agentDesksSource = { sv, en };
+export type AgentDesksTexts = Texts<typeof agentDesksSource>;
+export const agentDesks = withTranslations("agentDesks", agentDesksSource);

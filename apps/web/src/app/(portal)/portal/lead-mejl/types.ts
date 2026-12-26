@@ -1,4 +1,5 @@
-import type { Locale } from "@/i18n/config";
+import { localeTag, type Locale } from "@/i18n/config";
+import { withCurrency } from "@/lib/format";
 
 export type LeadStatus =
   | "draft"
@@ -66,14 +67,14 @@ export const STATUS_STYLE: Record<LeadStatus, string> = {
   failed: "bg-destructive/10 text-destructive",
 };
 
-export const numberFormat = (n: number, locale: Locale) => n.toLocaleString(locale === "en" ? "en-GB" : "sv-SE");
+export const numberFormat = (n: number, locale: Locale) => n.toLocaleString(localeTag(locale));
 
 export const kr = (n: number, locale: Locale) =>
-  locale === "en" ? `SEK ${numberFormat(n, locale)}` : `${numberFormat(n, locale)} kr`;
+  withCurrency(numberFormat(n, locale), locale);
 
 export function formatWhen(iso: string | null, locale: Locale): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+  return new Date(iso).toLocaleString(localeTag(locale), {
     day: "numeric",
     month: "short",
     hour: "2-digit",

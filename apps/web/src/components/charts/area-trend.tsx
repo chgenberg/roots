@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { CHART } from "./theme";
 import { useLocale } from "@/i18n/locale-context";
-import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { charts } from "@/i18n/dictionaries/charts";
 
 export interface TrendPoint {
   label: string;
@@ -32,7 +32,7 @@ export function AreaTrend({
   reference = null,
 }: AreaTrendProps) {
   const { locale } = useLocale();
-  const chartAria = fundraisingPages.stats[locale].chartTrendAria;
+  const chartAria = charts[locale].trendAria;
   const gid = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);

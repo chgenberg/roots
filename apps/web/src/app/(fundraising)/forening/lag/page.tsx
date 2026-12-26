@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 import { LocaleLink } from "@/components/locale-link";
 
@@ -34,7 +33,7 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
 
 import { getBrowserApiBase } from "@/lib/api-base";
-import { formatKr, pluralSv } from "@/lib/format";
+import { formatKr, countOf } from "@/lib/format";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { AssociationInvitesCard } from "@/components/association-invites-card";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
@@ -42,6 +41,8 @@ import {
   fetchAssociationOverview,
   type CampaignPhase,
 } from "@/lib/association-overview";
+import { ui } from "@/i18n/dictionaries/ui";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -76,7 +77,7 @@ export default function TeamsManagementPage() {
   const c = fundraisingPages.common[locale];
   const phases = associationFinance.phases[locale];
   const pendingCopy = associationFinance.teamsPending[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -378,10 +379,10 @@ export default function TeamsManagementPage() {
                       )}
                       <div className="mt-1 flex flex-wrap gap-2">
                         <Badge variant="secondary" className="text-xs">
-                          {pluralSv(team.memberCount, c.sellerSingular, c.sellerPlural)}
+                          {countOf(team.memberCount, c.sellerSingular, c.sellerPlural, locale)}
                         </Badge>
                         <Badge variant="secondary" className="text-xs">
-                          {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
+                          {countOf(team.orderCount, c.orderSingular, c.orderPlural, locale)}
                         </Badge>
                         <Badge variant="secondary" className="text-xs">
                           {formatKr(team.totalSalesOre, locale)}
@@ -406,7 +407,7 @@ export default function TeamsManagementPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => copyInviteLink(inviteToken, false)}
-                          aria-label={locale === "en" ? "Copy link" : "Kopiera länk"}
+                          aria-label={ui[locale].copyLink}
                         >
                           {copiedToken === inviteToken ? (
                             <CheckCircle2 className="h-4 w-4 text-success" />
@@ -476,7 +477,7 @@ export default function TeamsManagementPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => copyInviteLink(createdInvite.token, true)}
-                    aria-label={locale === "en" ? "Copy link" : "Kopiera länk"}
+                    aria-label={ui[locale].copyLink}
                   >
                     {copiedToken === createdInvite.token ? (
                       <CheckCircle2 className="h-4 w-4 text-success" />

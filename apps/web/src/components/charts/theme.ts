@@ -2,8 +2,8 @@
 // tokens (E13) so charts never drift from the design system. No neon, no
 // gradients outside the subtle area-fills below.
 
-import type { Locale } from "@/i18n/config";
-import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { localeTag, type Locale } from "@/i18n/config";
+import { charts } from "@/i18n/dictionaries/charts";
 
 export const CHART = {
   // Primärt dataspår — Roots-brun (brand-700).
@@ -41,7 +41,7 @@ export { formatKr, formatKrShort } from "@/lib/format";
 /** "YYYY-MM-DD" → "5 jun" / "5 Jun". */
 export function formatDayLabel(iso: string, locale: Locale = "sv"): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  return d.toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+  return d.toLocaleDateString(localeTag(locale), {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
@@ -49,7 +49,7 @@ export function formatDayLabel(iso: string, locale: Locale = "sv"): string {
 }
 
 export function paymentLabel(method: string, locale: Locale = "sv"): string {
-  const t = fundraisingPages.paymentMethod[locale];
+  const t = charts[locale].paymentMethod;
   const m = method.toLowerCase();
   if (m === "swish" || m.includes("swish")) return t.swish;
   if (m === "card" || m.includes("card") || m.includes("kort")) return t.card;

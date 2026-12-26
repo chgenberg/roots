@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { isGaTrackable } from "@/lib/trackable-path";
+import { ui } from "@/i18n/dictionaries/ui";
 
 /**
  * Cookiebanner + Google Analytics 4.
@@ -85,25 +86,6 @@ function revokeGa(id: string) {
   }
 }
 
-const COPY = {
-  sv: {
-    title: "Cookies på roots.nu",
-    body: "Vi vill använda Google Analytics för att se hur sajten används, så att vi kan göra den bättre. Det sätter analyscookies. Inget används för annonsering.",
-    readMore: "Läs mer",
-    accept: "Acceptera",
-    deny: "Neka",
-    settings: "Cookieinställningar",
-  },
-  en: {
-    title: "Cookies on roots.nu",
-    body: "We'd like to use Google Analytics to see how the site is used so we can improve it. This sets analytics cookies. Nothing is used for advertising.",
-    readMore: "Read more",
-    accept: "Accept",
-    deny: "Decline",
-    settings: "Cookie settings",
-  },
-} as const;
-
 /** Footerlänk för att ändra valet. Syns bara när GA4 är konfigurerat. */
 export function CookieSettingsButton({ className }: { className?: string }) {
   const { locale } = useLocale();
@@ -123,7 +105,7 @@ export function CookieSettingsButton({ className }: { className?: string }) {
       onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_EVENT))}
       className={className}
     >
-      {COPY[locale === "en" ? "en" : "sv"].settings}
+      {ui[locale].cookies.settings}
     </button>
   );
 }
@@ -171,7 +153,7 @@ export function AnalyticsConsent({ measurementId }: { measurementId: string }) {
   const visible = ready && (open || (choice === null && trackable));
   if (!visible) return null;
 
-  const t = COPY[locale === "en" ? "en" : "sv"];
+  const t = ui[locale].cookies;
 
   return (
     <div

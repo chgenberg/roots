@@ -27,6 +27,8 @@ import { useLocale } from "@/i18n/locale-context";
 import { withCurrency } from "@/lib/format";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -70,7 +72,7 @@ const INVOICE_STATUS_COLORS: Record<string, string> = {
   CANCELLED: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-function formatSek(ore: number, dateLocale: string, locale: "sv" | "en"): string {
+function formatSek(ore: number, dateLocale: string, locale: Locale): string {
   const amount = (ore / 100).toLocaleString(dateLocale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
@@ -153,7 +155,7 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
             {detail
               ? tFill(t.orderDesc, {
                   id: detail.order.id.slice(0, 8),
-                  date: formatDateTime(detail.order.createdAt, shared.dateLocale),
+                  date: formatDateTime(detail.order.createdAt, localeTag(locale)),
                 })
               : t.loadingDesc}
           </DialogDescription>
@@ -299,10 +301,10 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
                               {l.qty}
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
-                              {formatSek(l.unitPriceOre, shared.dateLocale, locale)}
+                              {formatSek(l.unitPriceOre, localeTag(locale), locale)}
                             </td>
                             <td className="px-3 py-2 text-right font-medium tabular-nums">
-                              {formatSek(l.lineTotalOre, shared.dateLocale, locale)}
+                              {formatSek(l.lineTotalOre, localeTag(locale), locale)}
                             </td>
                           </tr>
                         ))
@@ -315,13 +317,13 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
                   <div className="flex justify-between text-muted-foreground">
                     <span>{t.subtotal}</span>
                     <span className="tabular-nums">
-                      {formatSek(subtotalOre, shared.dateLocale, locale)}
+                      {formatSek(subtotalOre, localeTag(locale), locale)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2 text-base font-semibold">
                     <span>{t.total}</span>
                     <span className="tabular-nums">
-                      {formatSek(detail.order.totalOre, shared.dateLocale, locale)}
+                      {formatSek(detail.order.totalOre, localeTag(locale), locale)}
                     </span>
                   </div>
                 </div>
@@ -350,13 +352,13 @@ export function PortalOrderDialog({ open, onOpenChange, orderId }: Props) {
 
               <p className="text-xs text-muted-foreground">
                 {tFill(t.created, {
-                  date: formatDateTime(detail.order.createdAt, shared.dateLocale),
+                  date: formatDateTime(detail.order.createdAt, localeTag(locale)),
                 })}
                 {detail.order.updatedAt !== detail.order.createdAt && (
                   <>
                     {" · "}
                     {tFill(t.updated, {
-                      date: formatDateTime(detail.order.updatedAt, shared.dateLocale),
+                      date: formatDateTime(detail.order.updatedAt, localeTag(locale)),
                     })}
                   </>
                 )}

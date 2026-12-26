@@ -1,3 +1,8 @@
+import { isLocale } from "@roots/contracts";
+import { hairPackNames } from "../i18n/texts/catalog";
+import { hairAnalysisTexts } from "../i18n/texts/hair-analysis";
+import { pageLocale } from "../lib/mail-locale";
+import type { UiLocale } from "../lib/ui-locale";
 import { Hono } from "hono";
 import { isAiConfigured } from "../lib/ai/openclaw-client";
 import { runHairAnalysisVision, type HairAnswers } from "../lib/ai/hair-analysis-run";
@@ -77,91 +82,21 @@ function isValidImageDataUrl(s: string): boolean {
  */
 function buildFallbackAnalysis(
   reason: "ai-off" | "ai-error",
-  locale: "sv" | "en" = "sv"
+  locale: UiLocale = "sv"
 ): string {
-  const en = locale === "en";
-  const summary =
-    reason === "ai-off"
-      ? en
-        ? "AI is not configured on the server. Contact us at hej@roots.nu for personal advice."
-        : "AI är inte konfigurerat på servern. Kontakta oss på hej@roots.nu för personlig rådgivning."
-      : en
-        ? "We could not complete a full analysis right now, but you can start here. Email hej@roots.nu and we will get back with personal advice."
-        : "Vi kunde inte göra en fullständig analys just nu, men du kan börja här. Maila hej@roots.nu så återkommer vi med personlig rådgivning.";
-
+  const t = hairAnalysisTexts[locale].fallback;
   return JSON.stringify({
-    summary,
+    summary: reason === "ai-off" ? t.notConfigured : t.failed,
     observationsFromImages: [],
     hairProfile: { texture: "—", shine: "—", scalpNotes: "—" },
-    lifestyleTips: en
-      ? [
-          "Wash your hair 2–3 times a week with a mild shampoo.",
-          "Avoid excessive heat (blow-dry on low heat, skip the straightener when you can).",
-          "Use conditioner regularly — focus on the lengths, not the scalp.",
-        ]
-      : [
-          "Tvätta håret 2–3 gånger i veckan med ett milt schampo.",
-          "Undvik överdriven värme (föna på låg temp, hoppa över plattången när det går).",
-          "Använd balsam regelbundet — fokusera på längderna, inte hårbotten.",
-        ],
-    nutritionGeneralTips: en
-      ? [
-          "Drink enough water every day.",
-          "Eat a varied diet with protein, omega-3 and iron-rich foods.",
-        ]
-      : [
-          "Drick tillräckligt med vatten varje dag.",
-          "Ät varierat med fokus på protein, omega-3 och järnrika livsmedel.",
-        ],
+    lifestyleTips: t.lifestyleTips,
+    nutritionGeneralTips: t.nutritionTips,
     rootsProductRecommendation: {
-      packageName: en ? "Roots Maintenance" : "Roots Underhåll",
-      description: en
-        ? "The Roots Premium pack is a simple three-step routine for everyday maintenance."
-        : "Roots Premiumpaket fungerar som en enkel trestegsrutin för dagligt underhåll.",
+      packageName: hairPackNames.maintenance[locale],
+      description: t.recommendation,
     },
-    disclaimer: en
-      ? "Indicative information — does not replace professional care from a hairdresser or dermatologist."
-      : "Indikativ information — ersätter inte professionell vård av frisör eller hudläkare.",
+    disclaimer: t.disclaimer,
   });
-}
-
-function hairCopy(locale: "sv" | "en") {
-  const en = locale === "en";
-  return {
-    unavailable: en
-      ? "This feature is not available."
-      : "Funktionen är inte tillgänglig.",
-    invalidJson: en ? "Invalid JSON" : "Ogiltig JSON",
-    consentRequired: en ? "Consent is required" : "Samtycke krävs",
-    ageRequired: en
-      ? "The analysis requires that you are 18 or older, or have a guardian's consent."
-      : "Analysen kräver att du är 18 år eller äldre, eller har målsmans godkännande.",
-    emailRequired: en
-      ? "A valid email address is required"
-      : "En giltig e-postadress krävs",
-    bothImages: en ? "Both photos are required" : "Båda bilderna krävs",
-    imagesTooLarge: en
-      ? "The photos are too large. Please try smaller files."
-      : "Bilderna är för stora. Prova mindre filer.",
-    invalidImage: en
-      ? "Invalid image format. Use JPEG, PNG or WebP."
-      : "Ogiltigt bildformat. Använd JPEG, PNG eller WebP.",
-    overloaded: en
-      ? "The service is temporarily overloaded. Please try again in a moment."
-      : "Tjänsten är tillfälligt överbelastad. Försök igen om en stund.",
-    dailyLimit: en
-      ? "You have reached today's analysis limit. Please try again tomorrow."
-      : "Du har nått maxgränsen för analyser idag. Försök igen imorgon.",
-    globalCap: en
-      ? "Vision analysis has reached today's capacity. Please try again after midnight or contact us."
-      : "Vision-analysen har nått dagens kapacitetstak. Försök igen efter midnatt eller kontakta oss.",
-    disclaimerIndicative: en
-      ? "Indicative information — does not replace professional care."
-      : "Indikativ information — ersätter inte professionell vård.",
-    disclaimerAi: en
-      ? "AI-generated analysis — please verify important information. Does not replace professional care."
-      : "AI-genererad analys — verifiera viktig information. Ersätter inte professionell vård.",
-  };
 }
 
 hairAnalysis.post("/hair-analysis", async (c) => {
@@ -183,18 +118,11 @@ hairAnalysis.post("/hair-analysis", async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    const headerLocale =
-      c.req.header("x-roots-locale") === "en" ? "en" : "sv";
-    return c.json(
-      {
-        error: headerLocale === "en" ? "Invalid JSON" : "Ogiltig JSON",
-      },
-      400
-    );
+    return c.json({ error: hairAnalysisTexts[pageLocale(c) ?? "sv"].invalidJson }, 400);
   }
 
-  const locale = body.locale === "en" ? "en" : "sv";
-  const copy = hairCopy(locale);
+  const locale = isLocale(body.locale) ? body.locale : "sv";
+  const copy = hairAnalysisTexts[locale];
 
   if (!flags.hairAnalysisEnabled()) {
     return c.json({ error: copy.unavailable }, 404);

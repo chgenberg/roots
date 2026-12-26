@@ -40,7 +40,7 @@ import { apiFetch, rootsFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
 import { pages } from "@/i18n/dictionaries/pages";
 import { portalShared } from "@/i18n/dictionaries/portal-pages";
-import { LEGAL_IDENTITY } from "@/lib/legal-identity";
+import { LEGAL_IDENTITY, contactPhone } from "@/lib/legal-identity";
 import { helpSectionsFor } from "@/lib/help-sections";
 
 const API_URL = getBrowserApiBase();
@@ -96,16 +96,6 @@ export default function HelpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitOk, setSubmitOk] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setContactSubject((prev) => {
-      const defaults: string[] = [
-        pages.hjalp.sv.contactForm.subjectDefault,
-        pages.hjalp.en.contactForm.subjectDefault,
-      ];
-      return defaults.includes(prev) ? t.contactForm.subjectDefault : prev;
-    });
-  }, [locale, t.contactForm.subjectDefault]);
 
   useEffect(() => {
     (async () => {
@@ -339,6 +329,7 @@ export default function HelpPage() {
                 <Input
                   id="contactSubject"
                   value={contactSubject}
+                  data-default-text={t.contactForm.subjectDefault}
                   onChange={(e) => setContactSubject(e.target.value)}
                   required
                   maxLength={300}
@@ -392,7 +383,7 @@ export default function HelpPage() {
                   href={`tel:${LEGAL_IDENTITY.contact.phoneE164}`}
                   className="text-brand-700 hover:underline"
                 >
-                  {LEGAL_IDENTITY.contact.phone}
+                  {contactPhone(locale)}
                 </a>
                 <p className="text-muted-foreground">{t.phoneHours}</p>
               </div>

@@ -20,7 +20,8 @@ import { formatKr, formatKrShort, CHART } from "./theme";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
+import { countOf, formatPercent } from "@/lib/format";
+import { localeTag } from "@/i18n/config";
 
 interface StatsDashboardProps {
   path: string;
@@ -53,7 +54,7 @@ export function StatsDashboard({
 }: StatsDashboardProps) {
   const { locale } = useLocale();
   const t = fundraisingPages.stats[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { data: stats, loading, error } = useStats(path);
   const data =
     stats && goalOverride
@@ -76,7 +77,7 @@ export function StatsDashboard({
           ))}
         </div>
         <Skeleton className="h-72 w-full" />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Skeleton className="h-64 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -108,9 +109,10 @@ export function StatsDashboard({
   const payments = paymentSlices(data.payments, locale);
   const packages = goalOverride ? goalOverride.packages : data.packageGoal;
   const gauge = packages ?? { goal: data.goalOre, current: data.currentOre };
+  const { packageSingular, packagePlural } = fundraisingPages.common[locale];
   const formatGauge = (value: number) =>
     packages
-      ? `${value.toLocaleString(dateLocale)} ${fundraisingPages.common[locale].packages}`
+      ? countOf(value, packageSingular, packagePlural, locale)
       : formatKr(value, locale);
   const goalPct = gauge.goal > 0 ? Math.round((gauge.current / gauge.goal) * 100) : null;
 
@@ -170,7 +172,7 @@ export function StatsDashboard({
         />
         <StatCard
           label={t.goalProgress}
-          value={goalPct !== null ? `${goalPct}%` : "—"}
+          value={goalPct !== null ? formatPercent(goalPct, locale) : "—"}
           icon={Target}
           hint={
             gauge.goal > 0
@@ -227,7 +229,7 @@ export function StatsDashboard({
         />
       </ChartCard>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <ChartCard
           title={t.towardsGoal}
           subtitle={t.goalShare}
@@ -260,7 +262,7 @@ export function StatsDashboard({
         </ChartCard>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ChartCard
           title={breakdownTitle}
           subtitle={t.paidSalesInPeriod}

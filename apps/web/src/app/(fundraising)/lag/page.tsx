@@ -4,7 +4,6 @@ import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { milestoneLabel, milestoneRemaining } from "@/i18n/milestones";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 import { LocaleLink } from "@/components/locale-link";
 
@@ -28,7 +27,7 @@ import { OrderDetailDialog } from "@/components/order-detail-dialog";
 import type { TeamDashboard as TeamDashboardData, Seller, Milestone, CustomerOrder } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
-import { formatKr, formatKrValue, pluralSv } from "@/lib/format";
+import { formatKr, formatKrValue, countOf } from "@/lib/format";
 import { formatKrExact } from "@/lib/team-view";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
@@ -37,6 +36,7 @@ import { NotStartedCard, shareInvite, TeamInviteCard } from "@/components/team-i
 import { OrderAmount } from "@/components/order-amount";
 import { SalesStatusNotice, salesOpen } from "@/components/sales-status-notice";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
+import { localeTag } from "@/i18n/config";
 
 const PODIUM_ICONS = ["🥇", "🥈", "🥉"];
 
@@ -46,7 +46,7 @@ export default function TeamDashboard() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.teamDashboard[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [data, setData] = useState<TeamDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -294,14 +294,14 @@ export default function TeamDashboard() {
                     {medal ? PODIUM_ICONS[i] : i + 1}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium truncate">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="min-w-0 break-words text-sm font-medium">
                         {seller.displayName}
                       </p>
                       <GradeBadge grade={seller.grade} size="sm" />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {pluralSv(seller.orderCount, c.orderSingular, c.orderPlural)}
+                      {countOf(seller.orderCount, c.orderSingular, c.orderPlural, locale)}
                     </p>
                   </div>
                   <p className="text-sm font-semibold shrink-0">

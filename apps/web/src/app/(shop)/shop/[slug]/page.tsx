@@ -25,7 +25,7 @@ import { rootsFetch } from "@/lib/api";
 import { cartQueryString, keepSoldItems, useCart } from "@/lib/use-cart";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/json-ld";
 import { LocaleLink } from "@/components/locale-link";
-import { formatKr } from "@/lib/format";
+import { formatKr, formatKrUnbroken } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   productImage,
@@ -54,6 +54,7 @@ import { clubThemeVars, type OrgBrand } from "@/lib/club-brand/theme";
 import { ClubMark } from "@/components/club-brand/club-mark";
 import type { ProductSlug } from "@/i18n/get-dictionary";
 import { ShopUnavailable } from "./shop-unavailable";
+import type { Locale } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -67,7 +68,7 @@ const MARKETING_PRODUCT_SLUGS = new Set([
 
 function localizedCatalogCopy(
   slug: string,
-  locale: "sv" | "en"
+  locale: Locale
 ): ProductCopy | null {
   if (!(slug in products)) return null;
   return products[slug as ProductSlug][locale];
@@ -384,23 +385,23 @@ export default function SellerShopPage() {
               <div className="mt-5">
                 <Button
                   size="lg"
-                  className="h-auto min-h-13 w-full whitespace-normal py-3 sm:w-auto"
+                  className="h-auto min-h-13 w-full whitespace-normal px-4 py-3 sm:w-auto sm:px-8"
                   asChild
                 >
                   {cartHasItems ? (
                     <LocaleLink href={`/shop/${slug}/kassa?${toQueryString()}`}>
-                      <ShoppingBag className="h-4 w-4" />
-                      {tFill(t.cartCheckout, { amount: formatKr(totalOre, locale) })}
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
+                      {tFill(t.cartCheckout, { amount: formatKrUnbroken(totalOre, locale) })}
                     </LocaleLink>
                   ) : (
                     <LocaleLink
                       href={`/shop/${slug}/kassa?${cartQueryString(quickBuyCart)}`}
                       onClick={() => replaceCart(quickBuyCart)}
                     >
-                      <ShoppingBag className="h-4 w-4" />
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
                       {tFill(t.quickBuy, {
                         name: quickBuyName,
-                        price: formatKr(quickBuyProduct.priceOre, locale),
+                        price: formatKrUnbroken(quickBuyProduct.priceOre, locale),
                       })}
                     </LocaleLink>
                   )}

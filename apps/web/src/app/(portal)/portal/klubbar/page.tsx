@@ -21,6 +21,8 @@ import { Building2, Search } from "lucide-react";
 import { formatDate as formatDay, formatKr } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
+import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 type CrmStatus = keyof (typeof portalShared)["sv"]["crmStatus"];
 
@@ -51,19 +53,19 @@ function statusVariant(status: string) {
   return "secondary" as const;
 }
 
-function formatSek(ore: number, locale: "sv" | "en"): string {
+function formatSek(ore: number, locale: Locale): string {
   if (!ore || ore <= 0) return "—";
   return formatKr(ore, locale);
 }
 
 function formatDate(
   iso: string | null | undefined,
-  dateLocale: string
+  locale: Locale
 ): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return formatDay(d, dateLocale.startsWith("en") ? "en" : "sv");
+  return formatDay(d, locale);
 }
 
 function crmStatusKey(
@@ -124,7 +126,7 @@ export default function KlubbarPage() {
                 : c.lastOrderAt instanceof Date
                   ? c.lastOrderAt.toISOString()
                   : null,
-              shared.dateLocale
+              locale
             ),
             revenueOre: c.revenueOre ?? 0,
             orgNumber: c.orgNumber ?? null,
@@ -136,7 +138,7 @@ export default function KlubbarPage() {
         setError(t.loadError);
       })
       .finally(() => setLoading(false));
-  }, [query, limit, shared.dateLocale, t.loadError]);
+  }, [query, limit, localeTag(locale), t.loadError]);
 
   useEffect(() => {
     load();
@@ -237,7 +239,7 @@ export default function KlubbarPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{c.name}</p>
+                    <p className="break-words font-medium">{c.name}</p>
                     {c.orgNumber && (
                       <p className="text-xs text-muted-foreground">{t.orgNumber} {c.orgNumber}</p>
                     )}
@@ -260,7 +262,7 @@ export default function KlubbarPage() {
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{t.lastOrder}</dt>
-                    <dd className="truncate">{c.lastOrder}</dd>
+                    <dd>{c.lastOrder}</dd>
                   </div>
                   <div className="text-right">
                     <dt className="text-muted-foreground">{shared.revenue}</dt>

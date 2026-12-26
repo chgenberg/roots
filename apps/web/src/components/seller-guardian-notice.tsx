@@ -11,13 +11,13 @@ import { Clock, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { apiFetch } from "@/lib/api";
 import { isValidEmail, nameProblem } from "@roots/contracts";
 import type { SellerGuardianApproval } from "@/types/fundraising";
+import { localeTag } from "@/i18n/config";
 
 /** API:ts felmeningar visas; rena felkoder ersätts av vår egen text. */
 function readableError(error: unknown): string | null {
@@ -38,7 +38,7 @@ export function SellerGuardianNotice({
   const { locale } = useLocale();
   const t = fundraisingPages.myShopGuardian[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");

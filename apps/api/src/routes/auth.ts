@@ -34,7 +34,6 @@ import {
   deletionCancelledEmail,
   passwordChangedEmail,
   passwordResetEmail,
-  withLocalePath,
 } from "../lib/email/templates";
 import {
   issueDeletionCancelToken,
@@ -80,6 +79,8 @@ import {
   normalizeEmail,
   normalizeName,
   resolveCanonicalSiteUrl,
+  localePath,
+  LOCALES,
 } from "@roots/contracts";
 import {
   resolveUiLocale,
@@ -121,6 +122,9 @@ import {
   saveOrgBrand,
   type OrgBrand,
 } from "../lib/club-brand";
+import { emails } from "../i18n/texts/emails";
+import { demoNames } from "../i18n/texts/demo-data";
+import { fromSwedish } from "../i18n/translations";
 
 const log = childLogger("auth");
 
@@ -252,9 +256,7 @@ const DEMO_ACCOUNTS: Record<
     password: string;
     role: string;
     name: string;
-    nameEn: string;
     orgName: string;
-    orgNameEn: string;
   }
 > = DEMO_ACCOUNTS_ENABLED
   ? {
@@ -262,25 +264,19 @@ const DEMO_ACCOUNTS: Record<
         password: DEMO_PASSWORD,
         role: "CLUB_ADMIN",
         name: "Anna Klubbsson",
-        nameEn: "Anna Clubson",
         orgName: "Demo Fotbollsklubb",
-        orgNameEn: "Demo Football Club",
       },
       "salj@roots.se": {
         password: DEMO_PASSWORD,
         role: "SALES_REP",
         name: "Erik Säljare",
-        nameEn: "Erik Seller",
         orgName: "Roots AB",
-        orgNameEn: "Roots AB",
       },
       "admin@roots.se": {
         password: DEMO_PASSWORD,
         role: "INTERNAL_ADMIN",
         name: "Roots Admin",
-        nameEn: "Roots Admin",
         orgName: "Roots AB",
-        orgNameEn: "Roots AB",
       },
       // Sprint E1: fundraising-portal roles. The in-memory fallback
       // gives a successful login experience, but the actual
@@ -292,25 +288,21 @@ const DEMO_ACCOUNTS: Record<
         password: DEMO_PASSWORD,
         role: "ASSOCIATION_ADMIN",
         name: "Karin Lindgren",
-        nameEn: "Karin Lindgren",
         orgName: "Demo IF Sundsvall",
-        orgNameEn: "Demo IF Sundsvall",
       },
       "lag@demo-if.se": {
         password: DEMO_PASSWORD,
         role: "TEAM_LEADER",
         name: "Mikael Berg",
-        nameEn: "Mikael Berg",
         orgName: "Demo IF Sundsvall",
-        orgNameEn: "Demo IF Sundsvall",
       },
     }
   : {};
 
-function demoDisplay(demo: (typeof DEMO_ACCOUNTS)[string], locale: "sv" | "en") {
+function demoDisplay(demo: (typeof DEMO_ACCOUNTS)[string], locale: UiLocale) {
   return {
-    name: locale === "en" ? demo.nameEn : demo.name,
-    orgName: locale === "en" ? demo.orgNameEn : demo.orgName,
+    name: fromSwedish(demoNames[locale], demoNames.sv, demo.name),
+    orgName: fromSwedish(demoNames[locale], demoNames.sv, demo.orgName),
   };
 }
 
@@ -1247,7 +1239,7 @@ auth.post("/forgot-password", async (c) => {
 
     const token = issuePasswordResetToken(user.id, user.passwordHash);
     const recipientLocale = mailLocale(user.locale, locale);
-    const resetUrl = `${SITE_BASE_URL}${withLocalePath("/aterstall-losenord", recipientLocale)}?token=${encodeURIComponent(token)}`;
+    const resetUrl = `${SITE_BASE_URL}${localePath("/aterstall-losenord", recipientLocale)}?token=${encodeURIComponent(token)}`;
 
     void auditLog({
       userId: user.id,
@@ -1262,7 +1254,7 @@ auth.post("/forgot-password", async (c) => {
           name:
             user.contactName?.split(" ")[0] ||
             user.email.split("@")[0] ||
-            (recipientLocale === "en" ? "there" : "där"),
+            emails.fallback[recipientLocale].there,
           resetUrl,
           expiresInMinutes: Math.round(PASSWORD_RESET_TTL_S / 60),
           locale: recipientLocale,
@@ -1443,9 +1435,9 @@ auth.post("/delete-account", async (c) => {
   if (!password.trim()) {
     return c.json({ error: uiError(locale, "passwordRequired") }, 400);
   }
-  // EN UI asks for DELETE; SV UI asks for RADERA — accept both.
-  const confirmNorm = String(confirm ?? "").trim().toUpperCase();
-  if (confirmNorm !== "RADERA" && confirmNorm !== "DELETE") {
+  // Ordet på något av språken räcker. Sidan kan ha bytt språk sedan den öppnades.
+  const confirmNorm = String(confirm).toUpperCase();
+  if (!LOCALES.some((l) => uiError(l, "deleteWord") === confirmNorm)) {
     return c.json({ error: uiError(locale, "confirmDeleteWord") }, 400);
   }
 
@@ -1531,14 +1523,14 @@ auth.post("/delete-account", async (c) => {
         const token = issueDeletionCancelToken(user.id);
         const siteUrl = resolveCanonicalSiteUrl();
         const recipientLocale = mailLocale(user.locale, locale);
-        const cancelUrl = `${siteUrl}${withLocalePath("/konto/avbryt-radering", recipientLocale)}?token=${encodeURIComponent(token)}`;
+        const cancelUrl = `${siteUrl}${localePath("/konto/avbryt-radering", recipientLocale)}?token=${encodeURIComponent(token)}`;
         await getEmailSender().sendEmail({
           to: user.email,
           ...deletionRequestEmail({
             name:
               user.contactName?.split(" ")[0] ||
               user.email.split("@")[0] ||
-              (recipientLocale === "en" ? "there" : "där"),
+              emails.fallback[recipientLocale].there,
             scheduledDeletionAt: scheduledAt,
             cancelUrl,
             locale: recipientLocale,
@@ -1715,7 +1707,7 @@ auth.post("/cancel-deletion", async (c) => {
             name:
               user.contactName?.split(" ")[0] ||
               user.email.split("@")[0] ||
-              (recipientLocale === "en" ? "there" : "där"),
+              emails.fallback[recipientLocale].there,
             locale: recipientLocale,
           }),
         });

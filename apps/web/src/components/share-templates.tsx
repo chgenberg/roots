@@ -19,6 +19,7 @@ import {
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
+import { ui } from "@/i18n/dictionaries/ui";
 
 export type ShareChannel = "SMS" | "WHATSAPP" | "EMAIL" | "INSTAGRAM" | "FACEBOOK";
 
@@ -144,7 +145,7 @@ export function ShareTemplates({
   function openLabel(channel: ShareTemplate["channel"]) {
     if (channel === "SMS") return "SMS";
     if (channel === "WHATSAPP") return "WhatsApp";
-    return locale === "en" ? "Email" : "E-post";
+    return ui[locale].email;
   }
 
   return (

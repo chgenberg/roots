@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "@/i18n/locale-context";
+import { charts } from "@/i18n/dictionaries/charts";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { LocaleLink } from "@/components/locale-link";
@@ -32,13 +33,15 @@ import { getBrowserApiBase } from "@/lib/api-base";
 import { rootsFetch } from "@/lib/api";
 import { formatDate, formatKr, formatKrValue } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
+import type { Locale } from "@/i18n/config";
+import { ui } from "@/i18n/dictionaries/ui";
 
 const API_URL = getBrowserApiBase();
 
 type FilterStatus = "ALL" | "PAID" | "PENDING" | "CANCELLED" | "REFUNDED";
 
-function paymentMethodLabel(method: string, locale: "sv" | "en") {
-  const labels = fundraisingPages.paymentMethod[locale];
+function paymentMethodLabel(method: string, locale: Locale) {
+  const labels = charts[locale].paymentMethod;
   const m = method.toLowerCase();
   if (m.includes("swish")) return labels.swish;
   if (m.includes("card") || m.includes("kort")) return labels.card;
@@ -185,7 +188,7 @@ export default function TeamOrdersPage() {
   function exportCsv() {
     if (filteredOrders.length === 0) return;
     downloadCustomerOrdersCsv(
-      `${locale === "en" ? "orders" : "bestallningar"}-${data?.team?.name || (locale === "en" ? "team" : "lag")}`.toLowerCase().replace(/\s+/g, "-"),
+      `${ui[locale].fileOrders}-${data?.team?.name || ui[locale].fileTeam}`.toLowerCase().replace(/\s+/g, "-"),
       filteredOrders.map((o) => ({
         id: o.id,
         createdAt: o.createdAt,

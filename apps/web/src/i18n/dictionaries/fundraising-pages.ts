@@ -1,13 +1,15 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-type Dict<T extends Record<string, string>> = Record<Locale, T>;
+type Dict<T extends Record<string, string>> = Record<SourceLocale, T>;
 
 function d<T extends Record<string, string>>(sv: T, en: T): Dict<T> {
   return { sv, en };
 }
 
 /** Shared fundraising UI copy used across roles/pages. */
-export const fundraisingPages = {
+const fundraisingPagesSource = {
   common: d(
     {
       retry: "Försök igen",
@@ -31,7 +33,8 @@ export const fundraisingPages = {
       orderPlural: "ordrar",
       sellerSingular: "säljare",
       sellerPlural: "säljare",
-      packages: "paket",
+      packageSingular: "paket",
+      packagePlural: "paket",
       kr: "kr",
       percentMargin: "{n} % marginal",
       ofSales: "{n} % av försäljningen",
@@ -91,7 +94,8 @@ export const fundraisingPages = {
       orderPlural: "orders",
       sellerSingular: "seller",
       sellerPlural: "sellers",
-      packages: "packs",
+      packageSingular: "pack",
+      packagePlural: "packs",
       kr: "SEK",
       percentMargin: "{n}% margin",
       ofSales: "{n}% of sales",
@@ -156,27 +160,6 @@ export const fundraisingPages = {
     }
   ),
 
-  paymentMethod: d(
-    {
-      swish: "Via laget",
-      card: "Kort",
-      klarna: "Stripe",
-      stripe: "Stripe",
-      cash: "Via laget",
-      viaTeam: "Via laget",
-      unknown: "Okänd",
-    },
-    {
-      swish: "Via the team",
-      card: "Card",
-      klarna: "Stripe",
-      stripe: "Stripe",
-      cash: "Via the team",
-      viaTeam: "Via the team",
-      unknown: "Unknown",
-    }
-  ),
-
   payoutStatus: d(
     {
       PENDING: "Väntar på utbetalning",
@@ -221,8 +204,6 @@ export const fundraisingPages = {
       salesByWeekday: "Försäljning per veckodag",
       last90: "Senaste 90 dagarna",
       paidOnlyNote: "Endast betalda ordrar visas.",
-      chartEmpty:
-        "Ingen data ännu. Grafen fylls i automatiskt när ni får era första betalda ordrar.",
       weekdayMon: "Mån",
       weekdayTue: "Tis",
       weekdayWed: "Ons",
@@ -230,15 +211,10 @@ export const fundraisingPages = {
       weekdayFri: "Fre",
       weekdaySat: "Lör",
       weekdaySun: "Sön",
-      chartTrendAria: "Försäljningstrend",
-      chartSplitAria: "Fördelning",
-      chartGoalAria: "Mål-progress",
-      ofGoal: "av målet",
       unitsSold: "{n} sålda enheter",
       unitsSoldOne: "{n} såld enhet",
       ordersCount: "{n} ordrar",
       ordersCountOne: "{n} order",
-      vsPrevious: "vs förra perioden",
       associationSubtitle:
         "Följ föreningens försäljning, mål och trender i realtid.",
       associationBreakdown: "Topplista — lag",
@@ -277,8 +253,6 @@ export const fundraisingPages = {
       salesByWeekday: "Sales by weekday",
       last90: "Last 90 days",
       paidOnlyNote: "Only paid orders are shown.",
-      chartEmpty:
-        "No data yet. The chart fills in automatically once you get your first paid orders.",
       weekdayMon: "Mon",
       weekdayTue: "Tue",
       weekdayWed: "Wed",
@@ -286,15 +260,10 @@ export const fundraisingPages = {
       weekdayFri: "Fri",
       weekdaySat: "Sat",
       weekdaySun: "Sun",
-      chartTrendAria: "Sales trend",
-      chartSplitAria: "Breakdown",
-      chartGoalAria: "Goal progress",
-      ofGoal: "of goal",
       unitsSold: "{n} units sold",
       unitsSoldOne: "{n} unit sold",
       ordersCount: "{n} orders",
       ordersCountOne: "{n} order",
-      vsPrevious: "vs previous period",
       associationSubtitle:
         "Track your club’s sales, goals and trends live.",
       associationBreakdown: "Leaderboard — teams",
@@ -878,7 +847,7 @@ export const fundraisingPages = {
       generateFailed: "Avräkningen misslyckades.",
       generateOk: "Avräkningen är klar. Roots hanterar utbetalningen.",
       generateOkUnverified:
-        "Avräkningen är klar. {count} obekräftade manuella ordrar ({amount}) räknas inte med förrän lagledaren bekräftar dem.",
+        "Avräkningen är klar. Obekräftade manuella ordrar ({count} st, {amount}) räknas inte med förrän lagledaren bekräftar dem.",
       payouts: "Utbetalningar",
       payoutsEmpty:
         "När ni genererat avräkning syns utbetalningarna här. Roots markerar dem som utbetalda när pengarna skickats.",
@@ -1762,7 +1731,7 @@ export const fundraisingPages = {
       refundSyncNothing: "Stripe har inga återbetalningar som saknas här.",
       refundSyncDone: "Bokfört från Stripe: {amount} ({count} st).",
       refundSyncMissing:
-        "{count} återbetalning som är bokförd här finns inte längre hos Stripe. Kontrollera betalningen i Stripe.",
+        "Återbetalningar som är bokförda här men inte längre finns hos Stripe: {count}. Kontrollera betalningen i Stripe.",
       refundSyncFailed: "Kunde inte hämta återbetalningarna från Stripe.",
       awaitingWarehouse:
         "Ordern har inte lämnat Roots lager än. När Roots har skickat den kan föreningen eller laget markera den som levererad.",
@@ -1951,5 +1920,7 @@ export const fundraisingPages = {
     }
   ),
 } as const;
+export type FundraisingPagesTexts = Texts<typeof fundraisingPagesSource>;
+export const fundraisingPages = withTranslations("fundraisingPages", fundraisingPagesSource);
 
 export type FundraisingPageKey = keyof typeof fundraisingPages;

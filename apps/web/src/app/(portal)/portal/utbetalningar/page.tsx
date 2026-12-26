@@ -38,6 +38,7 @@ import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 type BankStatus = { state: "MISSING" | "NEW" | "CHANGED" | "OK"; updatedAt: string | null };
 
@@ -343,14 +344,14 @@ export default function UtbetalningarPage() {
   const nothingDue = payouts.filter(nothingToPay);
   const paid = payouts.filter((p) => p.status === "PAID");
   const moment = (iso: string) =>
-    new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+    new Date(iso).toLocaleString(localeTag(locale), {
       day: "numeric",
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
     });
   const day = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+    new Date(iso).toLocaleDateString(localeTag(locale), {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -751,7 +752,7 @@ function BankBox({
   const methods = associationFinance.payoutMethods[locale];
   const state = bank?.status.state ?? "MISSING";
   const date = bank?.status.updatedAt
-    ? new Date(bank.status.updatedAt).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE")
+    ? new Date(bank.status.updatedAt).toLocaleDateString(localeTag(locale))
     : "";
   const warning = failed
     ? t.bankLoadFailed
@@ -846,7 +847,7 @@ function ReviewNotice({
       <p className="text-pretty text-xs text-muted-foreground">
         {tFill(t.reviewResolved, {
           date: new Date(payout.reviewResolvedAt).toLocaleDateString(
-            locale === "en" ? "en-GB" : "sv-SE"
+            localeTag(locale)
           ),
           note: payout.reviewNote || "",
         })}

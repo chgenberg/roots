@@ -1,118 +1,78 @@
-const FORENING = [
-  "När en förening väntar på granskning, öppna ett kort.",
-  "När en inbjudan skapas, öppna ett kort.",
-  "När någon lämnar en kalkyl-lead, öppna ett kort.",
-  "När en kampanj avslutas, öppna ett kort.",
-];
+import type { Locale } from "@/i18n/config";
+import { deskMap } from "@/i18n/dictionaries/desk-map";
+import { tFill } from "@/i18n/format";
 
-const ORDERLIV = [
-  "När en order läggs, öppna ett kort.",
-  "När en order blir betald, öppna ett kort.",
-  "När en betalning misslyckas, öppna ett kort.",
-  "När en order blir betald, lägg mejlutkast.",
-];
+type Copy = (typeof deskMap)[Locale];
+type Idea = [event: keyof Copy["events"], action: keyof Copy["actions"]];
 
-const PENGAR = [
-  "När en avräkning är redo, öppna ett kort.",
-  "När en utbetalning väntar, öppna ett kort.",
-  "När en avräkning är redo, lägg Fortnox-utkast.",
-];
+const IDEAS = {
+  forening: [
+    ["org.pending", "card.open"],
+    ["invite.created", "card.open"],
+    ["calculator.lead", "card.open"],
+    ["campaign.ended", "card.open"],
+  ],
+  orderliv: [
+    ["order.created", "card.open"],
+    ["order.paid", "card.open"],
+    ["order.failed", "card.open"],
+    ["order.paid", "email.draft"],
+  ],
+  pengar: [
+    ["settlement.ready", "card.open"],
+    ["payout.pending", "card.open"],
+    ["settlement.ready", "fortnox.draft"],
+  ],
+  mejl: [
+    ["invite.created", "email.draft"],
+    ["email.paused", "card.open"],
+    ["order.paid", "email.draft"],
+  ],
+  drift: [
+    ["job.stale", "card.open"],
+    ["email.paused", "card.open"],
+    ["org.pending", "card.open"],
+  ],
+  generic: [
+    ["order.created", "card.open"],
+    ["org.pending", "card.open"],
+    ["calculator.lead", "card.open"],
+  ],
+  group: [
+    ["order.created", "card.open"],
+    ["org.pending", "card.open"],
+    ["payout.pending", "card.open"],
+    ["calculator.lead", "card.open"],
+  ],
+} satisfies Record<string, Idea[]>;
 
-const MEJL = [
-  "När en inbjudan skapas, lägg mejlutkast.",
-  "När mejlpausen är på, öppna ett kort.",
-  "När en order blir betald, lägg mejlutkast.",
-];
-
-const DRIFT = [
-  "När ett jobb tystnar, öppna ett kort.",
-  "När mejlpausen är på, öppna ett kort.",
-  "När en förening väntar på granskning, öppna ett kort.",
-];
-
-const GENERIC = [
-  "När en order läggs, öppna ett kort.",
-  "När en förening väntar på granskning, öppna ett kort.",
-  "När någon lämnar en kalkyl-lead, öppna ett kort.",
-];
-
-const GROUP = [
-  "När en order läggs, öppna ett kort.",
-  "När en förening väntar på granskning, öppna ett kort.",
-  "När en utbetalning väntar, öppna ett kort.",
-  "När någon lämnar en kalkyl-lead, öppna ett kort.",
-];
-
-const FORENING_EN = [
-  "When a club is waiting for review, open a card.",
-  "When an invitation is created, open a card.",
-  "When someone leaves a calculator lead, open a card.",
-  "When a campaign ends, open a card.",
-];
-
-const ORDERLIV_EN = [
-  "When an order is placed, open a card.",
-  "When an order is paid, open a card.",
-  "When a payment fails, open a card.",
-  "When an order is paid, add an email draft.",
-];
-
-const PENGAR_EN = [
-  "When a settlement is ready, open a card.",
-  "When a payout is waiting, open a card.",
-  "When a settlement is ready, add a Fortnox draft.",
-];
-
-const MEJL_EN = [
-  "When an invitation is created, add an email draft.",
-  "When the email pause is on, open a card.",
-  "When an order is paid, add an email draft.",
-];
-
-const DRIFT_EN = [
-  "When a job goes quiet, open a card.",
-  "When the email pause is on, open a card.",
-  "When a club is waiting for review, open a card.",
-];
-
-const GENERIC_EN = [
-  "When an order is placed, open a card.",
-  "When a club is waiting for review, open a card.",
-  "When someone leaves a calculator lead, open a card.",
-];
-
-const GROUP_EN = [
-  "When an order is placed, open a card.",
-  "When a club is waiting for review, open a card.",
-  "When a payout is waiting, open a card.",
-  "When someone leaves a calculator lead, open a card.",
-];
+/** "När en order läggs, öppna ett kort." på sidans språk. */
+function sentences(ideas: Idea[], locale: Locale): string[] {
+  const t = deskMap[locale];
+  return ideas.map(([event, action]) =>
+    tFill(t.idea, { event: t.events[event], action: t.actions[action] })
+  );
+}
 
 export function ideasForDesk(
   desk: { key: string; name: string },
-  locale: "sv" | "en" = "sv"
+  locale: Locale = "sv"
 ): string[] {
-  const key = desk.key;
+  const { key } = desk;
   const name = desk.name.toLowerCase();
-  const en = locale === "en";
-  if (
-    key === "forening" ||
-    /förening|forening/.test(name) ||
-    (en && /\bclubs?\b/.test(name))
-  )
-    return en ? FORENING_EN : FORENING;
-  if (key === "orderliv") return en ? ORDERLIV_EN : ORDERLIV;
-  if (
-    key === "pengar" ||
-    /pengar|bokför/.test(name) ||
-    (en && /money|bookkeep/.test(name))
-  )
-    return en ? PENGAR_EN : PENGAR;
-  if (key === "mejl") return en ? MEJL_EN : MEJL;
-  if (key === "drift") return en ? DRIFT_EN : DRIFT;
-  return en ? GENERIC_EN : GENERIC;
+  // Bord som någon lagt upp själv har inget känt `key`: då avgör namnet.
+  const named = (word: string, role: "forening" | "pengar") =>
+    name.includes(word) || name.includes(deskMap[locale].roles[role].name.toLowerCase());
+  if (key === "forening" || named("förening", "forening") || /forening/.test(name))
+    return sentences(IDEAS.forening, locale);
+  if (key === "orderliv") return sentences(IDEAS.orderliv, locale);
+  if (key === "pengar" || named("pengar", "pengar") || /bokför|bookkeep/.test(name))
+    return sentences(IDEAS.pengar, locale);
+  if (key === "mejl") return sentences(IDEAS.mejl, locale);
+  if (key === "drift") return sentences(IDEAS.drift, locale);
+  return sentences(IDEAS.generic, locale);
 }
 
-export function ideasForGroup(locale: "sv" | "en" = "sv"): string[] {
-  return locale === "en" ? GROUP_EN : GROUP;
+export function ideasForGroup(locale: Locale = "sv"): string[] {
+  return sentences(IDEAS.group, locale);
 }

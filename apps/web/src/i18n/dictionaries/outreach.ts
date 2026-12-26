@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 /**
  * Gränssnittet för lead-mejlen. Själva mejlen, mallfälten och standardtexterna
@@ -174,7 +176,7 @@ const sv = {
   save: "Spara",
 };
 
-export const outreach: Record<Locale, typeof sv> = {
+const outreachSource: Record<SourceLocale, typeof sv> = {
   sv,
   en: {
     eyebrow: "Sales",
@@ -345,3 +347,5 @@ export const outreach: Record<Locale, typeof sv> = {
     save: "Save",
   },
 };
+export type OutreachTexts = Texts<typeof outreachSource>;
+export const outreach = withTranslations("outreach", outreachSource);

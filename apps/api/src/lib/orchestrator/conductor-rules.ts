@@ -21,6 +21,7 @@ import {
 import { conductorTablesMissing } from "./conductor-store";
 import { upsertArmyCard } from "./store";
 import type { DomainId } from "./graph";
+import { ruleResults } from "../../i18n/texts/agent";
 import type { UiLocale } from "../ui-locale";
 
 const log = childLogger("conductor-rules");
@@ -176,14 +177,14 @@ export async function executeRuleJob(
   jobId: string,
   locale: UiLocale = "sv"
 ): Promise<{ ok: boolean; did: string }> {
-  const say = (sv: string, en: string) => (locale === "en" ? en : sv);
+  const t = ruleResults[locale];
   const [job] = await db
     .select()
     .from(conductorJobs)
     .where(eq(conductorJobs.id, jobId))
     .limit(1);
-  if (!job) return { ok: false, did: say("Jobbet saknas.", "The job was not found.") };
-  if (job.status === "done") return { ok: true, did: say("Redan kört.", "Already run.") };
+  if (!job) return { ok: false, did: t.jobMissing };
+  if (job.status === "done") return { ok: true, did: t.alreadyRun };
 
   const [rule] = await db
     .select()
@@ -199,13 +200,7 @@ export async function executeRuleJob(
         updatedAt: new Date(),
       })
       .where(eq(conductorJobs.id, job.id));
-    return {
-      ok: false,
-      did: say(
-        "Väntar på att du godkänner och slår på uppgiften.",
-        "Waiting for you to approve and switch on the task."
-      ),
-    };
+    return { ok: false, did: t.notApproved };
   }
 
   const action = isConductorAction(rule.action) ? rule.action : null;
@@ -218,7 +213,7 @@ export async function executeRuleJob(
         updatedAt: new Date(),
       })
       .where(eq(conductorJobs.id, job.id));
-    return { ok: false, did: say("Okänd åtgärd.", "Unknown action.") };
+    return { ok: false, did: t.unknownAction };
   }
 
   await db
@@ -251,31 +246,12 @@ export async function executeRuleJob(
       .update(conductorRules)
       .set({ lastRanAt: new Date(), updatedAt: new Date() })
       .where(eq(conductorRules.id, rule.id));
-    if (action === "email.draft") {
-      return {
-        ok: true,
-        did: say(
-          "Agenten lade ett mejlutkast. Inget skickades.",
-          "The agent added an email draft. Nothing was sent."
-        ),
-      };
-    }
-    if (action === "fortnox.draft") {
-      return {
-        ok: true,
-        did: say(
-          "Agenten skrev ett Fortnox-utkast. Inget skickades.",
-          "The agent wrote a Fortnox draft. Nothing was sent."
-        ),
-      };
-    }
-    return {
-      ok: true,
-      did: say(
-        "Agenten öppnade ett kort på tavlan.",
-        "The agent opened a card on the board."
-      ),
-    };
+    const did = {
+      "card.open": t.cardOpened,
+      "email.draft": t.emailDraft,
+      "fortnox.draft": t.fortnoxDraft,
+    }[action];
+    return { ok: true, did };
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 180) : "JOB_FAILED";
     await db
@@ -333,15 +309,15 @@ export async function runRuleNow(args: {
   entityId?: string;
   locale?: UiLocale;
 }): Promise<{ ok: boolean; did: string; jobId?: string }> {
-  const say = (sv: string, en: string) => (args.locale === "en" ? en : sv);
+  const t = ruleResults[args.locale ?? "sv"];
   const [rule] = await db
     .select()
     .from(conductorRules)
     .where(eq(conductorRules.id, args.ruleId))
     .limit(1);
-  if (!rule) return { ok: false, did: say("Uppgiften saknas.", "The task was not found.") };
+  if (!rule) return { ok: false, did: t.ruleMissing };
   if (!rule.approvedAt || !rule.enabled) {
-    return { ok: false, did: say("Godkänn och slå på först.", "Approve and switch on first.") };
+    return { ok: false, did: t.approveFirst };
   }
   const event = isConductorEvent(rule.trigger) ? rule.trigger : "order.created";
   const entityId = (args.entityId || `manual:${Date.now().toString(36)}`).slice(
@@ -354,7 +330,7 @@ export async function runRuleNow(args: {
     event,
   });
   if (!jobId) {
-    return { ok: false, did: say("Kunde inte lägga jobbet.", "Could not queue the job.") };
+    return { ok: false, did: t.couldNotQueue };
   }
   const result = await executeRuleJob(jobId, args.locale);
   return { ...result, jobId };

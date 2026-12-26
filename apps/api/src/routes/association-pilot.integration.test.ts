@@ -266,14 +266,14 @@ describe.skipIf(!HAS_DB)("föreningens pilotflöde (integration)", () => {
       expect(picklist.rows).toHaveLength(1);
       const row = picklist.rows[0]!;
       expect(row).toMatchObject({
-        Leverans: "Samlad till föreningen",
-        Adress: "Klubbvägen 3",
-        Postnummer: "42934",
-        Ort: "Kullavik",
-        Produkt: "Roots Premiumpaket",
-        Anmärkning: "",
+        delivery: "Samlad till föreningen",
+        address: "Klubbvägen 3",
+        postalCode: "42934",
+        city: "Kullavik",
+        product: "Roots Premiumpaket",
+        remark: "",
       });
-      expect(String(row.Mottagare)).toContain("c/o Kansliet");
+      expect(String(row.recipient)).toContain("c/o Kansliet");
       expect(picklist.totals[0]).toMatchObject({ productName: "Roots Premiumpaket", qty: 1 });
 
       const list = await getJson(

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MapPin, Phone, Send } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { LEGAL_IDENTITY, countryName } from "@/lib/legal-identity";
+import { LEGAL_IDENTITY, contactPhone, countryName } from "@/lib/legal-identity";
 import { useLocale } from "@/i18n/locale-context";
 import { pages } from "@/i18n/dictionaries/pages";
 import { keepOnLanguageSwitch } from "@/lib/keep-form";
@@ -173,7 +173,7 @@ export default function KontaktPage() {
                         href={`tel:${LEGAL_IDENTITY.contact.phoneE164}`}
                         className="mt-1 block text-sm text-muted-foreground transition-colors hover:text-foreground"
                       >
-                        {LEGAL_IDENTITY.contact.phone}
+                        {contactPhone(locale)}
                       </a>
                     </div>
                   </div>

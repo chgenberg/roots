@@ -8,8 +8,9 @@
  * become mojibake when the file is opened in Excel on Windows.
  */
 
-import type { Locale } from "@/i18n/config";
+import { localeTag, type Locale } from "@/i18n/config";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { ordersCsv } from "@/i18n/dictionaries/orders-csv";
 import { paymentLabel } from "@/components/charts/theme";
 import { rowAmountOre, stockholmDay } from "@/lib/team-view";
 
@@ -46,12 +47,8 @@ function triggerDownload(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function dateLocale(locale: Locale): string {
-  return locale === "en" ? "en-GB" : "sv-SE";
-}
-
 function csvDate(value: string | Date, locale: Locale): string {
-  return new Date(value).toLocaleDateString(dateLocale(locale), {
+  return new Date(value).toLocaleDateString(localeTag(locale), {
     timeZone: "Europe/Stockholm",
   });
 }
@@ -96,33 +93,6 @@ export interface CustomerOrderCsvRow {
   refundedOre?: number;
 }
 
-const CUSTOMER_HEADERS: Record<Locale, string[]> = {
-  sv: [
-    "Order-ID",
-    "Datum",
-    "Kund",
-    "E-post",
-    "Säljare",
-    "Status",
-    "Betalsätt",
-    "Leverans",
-    "Belopp (kr)",
-    "Återbetalt (kr)",
-  ],
-  en: [
-    "Order ID",
-    "Date",
-    "Customer",
-    "Email",
-    "Seller",
-    "Status",
-    "Payment method",
-    "Delivery",
-    "Amount (SEK)",
-    "Refunded (SEK)",
-  ],
-};
-
 // E-post, säljare, betalsätt och leverans.
 const OPTIONAL_COLUMNS = [3, 4, 6, 7];
 
@@ -144,7 +114,7 @@ export function customerOrdersCsv(rows: CustomerOrderCsvRow[], locale: Locale = 
   // köparnas e-postadresser från API:t.
   const empty = new Set(OPTIONAL_COLUMNS.filter((i) => body.every((row) => !row[i])));
   const keep = (cells: string[]) => cells.filter((_, i) => !empty.has(i));
-  return buildCsv(keep(CUSTOMER_HEADERS[locale]), body.map(keep));
+  return buildCsv(keep(ordersCsv[locale].customer), body.map(keep));
 }
 
 export function downloadCustomerOrdersCsv(
@@ -168,27 +138,6 @@ export interface PortalOrderCsvRow {
   totalOre: number;
 }
 
-const PORTAL_HEADERS: Record<Locale, string[]> = {
-  sv: [
-    "Order-ID",
-    "Datum",
-    "Klubb",
-    "Status",
-    "Faktura",
-    "Fortnox-ID",
-    "Belopp (kr)",
-  ],
-  en: [
-    "Order ID",
-    "Date",
-    "Club",
-    "Status",
-    "Invoice",
-    "Fortnox ID",
-    "Amount (SEK)",
-  ],
-};
-
 export function downloadPortalOrdersCsv(
   filenamePrefix: string,
   rows: PortalOrderCsvRow[],
@@ -203,6 +152,6 @@ export function downloadPortalOrdersCsv(
     o.fortnoxInvoiceId ?? "",
     String(Math.round(o.totalOre / 100)),
   ]);
-  const csv = buildCsv(PORTAL_HEADERS[locale], body);
+  const csv = buildCsv(ordersCsv[locale].portal, body);
   triggerDownload(`${filenamePrefix}-${stockholmDay(new Date())}.csv`, csv);
 }

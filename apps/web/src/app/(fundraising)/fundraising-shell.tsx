@@ -170,7 +170,15 @@ export function FundraisingShell({ children }: { children: React.ReactNode }) {
     () => (user ? buildNavItems(user.role, t) : []),
     [user, t]
   );
-  useDocumentTitle(titleFromNav(pathname || "/", navItems, "Roots"));
+  // Titeln räknas ur adressen, så att fliken har rätt namn redan medan sidan laddar.
+  const titleItems = useMemo(
+    () =>
+      ["ASSOCIATION_ADMIN", "TEAM_LEADER", "SELLER"].flatMap(
+        (role): { href: string; label: string }[] => buildNavItems(role, t)
+      ),
+    [t]
+  );
+  useDocumentTitle(titleFromNav(pathname || "/", titleItems, ""));
 
   if (loading) {
     return (

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { seriesColor } from "./theme";
 import { useLocale } from "@/i18n/locale-context";
-import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { formatPercent } from "@/lib/format";
+import { charts } from "@/i18n/dictionaries/charts";
 
 export interface DonutSlice {
   label: string;
@@ -31,7 +32,7 @@ export function Donut({
   size = 168,
 }: DonutProps) {
   const { locale } = useLocale();
-  const chartAria = fundraisingPages.stats[locale].chartSplitAria;
+  const chartAria = charts[locale].splitAria;
   const [hover, setHover] = useState<number | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
 
@@ -85,7 +86,7 @@ export function Donut({
           style={{ fontSize: 18, fontWeight: 700 }}
         >
           {hover !== null && data[hover]
-            ? `${Math.round((data[hover].value / total) * 100)}%`
+            ? formatPercent(Math.round((data[hover].value / total) * 100), locale)
             : centerLabel}
         </text>
         {centerSub && (

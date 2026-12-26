@@ -38,7 +38,9 @@ import {
   calculatorLeads,
   teamMessages,
 } from "@roots/db/schema";
-import { countsAsRevenue } from "@roots/contracts";
+import { countsAsRevenue, fillText, formatSek } from "@roots/contracts";
+import { notificationTexts } from "../i18n/texts/notifications";
+import { publicCalculator } from "../i18n/texts/portal";
 import { listedOrderSql } from "../lib/order-visibility";
 import { requireSession } from "../lib/http-session";
 import { isDemoSession } from "../lib/session";
@@ -74,136 +76,23 @@ interface NotificationItem {
 const LOOKBACK_DAYS = 30;
 const FEED_LIMIT = 20;
 
-const ORDER_STATUS_LABEL: Record<
-  UiLocale,
-  Record<string, string>
-> = {
-  sv: {
-    draft: "Utkast",
-    pending: "Väntar på betalning",
-    paid: "Betald",
-    confirmed: "Bekräftad",
-    shipped: "Skickad",
-    delivered: "Levererad",
-    cancelled: "Avbruten",
-    refunded: "Återbetald",
-    failed: "Misslyckad",
-  },
-  en: {
-    draft: "Draft",
-    pending: "Awaiting payment",
-    paid: "Paid",
-    confirmed: "Confirmed",
-    shipped: "Shipped",
-    delivered: "Delivered",
-    cancelled: "Cancelled",
-    refunded: "Refunded",
-    failed: "Failed",
-  },
-};
+const { feed, orderStatuses, events } = notificationTexts;
 
-/** Rubriken för de händelser ur audit-loggen som intern admin får i klockan. */
-const AUDIT_EVENT_LABEL: Record<UiLocale, Record<string, string>> = {
-  sv: {
-    "auth.login.failed": "Misslyckad inloggning",
-    "auth.change_password.ok": "Ett lösenord har bytts",
-    "association.team_invite.claimed": "En lagledare har anslutit sig",
-    "sales.lead.created": "Nytt lead i pipelinen",
-    "association.campaign.created": "En förening har skapat en kampanj",
-  },
-  en: {
-    "auth.login.failed": "Failed sign-in",
-    "auth.change_password.ok": "A password was changed",
-    "association.team_invite.claimed": "A team leader has joined",
-    "sales.lead.created": "New lead in the pipeline",
-    "association.campaign.created": "A club has created a campaign",
-  },
+/** De händelser ur audit-loggen som intern admin får i klockan. */
+const HIGH_SIGNAL_EVENTS: Record<string, keyof (typeof events)["sv"]> = {
+  "auth.login.failed": "loginFailed",
+  "auth.change_password.ok": "passwordChanged",
+  "association.team_invite.claimed": "teamLeaderJoined",
+  "sales.lead.created": "leadCreated",
+  "association.campaign.created": "campaignCreated",
 };
 
 function orderStatusLabel(status: string, locale: UiLocale): string {
-  const key = status.toLowerCase();
-  return ORDER_STATUS_LABEL[locale][key] ?? status;
+  const labels: Record<string, string> = orderStatuses[locale];
+  return labels[status.toLowerCase()] ?? status;
 }
 
-const NOTIF_COPY = {
-  sv: {
-    fetchFailed: "Kunde inte hämta aviseringar",
-    orderShipped: "Order skickad",
-    orderDelivered: "Order levererad",
-    orderRefunded: "Order återbetald",
-    chatFromLeader: (n: number) =>
-      n > 1 ? `${n} nya meddelanden från lagledaren` : "Nytt meddelande från lagledaren",
-    chatToTeam: "Meddelande till hela laget",
-    chatFromSeller: (name: string, n: number) =>
-      n > 1 ? `${n} nya meddelanden från ${name}` : `Nytt meddelande från ${name}`,
-    sellerPaid: (name: string, amount: string) =>
-      `${name} betalade ${amount}`,
-    sellerNew: (name: string) => `Ny beställning från ${name}`,
-    status: (status: string) => `Status: ${orderStatusLabel(status, "sv")}`,
-    teamPaid: (amount: string) => `Beställning betald: ${amount}`,
-    teamNew: "Ny beställning till laget",
-    customerStatus: (name: string, status: string) =>
-      `${name} (${orderStatusLabel(status, "sv")})`,
-    orgPaid: (amount: string) => `Beställning betald: ${amount}`,
-    orgNew: "Ny beställning i föreningen",
-    teamClaimed: (teamName: string) =>
-      `Lagansvarig anslöt sig: ${teamName}`,
-    teamClaimedBody: "Laget är nu aktivt och kan bjuda in säljare.",
-    invoicePaid: (amount: string) => `Faktura betald: ${amount}`,
-    invoiceIssued: (amount: string) => `Faktura skickad: ${amount}`,
-    fortnoxInvoice: (id: string) => `Fortnox-fakt. #${id}`,
-    orderShort: (id: string) => `Order #${id}`,
-    newLead: (name: string) => `Nytt lead: ${name}`,
-    leadSource: (source: string) => `Källa: ${source}`,
-    incomingProspect: "Inkommande prospekt",
-    calcLeadPublic: "Ny lead från webbkalkylatorn",
-    calcLead: (name: string) => `Ny kalkyl-lead: ${name}`,
-    publicWebAssociation: "Öppen kalkylator (webbplatsen)",
-    systemEvent: "Ny händelse i loggen",
-  },
-  en: {
-    fetchFailed: "Could not fetch notifications",
-    orderShipped: "Order shipped",
-    orderDelivered: "Order delivered",
-    orderRefunded: "Order refunded",
-    chatFromLeader: (n: number) =>
-      n > 1 ? `${n} new messages from your team leader` : "New message from your team leader",
-    chatToTeam: "Message to the whole team",
-    chatFromSeller: (name: string, n: number) =>
-      n > 1 ? `${n} new messages from ${name}` : `New message from ${name}`,
-    sellerPaid: (name: string, amount: string) =>
-      `${name} paid ${amount}`,
-    sellerNew: (name: string) => `New order from ${name}`,
-    status: (status: string) => `Status: ${orderStatusLabel(status, "en")}`,
-    teamPaid: (amount: string) => `Order paid: ${amount}`,
-    teamNew: "New order for the team",
-    customerStatus: (name: string, status: string) =>
-      `${name} (${orderStatusLabel(status, "en")})`,
-    orgPaid: (amount: string) => `Order paid: ${amount}`,
-    orgNew: "New order in the club",
-    teamClaimed: (teamName: string) =>
-      `Team leader joined: ${teamName}`,
-    teamClaimedBody: "The team is now active and can invite sellers.",
-    invoicePaid: (amount: string) => `Invoice paid: ${amount}`,
-    invoiceIssued: (amount: string) => `Invoice sent: ${amount}`,
-    fortnoxInvoice: (id: string) => `Fortnox inv. #${id}`,
-    orderShort: (id: string) => `Order #${id}`,
-    newLead: (name: string) => `New lead: ${name}`,
-    leadSource: (source: string) => `Source: ${source}`,
-    incomingProspect: "Incoming prospect",
-    calcLeadPublic: "New lead from the web calculator",
-    calcLead: (name: string) => `New calculator lead: ${name}`,
-    publicWebAssociation: "Open calculator (website)",
-    systemEvent: "New event in the log",
-  },
-} as const;
-
-function formatSek(ore: number, locale: UiLocale): string {
-  const amount = Math.round(ore / 100).toLocaleString(
-    locale === "en" ? "en-GB" : "sv-SE"
-  );
-  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
-}
+const formatOre = (ore: number, locale: UiLocale) => formatSek(Math.round(ore / 100), locale);
 
 /** Obetalda och avbrutna köp är inga beställningar och ger ingen notis. */
 const NOTIFIED_ORDER = and(
@@ -217,7 +106,7 @@ function orderHeadline(
   locale: UiLocale,
   texts: { paid: string; fresh: string }
 ): { type: NotificationItem["type"]; title: string } {
-  const t = NOTIF_COPY[locale];
+  const t = feed[locale];
   if (status === "SHIPPED") return { type: "ORDER_UPDATE", title: t.orderShipped };
   if (status === "DELIVERED") return { type: "ORDER_UPDATE", title: t.orderDelivered };
   if (status === "REFUNDED") return { type: "ORDER_UPDATE", title: t.orderRefunded };
@@ -275,7 +164,7 @@ async function chatItems(
 
 notifications.get("/", async (c) => {
   const locale = resolveUiLocale(c);
-  const t = NOTIF_COPY[locale];
+  const t = feed[locale];
 
   const session = await requireSession(c);
   if (!session) return c.json({ error: uiError(locale, "notLoggedIn") }, 401);
@@ -308,13 +197,16 @@ notifications.get("/", async (c) => {
           items.push({
             id: `order:${r.id}`,
             ...orderHeadline(r.status, locale, {
-              paid: t.sellerPaid(r.customerName, formatSek(r.totalOre, locale)),
-              fresh: t.sellerNew(r.customerName),
+              paid: fillText(t.sellerPaid, {
+                name: r.customerName,
+                amount: formatOre(r.totalOre, locale),
+              }),
+              fresh: fillText(t.sellerNew, { name: r.customerName }),
             }),
             // "Order skickad" säger inte vems, så namnet står under.
             body: countsAsRevenue(r.status) || r.status === "REFUNDED"
-              ? t.customerStatus(r.customerName, r.status.toLowerCase())
-              : t.status(r.status.toLowerCase()),
+              ? `${r.customerName} (${orderStatusLabel(r.status, locale)})`
+              : fillText(t.status, { status: orderStatusLabel(r.status, locale) }),
             createdAt: r.createdAt.toISOString(),
             href: "/min-shop/bestallningar",
           });
@@ -334,7 +226,11 @@ notifications.get("/", async (c) => {
               )
             ),
             (latest, count) => ({
-              title: latest.broadcast ? t.chatToTeam : t.chatFromLeader(count),
+              title: latest.broadcast
+                ? t.chatToTeam
+                : count > 1
+                  ? fillText(t.chatsFromLeader, { count })
+                  : t.chatFromLeader,
               href: "/min-shop/chatt",
             })
           ))
@@ -366,10 +262,10 @@ notifications.get("/", async (c) => {
           items.push({
             id: `order:${r.id}`,
             ...orderHeadline(r.status, locale, {
-              paid: t.teamPaid(formatSek(r.totalOre, locale)),
+              paid: fillText(t.orderPaid, { amount: formatOre(r.totalOre, locale) }),
               fresh: t.teamNew,
             }),
-            body: t.customerStatus(r.customerName, r.status.toLowerCase()),
+            body: `${r.customerName} (${orderStatusLabel(r.status, locale)})`,
             createdAt: r.createdAt.toISOString(),
             href: "/lag/bestallningar",
           });
@@ -384,7 +280,10 @@ notifications.get("/", async (c) => {
               eq(teamMessages.senderUserId, sellers.userId)
             ),
             (latest, count) => ({
-              title: t.chatFromSeller(localizeStored(locale, latest.sellerName), count),
+              title: fillText(count > 1 ? t.chatsFromSeller : t.chatFromSeller, {
+                count,
+                name: localizeStored(locale, latest.sellerName),
+              }),
               href: "/lag/chatt",
             })
           ))
@@ -410,10 +309,10 @@ notifications.get("/", async (c) => {
         items.push({
           id: `order:${r.id}`,
           ...orderHeadline(r.status, locale, {
-            paid: t.orgPaid(formatSek(r.totalOre, locale)),
+            paid: fillText(t.orderPaid, { amount: formatOre(r.totalOre, locale) }),
             fresh: t.orgNew,
           }),
-          body: t.customerStatus(r.customerName, r.status.toLowerCase()),
+          body: `${r.customerName} (${orderStatusLabel(r.status, locale)})`,
           createdAt: r.createdAt.toISOString(),
           href: "/forening",
         });
@@ -437,7 +336,7 @@ notifications.get("/", async (c) => {
         items.push({
           id: `claim:${claim.id}`,
           type: "TEAM_INVITE_CLAIMED",
-          title: t.teamClaimed(claim.teamName),
+          title: fillText(t.teamClaimed, { team: claim.teamName }),
           body: t.teamClaimedBody,
           createdAt: claim.usedAt.toISOString(),
           href: "/forening/lag",
@@ -468,11 +367,11 @@ notifications.get("/", async (c) => {
           type: r.invoiceStatus === "PAID" ? "INVOICE_PAID" : "INVOICE_ISSUED",
           title:
             r.invoiceStatus === "PAID"
-              ? t.invoicePaid(formatSek(r.totalOre, locale))
-              : t.invoiceIssued(formatSek(r.totalOre, locale)),
+              ? fillText(t.invoicePaid, { amount: formatOre(r.totalOre, locale) })
+              : fillText(t.invoiceIssued, { amount: formatOre(r.totalOre, locale) }),
           body: r.fortnoxInvoiceId
-            ? t.fortnoxInvoice(r.fortnoxInvoiceId)
-            : t.orderShort(r.id.slice(0, 8)),
+            ? fillText(t.fortnoxInvoice, { id: r.fortnoxInvoiceId })
+            : fillText(t.orderShort, { id: r.id.slice(0, 8) }),
           createdAt: r.createdAt.toISOString(),
           href: "/portal/fakturor",
         });
@@ -505,9 +404,9 @@ notifications.get("/", async (c) => {
         items.push({
           id: `lead:${r.id}`,
           type: "AUDIT_EVENT",
-          title: t.newLead(r.name),
+          title: fillText(t.newLead, { name: r.name }),
           body: r.leadSource
-            ? t.leadSource(r.leadSource.toLowerCase())
+            ? fillText(t.leadSource, { source: r.leadSource.toLowerCase() })
             : t.incomingProspect,
           createdAt: r.createdAt.toISOString(),
           href: "/portal/pipeline",
@@ -539,7 +438,7 @@ notifications.get("/", async (c) => {
         // länkägaren. Övriga leads filtreras per ägare för SALES_REP.
         // Match stored Swedish sentinel name regardless of UI locale.
         const isPublicWeb =
-          r.associationName === NOTIF_COPY.sv.publicWebAssociation;
+          r.associationName === publicCalculator.sv.linkName;
         if (
           !isPublicWeb &&
           session.role === "SALES_REP" &&
@@ -552,7 +451,7 @@ notifications.get("/", async (c) => {
           type: "AUDIT_EVENT",
           title: isPublicWeb
             ? t.calcLeadPublic
-            : t.calcLead(r.associationName),
+            : fillText(t.calcLead, { name: r.associationName }),
           body: isDemoSession(session)
             ? ""
             : r.contactName
@@ -566,19 +465,12 @@ notifications.get("/", async (c) => {
 
     // ── INTERNAL_ADMIN feed: high-signal audit events ────────────
     if (session.role === "INTERNAL_ADMIN") {
-      const highSignal = [
-        "auth.login.failed",
-        "auth.change_password.ok",
-        "association.team_invite.claimed",
-        "sales.lead.created",
-        "association.campaign.created",
-      ];
       const rows = await db
         .select()
         .from(auditLogs)
         .where(
           and(
-            inArray(auditLogs.action, highSignal),
+            inArray(auditLogs.action, Object.keys(HIGH_SIGNAL_EVENTS)),
             gte(auditLogs.createdAt, since)
           )
         )
@@ -588,7 +480,7 @@ notifications.get("/", async (c) => {
         items.push({
           id: `audit:${r.id}`,
           type: "AUDIT_EVENT",
-          title: AUDIT_EVENT_LABEL[locale][r.action] ?? t.systemEvent,
+          title: events[locale][HIGH_SIGNAL_EVENTS[r.action] ?? "other"],
           body: "",
           createdAt: r.createdAt.toISOString(),
           href: "/portal/audit-log",

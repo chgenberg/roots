@@ -5,8 +5,10 @@ import { Providers } from "./providers";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { TrafficTracker } from "@/components/traffic-tracker";
 import { inter, alanSans } from "@/lib/fonts";
-import { getRequestLocale } from "@/i18n/request-locale";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { getRequestLocale, getRequestTextArea } from "@/i18n/request-locale";
+import { textPackSrc } from "@/i18n/text-pack";
+import { site } from "@/i18n/dictionaries/site";
+import { DEFAULT_LOCALE, LOCALE_INFO, LOCALES, resolveCanonicalSiteUrl } from "@roots/contracts";
 import "./globals.css";
 
 const siteUrl = resolveCanonicalSiteUrl();
@@ -18,7 +20,6 @@ function gaMeasurementId(): string | null {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
-  const en = locale === "en";
   const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
   return {
     ...(googleVerification
@@ -28,9 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s | Roots",
       default: "Roots",
     },
-    description: en
-      ? "Natural hair care for sports clubs. Shampoo, conditioner and body wash — developed in the Nordics."
-      : "Naturlig hårvård för föreningslivet. Schampo, balsam och body wash — utvecklat i Norden.",
+    description: site[locale].description,
     metadataBase: new URL(siteUrl),
     // Brandbook symbol as favicon + app icon, pre-rendered per size by
     // scripts/build-favicons.py. Earlier revisions pointed every slot at the
@@ -48,19 +47,21 @@ export async function generateMetadata(): Promise<Metadata> {
       shortcut: ["/favicon.ico"],
     },
     // discovery: RSS for guider — pairs with app/feed.xml/route.ts
-    // (`?lang=en` for the English channel)
+    // (`?lang=en`, `?lang=da`, … for the other languages)
     alternates: {
       types: {
         "application/rss+xml": [
-          { url: `${siteUrl}/feed.xml`, title: "Roots Guider" },
-          { url: `${siteUrl}/feed.xml?lang=en`, title: "Roots Guides" },
+          ...LOCALES.map((l) => ({
+            url: `${siteUrl}/feed.xml${l === DEFAULT_LOCALE ? "" : `?lang=${l}`}`,
+            title: site[l].feedTitle,
+          })),
         ],
       },
     },
     openGraph: {
       type: "website",
-      locale: en ? "en_GB" : "sv_SE",
-      alternateLocale: en ? ["sv_SE"] : ["en_GB"],
+      locale: LOCALE_INFO[locale].og,
+      alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => LOCALE_INFO[l].og),
       siteName: "Roots",
     },
     twitter: {
@@ -77,12 +78,15 @@ export default async function RootLayout({
   const plausibleDomain = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
   const measurementId = gaMeasurementId();
   const locale = await getRequestLocale();
-  const skipLabel =
-    locale === "en" ? "Skip to content" : "Hoppa till innehåll";
+  const signedIn = (await getRequestTextArea()) === "inloggad";
+  const textPacks = [
+    textPackSrc(locale, "publik"),
+    signedIn ? textPackSrc(locale, "inloggad") : null,
+  ].filter((src) => src !== null);
 
   return (
     <html
-      lang={locale}
+      lang={LOCALE_INFO[locale].htmlLang}
       // Sprint E13 — expose BOTH font variables so globals.css can route
       // body → Inter and h1-h6 → Alan Sans automatically.
       className={`${inter.variable} ${alanSans.variable}`}
@@ -105,6 +109,11 @@ export default async function RootLayout({
             __html: `try{if(localStorage.getItem("roots-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`,
           }}
         />
+        {/* Danska, norska och finska: texterna måste finnas innan React
+            startar, annars skiljer sig första renderingen från serverns. */}
+        {textPacks.map((src) => (
+          <Script key={src} src={src} strategy="beforeInteractive" />
+        ))}
         <OrganizationJsonLd locale={locale} />
         {/* MASTERPLAN_01 KC7.10: site-wide WebSite + SearchAction JSON-LD
             så Google kan rendera brand-search-box i sitelinks. */}
@@ -126,7 +135,7 @@ export default async function RootLayout({
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-inverse-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-inverse-on-surface focus:shadow-lg"
         >
-          {skipLabel}
+          {site[locale].skipToContent}
         </a>
         <Providers>
           {children}

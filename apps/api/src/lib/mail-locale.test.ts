@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Context } from "hono";
+import { LOCALES, TRANSLATED_LOCALES } from "@roots/contracts";
 import { mailLocale, pageLocale } from "./mail-locale";
 import {
   ABANDONED_REFUND_MESSAGE,
@@ -16,6 +17,13 @@ describe("mailLocale", () => {
     expect(mailLocale(null, "en")).toBe("en");
     expect(mailLocale(undefined, null)).toBe("sv");
     expect(mailLocale(null)).toBe("sv");
+  });
+
+  it("känner alla språk sajten finns på", () => {
+    for (const locale of LOCALES) {
+      expect(mailLocale(locale, "sv")).toBe(locale);
+      expect(mailLocale(null, locale)).toBe(locale);
+    }
   });
 
   it("ett okänt värde räknas som att språket saknas", () => {
@@ -47,7 +55,9 @@ describe("localizeStored", () => {
       DELETED_SELLER_NAME,
     ]) {
       expect(localizeStored("sv", text)).toBe(text);
-      expect(localizeStored("en", text)).not.toBe(text);
+      for (const locale of ["en", ...TRANSLATED_LOCALES] as const) {
+        expect(localizeStored(locale, text)).not.toBe(text);
+      }
     }
     expect(localizeStored("en", "Kunden ångrade sig")).toBe("Kunden ångrade sig");
     expect(localizeStored("en", null)).toBeNull();

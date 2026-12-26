@@ -23,8 +23,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useLocale } from "@/i18n/locale-context";
-import { marketingUi } from "@/i18n/dictionaries/marketing-ui";
-import type { HairAnalysisCopy } from "@/i18n/dictionaries/hair-analysis";
+import { hairAnalysis, type HairAnalysisCopy } from "@/i18n/dictionaries/hair-analysis";
 import { LocaleLink } from "@/components/locale-link";
 
 const STEPS = [
@@ -165,7 +164,7 @@ export function HairAnalysisLeadDialog({
   trigger: React.ReactNode;
 }) {
   const { locale } = useLocale();
-  const t = marketingUi[locale].hairAnalysis;
+  const t = hairAnalysis[locale];
 
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("gate");

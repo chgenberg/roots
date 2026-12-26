@@ -21,6 +21,8 @@ import {
 import { getRequestLocale } from "@/i18n/request-locale";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
 import { withLocale } from "@/i18n/paths";
+import { withCurrency } from "@/lib/format";
+import type { Locale } from "@/i18n/config";
 
 const SKU_BY_SLUG: Record<ProductSlug, string> = {
   shampoo: "ROOTS-SH-001",
@@ -107,8 +109,8 @@ function displayName(slug: ProductSlug, name: string) {
   return slug === "shampoo" ? "Roots Schampoo" : name;
 }
 
-function formatPriceSek(priceSek: number, locale: "sv" | "en") {
-  return locale === "en" ? `SEK ${priceSek}` : `${priceSek} kr`;
+function formatPriceSek(priceSek: number, locale: Locale) {
+  return withCurrency(priceSek, locale);
 }
 
 interface PageProps {
@@ -305,7 +307,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/80 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{name}</p>
+            <p className="break-words text-sm font-semibold leading-snug">{name}</p>
             <p className="text-sm text-muted-foreground">{price}</p>
           </div>
           <Button size="sm" className="shrink-0" asChild>

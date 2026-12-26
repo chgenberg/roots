@@ -3,27 +3,25 @@
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import {
-  DESK_ACTIONS,
   DESK_FLOW_STEPS,
   DESK_ROLES,
-  SITE_EVENTS,
   type DeskRoleKey,
 } from "@/lib/orchestrator/desk-map";
 import { useLocale } from "@/i18n/locale-context";
 import { agentDesks } from "@/i18n/dictionaries/agent-desks";
+import { deskMap } from "@/i18n/dictionaries/desk-map";
 
 const STEP_MS = 1700;
 
 export function AdminDeskMap() {
   const { locale } = useLocale();
   const t = agentDesks[locale];
-  const en = locale === "en";
+  const map = deskMap[locale];
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [picked, setPicked] = useState<DeskRoleKey | null>(null);
 
   const current = DESK_FLOW_STEPS[step] ?? DESK_FLOW_STEPS[0];
-  const focus = picked ? DESK_ROLES.find((r) => r.key === picked) : null;
 
   useEffect(() => {
     if (!playing) return;
@@ -78,37 +76,31 @@ export function AdminDeskMap() {
                     : "border border-border text-muted-foreground"
                 }`}
               >
-                {en ? s.titleEn : s.title}
+                {map.steps[s.id].title}
               </button>
             </li>
           ))}
         </ol>
 
-        <p className="text-sm text-muted-foreground">{en ? current.noteEn : current.note}</p>
+        <p className="text-sm text-muted-foreground">{map.steps[current.id].note}</p>
 
         <div className="grid gap-3 sm:grid-cols-5">
           {DESK_ROLES.map((role) => (
             <button
-              key={role.key}
+              key={role}
               type="button"
               onClick={() =>
-                setPicked((prev) => (prev === role.key ? null : role.key))
+                setPicked((prev) => (prev === role ? null : role))
               }
               className={`rounded-2xl border px-3 py-3 text-left ${
-                current.hot === "desks" || picked === role.key
+                current.hot === "desks" || picked === role
                   ? "border-brand-700 bg-brand-50"
                   : "border-border"
               }`}
             >
-              <p className="text-sm font-medium">{en ? role.nameEn : role.name}</p>
+              <p className="text-sm font-medium">{map.roles[role].name}</p>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                {focus?.key === role.key
-                  ? en
-                    ? role.doesEn
-                    : role.does
-                  : en
-                    ? role.watchesEn
-                    : role.watches}
+                {picked === role ? map.roles[role].does : map.roles[role].watches}
               </p>
             </button>
           ))}
@@ -117,11 +109,11 @@ export function AdminDeskMap() {
         <div className="flex flex-wrap gap-4 text-[12px] text-muted-foreground">
           <p>
             {t.events}{" "}
-            {SITE_EVENTS.map((e) => (en ? e.labelEn : e.label)).join(" · ")}
+            {Object.values(map.siteEvents).join(" · ")}
           </p>
           <p>
             {t.does}{" "}
-            {DESK_ACTIONS.map((a) => (en ? a.labelEn : a.label)).join(" · ")}
+            {Object.values(map.deskActions).join(" · ")}
           </p>
         </div>
       </div>

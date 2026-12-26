@@ -1,5 +1,6 @@
 import { LEGAL_IDENTITY } from "@/lib/legal-identity";
-import type { Locale } from "@/i18n/config";
+import { site } from "@/i18n/dictionaries/site";
+import { localeTag, type Locale } from "@/i18n/config";
 import { resolveCanonicalSiteUrl } from "@roots/contracts";
 
 interface OrganizationLdProps {
@@ -10,7 +11,7 @@ interface OrganizationLdProps {
 }
 
 function schemaLanguage(locale: Locale = "sv"): string {
-  return locale === "en" ? "en-GB" : "sv-SE";
+  return localeTag(locale);
 }
 
 const SITE_URL = resolveCanonicalSiteUrl();
@@ -63,11 +64,7 @@ export function OrganizationJsonLd({
 }: OrganizationLdProps) {
   const a = LEGAL_IDENTITY.address;
   const phone = LEGAL_IDENTITY.contact.phone;
-  const resolvedDescription =
-    description ??
-    (locale === "en"
-      ? "Natural hair care for sports clubs in Sweden. Premium products sold through club fundraising."
-      : "Naturlig hårvård för föreningslivet i Sverige. Premiumprodukter som säljs via föreningsförsäljning.");
+  const resolvedDescription = description ?? site[locale].organizationDescription;
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -85,7 +82,7 @@ export function OrganizationJsonLd({
       "@type": "ContactPoint",
       contactType: "Customer Service",
       email: LEGAL_IDENTITY.contact.email,
-      availableLanguage: locale === "en" ? ["English", "Swedish"] : ["Swedish", "English"],
+      availableLanguage: ["Swedish", "English"],
     },
     address: {
       "@type": "PostalAddress",

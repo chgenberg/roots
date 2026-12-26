@@ -7,21 +7,21 @@ import { getRequestLocale } from "@/i18n/request-locale";
 import { withLocale } from "@/i18n/paths";
 import type { Metadata } from "next";
 
-function linkedPrivacyParagraph(text: string, locale: "sv" | "en") {
-  const needle = locale === "en" ? "privacy policy" : "integritetspolicy";
-  const idx = text.toLowerCase().indexOf(needle);
-  if (idx === -1) return text;
-  const end = idx + needle.length;
+/** [Hakparenteserna] i texten märker ut länken till integritetspolicyn. */
+function linkedPrivacyParagraph(text: string) {
+  const match = /^(.*?)\[(.+?)\](.*)$/s.exec(text);
+  if (!match) return text;
+  const [, before, label, after] = match;
   return (
     <>
-      {text.slice(0, idx)}
+      {before}
       <LocaleLink
         href="/integritet"
         className="underline hover:text-foreground"
       >
-        {text.slice(idx, end)}
+        {label}
       </LocaleLink>
-      {text.slice(end)}
+      {after}
     </>
   );
 }
@@ -65,7 +65,7 @@ export default async function VillkorPage() {
             <h2>{section.heading}</h2>
             {section.paragraphs?.map((p) => (
               <p key={p.slice(0, 40)} className="mt-3">
-                {idx === 6 ? linkedPrivacyParagraph(p, locale) : p}
+                {linkedPrivacyParagraph(p)}
               </p>
             ))}
             {section.bullets && (

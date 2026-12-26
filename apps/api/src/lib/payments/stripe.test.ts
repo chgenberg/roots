@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import {
   isStripeFailEvent,
   isStripePaidEvent,
+  localeFromCheckout,
   snapshotFromSession,
   snapshotFromWebhookEvent,
 } from "./stripe";
@@ -25,6 +26,25 @@ function session(
     ...overrides,
   } as Stripe.Checkout.Session;
 }
+
+describe("localeFromCheckout", () => {
+  it("ger sajtens språk, även när Stripe skriver det på sitt sätt", () => {
+    expect(["sv", "en", "en-GB", "da", "nb", "fi"].map(localeFromCheckout)).toEqual([
+      "sv",
+      "en",
+      "en",
+      "da",
+      "no",
+      "fi",
+    ]);
+  });
+
+  it("blir svenska när språket saknas eller är okänt", () => {
+    expect([null, undefined, "", "auto", "de"].map(localeFromCheckout)).toEqual(
+      Array(5).fill("sv")
+    );
+  });
+});
 
 describe("stripe checkout helpers", () => {
   it("classifies paid and failed webhook events", () => {

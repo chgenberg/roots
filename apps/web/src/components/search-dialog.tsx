@@ -17,7 +17,6 @@ import {
 import { useLocale } from "@/i18n/locale-context";
 import { marketingUi } from "@/i18n/dictionaries/marketing-ui";
 import { errors } from "@/i18n/dictionaries/errors";
-import { getGuides } from "@/lib/guides";
 import { withLocale } from "@/i18n/paths";
 
 interface SearchItem {
@@ -53,7 +52,12 @@ export function SearchTrigger() {
   );
 }
 
-export function SearchDialog() {
+export function SearchDialog({
+  guides,
+}: {
+  /** Guidernas rubriker på sidans språk. Hela guiderna stannar på servern. */
+  guides: { slug: string; title: string }[];
+}) {
   const [open, setOpen] = useState(false);
   const { locale } = useLocale();
   const copy = marketingUi[locale].search;
@@ -75,16 +79,16 @@ export function SearchDialog() {
       .map((item) => ({
         label: item.label,
         href: item.href,
-        category: item.category as SearchItem["category"],
+        category: item.group as SearchItem["category"],
         neutral: "neutral" in item ? !!item.neutral : false,
       }));
-    const guides = getGuides(locale).map((g) => ({
+    const guideItems = guides.map((g) => ({
       label: g.title,
       href: `/guider/${g.slug}`,
       category: "pages" as const,
     }));
-    return [...base, ...guides];
-  }, [copy.items, locale]);
+    return [...base, ...guideItems];
+  }, [copy.items, guides]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

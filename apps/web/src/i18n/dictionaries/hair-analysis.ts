@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const hairAnalysis = {
+const hairAnalysisSource = {
   sv: {
     title: "Håranalys",
     description:
@@ -323,6 +325,8 @@ export const hairAnalysis = {
         "We could not complete the analysis just now. Please try again.",
     },
   },
-} as const satisfies Record<Locale, unknown>;
+} as const satisfies Record<SourceLocale, unknown>;
+export type HairAnalysisTexts = Texts<typeof hairAnalysisSource>;
+export const hairAnalysis = withTranslations("hairAnalysis", hairAnalysisSource);
 
 export type HairAnalysisCopy = (typeof hairAnalysis)[Locale];

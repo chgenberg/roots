@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
+import { DEFAULT_LOCALE, isLocale } from "@roots/contracts";
+import { site } from "@/i18n/dictionaries/site";
 import { LOCALE_HEADER } from "@/i18n/request-locale";
 
 export const runtime = "edge";
@@ -10,11 +12,8 @@ export const contentType = "image/png";
 
 export default async function Image() {
   const h = await headers();
-  const locale = h.get(LOCALE_HEADER) === "en" ? "en" : "sv";
-  const tagline =
-    locale === "en"
-      ? "Natural hair care for clubs"
-      : "Föreningsnära hårvård";
+  const header = h.get(LOCALE_HEADER);
+  const tagline = site[isLocale(header) ? header : DEFAULT_LOCALE].ogTagline;
 
   return new ImageResponse(
     (

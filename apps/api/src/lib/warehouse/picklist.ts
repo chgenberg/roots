@@ -1,4 +1,6 @@
 import ExcelJS from "exceljs";
+import { fillText, formatSek } from "@roots/contracts";
+import { warehouse } from "../../i18n/texts/warehouse";
 import type { BulkRecipient, WarehouseOrder } from "./shipment";
 import { toShipmentOrder } from "./shipment";
 import type { UiLocale } from "../ui-locale";
@@ -9,79 +11,28 @@ import type { UiLocale } from "../ui-locale";
  */
 
 const COLUMNS = [
-  "Sändning",
-  "Order",
-  "Betald",
-  "Leverans",
-  "Mottagare",
-  "Adress",
-  "Adress 2",
-  "Postnummer",
-  "Ort",
-  "Telefon",
-  "E-post",
-  "Artikelnummer",
-  "Produkt",
-  "Antal",
-  "Förening",
-  "Lag",
-  "Kampanj",
-  "Säljare",
-  "Kund",
-  "Meddelande från kund",
-  "Anmärkning",
-] as const;
-
-/** Kolumnrubrikerna i filen när listan hämtas från den engelska portalen. */
-const COLUMNS_EN: Record<(typeof COLUMNS)[number], string> = {
-  Sändning: "Shipment",
-  Order: "Order",
-  Betald: "Paid",
-  Leverans: "Delivery",
-  Mottagare: "Recipient",
-  Adress: "Address",
-  "Adress 2": "Address 2",
-  Postnummer: "Postcode",
-  Ort: "Town",
-  Telefon: "Phone",
-  "E-post": "Email",
-  Artikelnummer: "Item number",
-  Produkt: "Product",
-  Antal: "Quantity",
-  Förening: "Club",
-  Lag: "Team",
-  Kampanj: "Campaign",
-  Säljare: "Seller",
-  Kund: "Customer",
-  "Meddelande från kund": "Message from customer",
-  Anmärkning: "Note",
-};
-
-const headerFor = (column: (typeof COLUMNS)[number], locale: UiLocale) =>
-  locale === "en" ? COLUMNS_EN[column] : column;
-
-const TEXTS = {
-  sv: {
-    sheet: "Plocklista",
-    summary: "Summa per artikel",
-    direct: "Hemleverans",
-    bulk: "Samlad till föreningen",
-    doNotShip: "Återbetald eller avbokad. Skicka inte.",
-    partlyRefunded: (ore: number) =>
-      `Delvis återbetald ${(ore / 100).toFixed(2).replace(".", ",")} kr. Kontrollera vad som ska skickas.`,
-    addressMissing: "Adress saknas. Kontakta föreningen.",
-  },
-  en: {
-    sheet: "Picking list",
-    summary: "Total per item",
-    direct: "Home delivery",
-    bulk: "Delivery to the club",
-    doNotShip: "Refunded or cancelled. Do not ship.",
-    partlyRefunded: (ore: number) =>
-      `Partly refunded SEK ${(ore / 100).toFixed(2)}. Check what should be shipped.`,
-    addressMissing: "Address missing. Contact the club.",
-  },
-} as const;
+  "shipment",
+  "order",
+  "paid",
+  "delivery",
+  "recipient",
+  "address",
+  "address2",
+  "postalCode",
+  "city",
+  "phone",
+  "email",
+  "sku",
+  "product",
+  "qty",
+  "association",
+  "team",
+  "campaign",
+  "seller",
+  "customer",
+  "customerNote",
+  "remark",
+] as const satisfies ReadonlyArray<keyof (typeof warehouse.columns)["sv"]>;
 
 export interface Picklist {
   batchNumber: number;
@@ -111,7 +62,7 @@ export function buildPicklist(
   bulkRecipients: Map<string, BulkRecipient>,
   locale: UiLocale = "sv"
 ): Picklist {
-  const t = TEXTS[locale];
+  const t = warehouse.picklist[locale];
   const rows: Picklist["rows"] = [];
   const totals = new Map<string, { sku: string; productName: string; qty: number }>();
 
@@ -135,7 +86,13 @@ export function buildPicklist(
       doNotShip
         ? t.doNotShip
         : order.refundedOre > 0
-          ? t.partlyRefunded(order.refundedOre)
+          ? fillText(t.partlyRefunded, {
+              amount: formatSek(order.refundedOre / 100, locale, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+                useGrouping: false,
+              }),
+            })
           : "",
       !ship.addressLine1 || !ship.postalCode || !ship.city
         ? t.addressMissing
@@ -145,27 +102,27 @@ export function buildPicklist(
       .join(" ");
     for (const line of order.lines) {
       rows.push({
-        Sändning: batchNumber,
-        Order: shortOrderId(order.id),
-        Betald: stockholmDate(order.paidAt ?? order.createdAt),
-        Leverans: order.deliveryType === "DIRECT" ? t.direct : t.bulk,
-        Mottagare: ship.recipientName,
-        Adress: ship.addressLine1 ?? "",
-        "Adress 2": ship.addressLine2 ?? "",
-        Postnummer: ship.postalCode ?? "",
-        Ort: ship.city ?? "",
-        Telefon: ship.phone ?? "",
-        "E-post": ship.email ?? "",
-        Artikelnummer: line.sku ?? "",
-        Produkt: line.productName,
-        Antal: line.qty,
-        Förening: order.orgName,
-        Lag: order.teamName,
-        Kampanj: order.campaign.name,
-        Säljare: order.sellerName,
-        Kund: order.customer.name,
-        "Meddelande från kund": order.note ?? "",
-        Anmärkning: remark,
+        shipment: batchNumber,
+        order: shortOrderId(order.id),
+        paid: stockholmDate(order.paidAt ?? order.createdAt),
+        delivery: order.deliveryType === "DIRECT" ? t.direct : t.bulk,
+        recipient: ship.recipientName,
+        address: ship.addressLine1 ?? "",
+        address2: ship.addressLine2 ?? "",
+        postalCode: ship.postalCode ?? "",
+        city: ship.city ?? "",
+        phone: ship.phone ?? "",
+        email: ship.email ?? "",
+        sku: line.sku ?? "",
+        product: line.productName,
+        qty: line.qty,
+        association: order.orgName,
+        team: order.teamName,
+        campaign: order.campaign.name,
+        seller: order.sellerName,
+        customer: order.customer.name,
+        customerNote: order.note ?? "",
+        remark: remark,
       });
       if (doNotShip) continue;
       const key = line.sku ?? line.productName;
@@ -198,13 +155,14 @@ export async function picklistToXlsx(
   picklist: Picklist,
   locale: UiLocale = "sv"
 ): Promise<Buffer> {
-  const t = TEXTS[locale];
+  const t = warehouse.picklist[locale];
+  const headers = warehouse.columns[locale];
   const workbook = new ExcelJS.Workbook();
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet(t.sheet);
   sheet.columns = COLUMNS.map((column) => {
-    const header = headerFor(column, locale);
+    const header = headers[column];
     return { header, key: column, width: Math.min(40, Math.max(12, header.length + 4)) };
   });
   for (const row of picklist.rows) {
@@ -216,9 +174,9 @@ export async function picklistToXlsx(
 
   const summary = workbook.addWorksheet(t.summary);
   summary.columns = [
-    { header: headerFor("Artikelnummer", locale), key: "sku", width: 22 },
-    { header: headerFor("Produkt", locale), key: "productName", width: 40 },
-    { header: headerFor("Antal", locale), key: "qty", width: 10 },
+    { header: headers.sku, key: "sku", width: 22 },
+    { header: headers.product, key: "productName", width: 40 },
+    { header: headers.qty, key: "qty", width: 10 },
   ];
   for (const total of picklist.totals) {
     summary.addRow({
@@ -242,7 +200,7 @@ export function picklistToCsv(picklist: Picklist, locale: UiLocale = "sv"): stri
     return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const lines = [
-    COLUMNS.map((c) => headerFor(c, locale)).join(";"),
+    COLUMNS.map((c) => warehouse.columns[locale][c]).join(";"),
     ...picklist.rows.map((row) => COLUMNS.map((c) => escape(row[c])).join(";")),
   ];
   return `${CSV_BOM}${lines.join("\r\n")}\r\n`;

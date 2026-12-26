@@ -26,6 +26,7 @@ import { formatDate, formatKr } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 /** Webbplatsens öppna kalkylator. API:t vägrar radera den. */
 const PUBLIC_LINK_TOKEN = "webbplats-publik";
@@ -287,7 +288,7 @@ export default function RaknesnurraPage() {
                               </span>
                               <span className="text-xs text-muted-foreground">
                                 {new Date(lead.createdAt).toLocaleString(
-                                  shared.dateLocale
+                                  localeTag(locale)
                                 )}
                               </span>
                             </div>

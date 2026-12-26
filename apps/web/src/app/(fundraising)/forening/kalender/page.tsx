@@ -11,12 +11,12 @@ import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import {
   fetchAssociationOverview,
   type CampaignPhase,
   type OverviewCampaign,
 } from "@/lib/association-overview";
+import { localeTag } from "@/i18n/config";
 
 type CampaignRow = OverviewCampaign;
 
@@ -36,7 +36,7 @@ export default function AssociationCalendarPage() {
   const t = fundraisingPages.calendar[locale];
   const c = fundraisingPages.common[locale];
   const phases = associationFinance.phases[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

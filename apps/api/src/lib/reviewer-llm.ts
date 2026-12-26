@@ -1,6 +1,7 @@
 import { isAiConfigured } from "./ai/openclaw-client";
 import { isValidReviewerUrl, readReviewerImage } from "./reviewer-media";
 import { childLogger } from "./logger";
+import { reviewerTexts } from "../i18n/texts/portal";
 
 const log = childLogger("reviewer-llm");
 
@@ -293,8 +294,8 @@ export async function llmReviewerTurn(
       phase: history.filter((m) => m.role === "user").length >= 2 ? "ready" : "ask",
       reply:
         history.filter((m) => m.role === "user").length >= 2
-          ? "Jag har antecknat det. Om det stämmer kan du klicka på Skicka — eller skriv mer om något saknas."
-          : "Kan du förtydliga lite mer — vilken sida gäller det, och vad ska hända istället?",
+          ? reviewerTexts.sv.fallbackNoted
+          : reviewerTexts.sv.fallbackClarify,
       cursorPrompt: "",
     };
   }
@@ -304,7 +305,7 @@ export async function llmReviewerTurn(
     phase: "ask",
     reply:
       raw.replace(/```[\s\S]*?```/g, "").trim().slice(0, 1200) ||
-      "Kan du förtydliga lite mer — vilken sida gäller det, och vad ska hända istället?",
+      reviewerTexts.sv.fallbackClarify,
     cursorPrompt: "",
   };
 }

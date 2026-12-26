@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const portal = {
+const portalSource = {
   sv: {
     subtitle: "Roots portal",
     roleClub: "Förening",
@@ -77,4 +79,6 @@ export const portal = {
     navAgenten: "The agent",
     navAuditLog: "Audit log",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type PortalTexts = Texts<typeof portalSource>;
+export const portal = withTranslations("portal", portalSource);

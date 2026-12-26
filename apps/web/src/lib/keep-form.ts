@@ -3,12 +3,15 @@ import { stripLocalePrefix } from "@/i18n/paths";
 /**
  * Språkbytet laddar om sidan under den andra adressen. I de formulär som har
  * `ref={keepOnLanguageSwitch}` följer det man skrivit med: fälten läggs i
- * flikens sessionStorage när man trycker på flaggan och tas bort därifrån när
+ * flikens sessionStorage när man väljer språk och tas bort därifrån när
  * formuläret öppnas på det nya språket.
  *
  * Bara för formulär där inget blir fel om en del saknas efteråt. Lösenord,
  * kryssrutor och filer följer aldrig med. Använd det inte för bankuppgifter,
  * engångskoder eller formulär som sparar direkt när ett fält ändras.
+ *
+ * Har ett fält en färdig text står den också i `data-default-text`. Är den
+ * orörd följer den inte med, så att den visas på det nya språket.
  */
 const KEY = "roots.sprakbyte";
 const MARK = "data-keep-on-language-switch";
@@ -33,6 +36,7 @@ export function saveFormsForLanguageSwitch(): void {
   const values: Record<string, string> = {};
   for (const form of document.querySelectorAll(`[${MARK}]`)) {
     for (const el of fieldsIn(form)) {
+      if (el.value === el.dataset.defaultText) continue;
       if (el.value && (!isRadio(el) || el.checked)) values[keyOf(el)] = el.value;
     }
   }

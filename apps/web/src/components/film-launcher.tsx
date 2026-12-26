@@ -7,6 +7,7 @@ import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
 import { film } from "@/i18n/dictionaries/film";
 import { cn } from "@/lib/utils";
+import { DEFAULT_LOCALE, LOCALE_INFO } from "@roots/contracts";
 
 /**
  * Filmerna ligger i public/film. Byt namn när en film ersätts: webbläsare och
@@ -129,13 +130,14 @@ function FilmPlayer({ format, locale }: { format: Format; locale: keyof typeof f
         onError={() => setFailed(true)}
       >
         {/* Texten i själva filmen är på svenska. */}
-        {locale === "en" ? (
+        {locale !== DEFAULT_LOCALE ? (
           <track
+            key={locale}
             default
             kind="subtitles"
-            src="/film/roots-film-v3-en.vtt"
-            srcLang="en"
-            label="English"
+            src={`/film/roots-film-v3-${locale}.vtt`}
+            srcLang={LOCALE_INFO[locale].htmlLang}
+            label={LOCALE_INFO[locale].ownName}
           />
         ) : null}
       </video>

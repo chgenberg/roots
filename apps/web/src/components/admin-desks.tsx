@@ -5,8 +5,6 @@ import { createPortal } from "react-dom";
 import { HelpCircle, Plus, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import {
-  CADENCE_LABELS,
-  CADENCE_LABELS_EN,
   CONDUCTOR_CADENCES,
   hireFigures,
   parseCadence,
@@ -19,7 +17,9 @@ import {
 import { ideasForDesk, ideasForGroup } from "@/lib/orchestrator/desk-ideas";
 import { useLocale } from "@/i18n/locale-context";
 import { agentDesks } from "@/i18n/dictionaries/agent-desks";
+import { deskMap } from "@/i18n/dictionaries/desk-map";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 type DeskRule = {
   id: string;
@@ -70,7 +70,7 @@ function DeskRuleCard(props: {
   const { rule } = props;
   const { locale } = useLocale();
   const t = agentDesks[locale];
-  const cadenceLabels = locale === "en" ? CADENCE_LABELS_EN : CADENCE_LABELS;
+  const cadenceLabels = deskMap[locale].cadence;
   return (
     <li className="rounded-2xl border border-border bg-background px-4 py-3">
       <p className="text-sm font-medium leading-snug">{rule.title}</p>
@@ -87,7 +87,7 @@ function DeskRuleCard(props: {
         {rule.lastRanAt
           ? ` · ${tFill(t.lastRan, {
               when: new Date(rule.lastRanAt).toLocaleString(
-                locale === "en" ? "en-GB" : "sv-SE"
+                localeTag(locale)
               ),
             })}`
           : ""}

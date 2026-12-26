@@ -1,4 +1,6 @@
-import type { Locale } from "@/i18n/config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "@/i18n/config";
+import { withTranslations } from "@/i18n/translations";
 
 export type GuideCategory = "forening" | "ingrediens" | "harvard" | "sport";
 
@@ -15,14 +17,12 @@ export type GuideCopy = {
 };
 
 export type GuideDefinition = {
-  slug: string;
+  slug: GuideSlug;
   publishedAt: string;
   updatedAt: string;
   category: GuideCategory;
   heroImage?: string;
   relatedSlugs?: string[];
-  sv: GuideCopy;
-  en: GuideCopy;
 };
 
 /** Resolved guide for a single locale — what pages render. */
@@ -40,8 +40,8 @@ export type Guide = {
   cta?: GuideCta;
 };
 
-const CATEGORY_COPY: Record<
-  Locale,
+const guideCategoriesSource: Record<
+  SourceLocale,
   Record<GuideCategory, { label: string; description: string }>
 > = {
   sv: {
@@ -81,23 +81,20 @@ const CATEGORY_COPY: Record<
     },
   },
 };
+export type GuideCategoriesTexts = Texts<typeof guideCategoriesSource>;
+export const guideCategories = withTranslations("guideCategories", guideCategoriesSource);
 
 export function getGuideCategories(
   locale: Locale = "sv"
 ): Record<GuideCategory, { label: string; description: string }> {
-  return CATEGORY_COPY[locale];
+  return guideCategories[locale];
 }
 
 /** Swedish default — prefer getGuideCategories(locale). */
 export const GUIDE_CATEGORIES = getGuideCategories("sv");
 
-export const guideDefinitions: GuideDefinition[] = [
-  {
-    slug: "foreningsforsaljning",
-    publishedAt: "2026-03-01",
-    updatedAt: "2026-12-12",
-    category: "forening",
-    heroImage: "/images/roots-collection-studio-s.jpg",
+const guideTextsSource = {
+  "foreningsforsaljning": {
     sv: {
       title: "Föreningsförsäljning med premiumprodukter för vardagen",
       description:
@@ -230,18 +227,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/sa-har-gar-det-till", label: "How it works" },
     },
-    relatedSlugs: [
-      "personlig-shop",
-      "hur-mycket-tjanar-foreningen",
-      "sa-fungerar-roots",
-    ],
   },
-  {
-    slug: "sa-fungerar-roots",
-    publishedAt: "2026-03-01",
-    updatedAt: "2026-12-12",
-    category: "forening",
-    heroImage: "/images/sport/basket-foto-2.jpg",
+  "sa-fungerar-roots": {
     sv: {
       title: "Så fungerar Roots: från anmälan till utbetalning",
       description:
@@ -366,18 +353,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/sa-fungerar-det", label: "See how it works" },
     },
-    relatedSlugs: [
-      "personlig-shop",
-      "hur-mycket-tjanar-foreningen",
-      "tips-till-saljare",
-    ],
   },
-  {
-    slug: "hur-mycket-tjanar-foreningen",
-    publishedAt: "2026-03-05",
-    updatedAt: "2026-08-01",
-    category: "forening",
-    heroImage: "/images/sport/friidrott-foto.jpg",
+  "hur-mycket-tjanar-foreningen": {
     sv: {
       title: "Hur mycket tjänar föreningen? 35 % med räkneexempel",
       description:
@@ -500,18 +477,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/sa-fungerar-det", label: "Try the calculator" },
     },
-    relatedSlugs: [
-      "sa-fungerar-roots",
-      "foreningsforsaljning",
-      "personlig-shop",
-    ],
   },
-  {
-    slug: "personlig-shop",
-    publishedAt: "2026-03-10",
-    updatedAt: "2026-12-12",
-    category: "forening",
-    heroImage: "/images/sport/tennis-foto-2.jpg",
+  "personlig-shop": {
     sv: {
       title: "Personlig shop och QR: sälj med länk i stället för listor",
       description:
@@ -624,18 +591,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/hjalp", label: "Help for sellers" },
     },
-    relatedSlugs: [
-      "tips-till-saljare",
-      "sa-fungerar-roots",
-      "for-fotbollslag",
-    ],
   },
-  {
-    slug: "tips-till-saljare",
-    publishedAt: "2026-03-12",
-    updatedAt: "2026-08-01",
-    category: "forening",
-    heroImage: "/images/sport/gymnastik-foto.jpg",
+  "tips-till-saljare": {
     sv: {
       title: "Säljtips för unga och föräldrar: sälj utan att tjata",
       description:
@@ -772,18 +729,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/kontakt?intent=demo", label: "Ask us about your campaign" },
     },
-    relatedSlugs: [
-      "personlig-shop",
-      "hur-mycket-tjanar-foreningen",
-      "foreningsforsaljning",
-    ],
   },
-  {
-    slug: "for-fotbollslag",
-    publishedAt: "2026-03-20",
-    updatedAt: "2026-08-01",
-    category: "sport",
-    heroImage: "/images/sport/fotboll-match-foto.jpg",
+  "for-fotbollslag": {
     sv: {
       title: "Fotbollslag: så fyller ni lagkassan inför cupen",
       description:
@@ -896,18 +843,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/kontakt?intent=demo", label: "Book a demo for the team" },
     },
-    relatedSlugs: [
-      "for-ishockeylag",
-      "personlig-shop",
-      "hur-mycket-tjanar-foreningen",
-    ],
   },
-  {
-    slug: "for-ishockeylag",
-    publishedAt: "2026-03-20",
-    updatedAt: "2026-12-12",
-    category: "sport",
-    heroImage: "/images/sport/ishockey-foto.jpg",
+  "for-ishockeylag": {
     sv: {
       title: "Ishockeylag: en insamling som inte tar tid från isen",
       description:
@@ -1020,18 +957,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/sa-har-gar-det-till", label: "How it works" },
     },
-    relatedSlugs: [
-      "for-fotbollslag",
-      "rutin-efter-traning",
-      "sa-fungerar-roots",
-    ],
   },
-  {
-    slug: "syricalm",
-    publishedAt: "2026-04-01",
-    updatedAt: "2026-08-01",
-    category: "ingrediens",
-    heroImage: "/images/roots-shampoo-studio-s.jpg",
+  "syricalm": {
     sv: {
       title: "Vad är SyriCalm®? Vass och svamp för lugnare hårbotten",
       description:
@@ -1144,18 +1071,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/produkter/shampoo", label: "See Roots Schampoo" },
     },
-    relatedSlugs: [
-      "harbotten",
-      "multimoist",
-      "naturlig-harvard-norden",
-    ],
   },
-  {
-    slug: "multimoist",
-    publishedAt: "2026-04-05",
-    updatedAt: "2026-08-01",
-    category: "ingrediens",
-    heroImage: "/images/roots-conditioner-studio-w.jpg",
+  "multimoist": {
     sv: {
       title: "Rödbeta i balsamet? Beta Vulgaris och mjukare hår",
       description:
@@ -1266,18 +1183,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/produkter/conditioner", label: "See Roots Conditioner" },
     },
-    relatedSlugs: [
-      "syricalm",
-      "sulfatsnalt-schampo",
-      "rutin-efter-traning",
-    ],
   },
-  {
-    slug: "harbotten",
-    publishedAt: "2026-04-10",
-    updatedAt: "2026-08-01",
-    category: "harvard",
-    heroImage: "/images/sport/simidrott-foto-2.jpg",
+  "harbotten": {
     sv: {
       title: "Stram hårbotten efter tvätt? Vanor som ofta hjälper",
       description:
@@ -1390,18 +1297,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/produkter", label: "Explore the products" },
     },
-    relatedSlugs: [
-      "syricalm",
-      "sulfatsnalt-schampo",
-      "rutin-efter-traning",
-    ],
   },
-  {
-    slug: "sulfatsnalt-schampo",
-    publishedAt: "2026-04-12",
-    updatedAt: "2026-08-01",
-    category: "harvard",
-    heroImage: "/images/roots-shampoo-lifestyle-s.jpg",
+  "sulfatsnalt-schampo": {
     sv: {
       title: "Sulfatsnålt schampo: vad betyder det på riktigt?",
       description:
@@ -1514,18 +1411,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/produkter/shampoo", label: "View Roots Schampoo" },
     },
-    relatedSlugs: [
-      "harbotten",
-      "syricalm",
-      "naturlig-harvard-norden",
-    ],
   },
-  {
-    slug: "naturlig-harvard-norden",
-    publishedAt: "2026-04-15",
-    updatedAt: "2026-08-01",
-    category: "harvard",
-    heroImage: "/images/roots-collection-studio-s.jpg",
+  "naturlig-harvard-norden": {
     sv: {
       title: "Naturlig hårvård i Norden: vad betyder det egentligen?",
       description:
@@ -1638,18 +1525,8 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/om-oss", label: "About Roots" },
     },
-    relatedSlugs: [
-      "syricalm",
-      "sulfatsnalt-schampo",
-      "foreningsforsaljning",
-    ],
   },
-  {
-    slug: "rutin-efter-traning",
-    publishedAt: "2026-04-18",
-    updatedAt: "2026-08-01",
-    category: "harvard",
-    heroImage: "/images/sport/budo-foto.jpg",
+  "rutin-efter-traning": {
     sv: {
       title: "Duschrutin efter träning: tre steg för hår och hud",
       description:
@@ -1770,6 +1647,164 @@ export const guideDefinitions: GuideDefinition[] = [
       ],
       cta: { href: "/produkter/paket", label: "See the Premium pack" },
     },
+  },
+} satisfies Record<string, Record<SourceLocale, GuideCopy>>;
+export type GuideTextsTexts = Texts<typeof guideTextsSource>;
+export const guideTexts = withTranslations("guideTexts", guideTextsSource);
+
+export type GuideSlug = keyof typeof guideTextsSource;
+
+export const guideDefinitions: GuideDefinition[] = [
+  {
+    slug: "foreningsforsaljning",
+    publishedAt: "2026-03-01",
+    updatedAt: "2026-12-12",
+    category: "forening",
+    heroImage: "/images/roots-collection-studio-s.jpg",
+    relatedSlugs: [
+      "personlig-shop",
+      "hur-mycket-tjanar-foreningen",
+      "sa-fungerar-roots",
+    ],
+  },
+  {
+    slug: "sa-fungerar-roots",
+    publishedAt: "2026-03-01",
+    updatedAt: "2026-12-12",
+    category: "forening",
+    heroImage: "/images/sport/basket-foto-2.jpg",
+    relatedSlugs: [
+      "personlig-shop",
+      "hur-mycket-tjanar-foreningen",
+      "tips-till-saljare",
+    ],
+  },
+  {
+    slug: "hur-mycket-tjanar-foreningen",
+    publishedAt: "2026-03-05",
+    updatedAt: "2026-08-01",
+    category: "forening",
+    heroImage: "/images/sport/friidrott-foto.jpg",
+    relatedSlugs: [
+      "sa-fungerar-roots",
+      "foreningsforsaljning",
+      "personlig-shop",
+    ],
+  },
+  {
+    slug: "personlig-shop",
+    publishedAt: "2026-03-10",
+    updatedAt: "2026-12-12",
+    category: "forening",
+    heroImage: "/images/sport/tennis-foto-2.jpg",
+    relatedSlugs: [
+      "tips-till-saljare",
+      "sa-fungerar-roots",
+      "for-fotbollslag",
+    ],
+  },
+  {
+    slug: "tips-till-saljare",
+    publishedAt: "2026-03-12",
+    updatedAt: "2026-08-01",
+    category: "forening",
+    heroImage: "/images/sport/gymnastik-foto.jpg",
+    relatedSlugs: [
+      "personlig-shop",
+      "hur-mycket-tjanar-foreningen",
+      "foreningsforsaljning",
+    ],
+  },
+  {
+    slug: "for-fotbollslag",
+    publishedAt: "2026-03-20",
+    updatedAt: "2026-08-01",
+    category: "sport",
+    heroImage: "/images/sport/fotboll-match-foto.jpg",
+    relatedSlugs: [
+      "for-ishockeylag",
+      "personlig-shop",
+      "hur-mycket-tjanar-foreningen",
+    ],
+  },
+  {
+    slug: "for-ishockeylag",
+    publishedAt: "2026-03-20",
+    updatedAt: "2026-12-12",
+    category: "sport",
+    heroImage: "/images/sport/ishockey-foto.jpg",
+    relatedSlugs: [
+      "for-fotbollslag",
+      "rutin-efter-traning",
+      "sa-fungerar-roots",
+    ],
+  },
+  {
+    slug: "syricalm",
+    publishedAt: "2026-04-01",
+    updatedAt: "2026-08-01",
+    category: "ingrediens",
+    heroImage: "/images/roots-shampoo-studio-s.jpg",
+    relatedSlugs: [
+      "harbotten",
+      "multimoist",
+      "naturlig-harvard-norden",
+    ],
+  },
+  {
+    slug: "multimoist",
+    publishedAt: "2026-04-05",
+    updatedAt: "2026-08-01",
+    category: "ingrediens",
+    heroImage: "/images/roots-conditioner-studio-w.jpg",
+    relatedSlugs: [
+      "syricalm",
+      "sulfatsnalt-schampo",
+      "rutin-efter-traning",
+    ],
+  },
+  {
+    slug: "harbotten",
+    publishedAt: "2026-04-10",
+    updatedAt: "2026-08-01",
+    category: "harvard",
+    heroImage: "/images/sport/simidrott-foto-2.jpg",
+    relatedSlugs: [
+      "syricalm",
+      "sulfatsnalt-schampo",
+      "rutin-efter-traning",
+    ],
+  },
+  {
+    slug: "sulfatsnalt-schampo",
+    publishedAt: "2026-04-12",
+    updatedAt: "2026-08-01",
+    category: "harvard",
+    heroImage: "/images/roots-shampoo-lifestyle-s.jpg",
+    relatedSlugs: [
+      "harbotten",
+      "syricalm",
+      "naturlig-harvard-norden",
+    ],
+  },
+  {
+    slug: "naturlig-harvard-norden",
+    publishedAt: "2026-04-15",
+    updatedAt: "2026-08-01",
+    category: "harvard",
+    heroImage: "/images/roots-collection-studio-s.jpg",
+    relatedSlugs: [
+      "syricalm",
+      "sulfatsnalt-schampo",
+      "foreningsforsaljning",
+    ],
+  },
+  {
+    slug: "rutin-efter-traning",
+    publishedAt: "2026-04-18",
+    updatedAt: "2026-08-01",
+    category: "harvard",
+    heroImage: "/images/sport/budo-foto.jpg",
     relatedSlugs: [
       "for-fotbollslag",
       "for-ishockeylag",
@@ -1779,7 +1814,7 @@ export const guideDefinitions: GuideDefinition[] = [
 ];
 
 function localizeGuide(def: GuideDefinition, locale: Locale): Guide {
-  const copy = def[locale];
+  const copy: GuideCopy = guideTexts[def.slug][locale];
   return {
     slug: def.slug,
     publishedAt: def.publishedAt,

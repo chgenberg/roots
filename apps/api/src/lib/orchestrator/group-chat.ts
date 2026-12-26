@@ -25,6 +25,8 @@ import {
   listRulesForDesk,
   writeDeskTrace,
 } from "./conductor-store";
+import { fillText } from "@roots/contracts";
+import { agentReplies } from "../../i18n/texts/agent";
 import type { UiLocale } from "../ui-locale";
 
 export async function ingestGroupChat(args: {
@@ -34,7 +36,7 @@ export async function ingestGroupChat(args: {
   locale?: UiLocale;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const locale = args.locale ?? "sv";
-  const en = locale === "en";
+  const t = agentReplies[locale];
   const text = args.text?.trim().slice(0, 400) ?? "";
   const stored = await listDesks();
   const desks = stored.map((d) => localizeDesk(d, locale));
@@ -48,10 +50,10 @@ export async function ingestGroupChat(args: {
     }
     const lead = desks[0];
     const rules = await listRulesForDesk(lead.id);
-    const we = en ? "We are" : "Vi är";
-    const reply = `${we} ${desks.map((d) => d.name).join(", ")}. ${greetingForDesk({
+    const we = fillText(t.greetingWeAre, { names: desks.map((d) => d.name).join(", ") });
+    const reply = `${we} ${greetingForDesk({
       locale,
-      name: en ? "the group" : "gruppen",
+      name: t.theGroup,
       on: rules.filter((r) => r.enabled && r.approvedAt).length,
       waiting: rules.filter((r) => !r.approvedAt).length,
       titles: [],
@@ -86,7 +88,7 @@ export async function ingestGroupChat(args: {
       if (brain.ready && !guarded.ok && brain.replies[0]) {
         brain.replies[0] = {
           ...brain.replies[0],
-          text: `${brain.replies[0].text}\n\n${en ? "I did not add a draft." : "Jag lade inget utkast."} ${guarded.reason}`.slice(
+          text: `${brain.replies[0].text}\n\n${t.noDraft} ${guarded.reason}`.slice(
             0,
             1600
           ),
@@ -154,7 +156,7 @@ export async function ingestGroupChat(args: {
         deskId: desks[0].id,
         thread: "group",
         role: "agent",
-        text: `${en ? "I cannot take that on." : "Jag kan inte ta det."} ${blocked.reason}`,
+        text: `${t.refuse} ${blocked.reason}`,
       });
       return { status: 200, body: { ok: true, messages: [message] } };
     }
@@ -188,7 +190,7 @@ export async function ingestGroupChat(args: {
     deskId: desks[0].id,
     thread: "group",
     role: "agent",
-    text: intakeFallback(en ? "the group" : "gruppen", text, undefined, locale),
+    text: intakeFallback(t.theGroup, text, undefined, locale),
   });
   return { status: 200, body: { ok: true, messages: [message] } };
 }

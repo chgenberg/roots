@@ -18,7 +18,8 @@ import { getCsrfToken, rootsFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
 import { marketingUi } from "@/i18n/dictionaries/marketing-ui";
 import { LocaleLink } from "@/components/locale-link";
-import { withLocale } from "@/i18n/paths";
+import { withLocale, stripLocalePrefix } from "@/i18n/paths";
+import type { Locale } from "@/i18n/config";
 
 interface Message {
   role: "user" | "assistant";
@@ -74,7 +75,7 @@ function MessageBody({
   locale,
 }: {
   text: string;
-  locale: "sv" | "en";
+  locale: Locale;
 }) {
   const parts = useMemo(() => {
     const pattern =
@@ -111,8 +112,8 @@ function MessageBody({
             </a>
           );
         }
-        // Internal path — strip accidental leading /en for LocaleLink
-        const path = href.replace(/^\/en(?=\/)/, "") || "/";
+        // Internal path — strip accidental leading locale prefix for LocaleLink
+        const path = stripLocalePrefix(href);
         return (
           <LocaleLink
             key={i}
@@ -131,7 +132,7 @@ export function ChatWidget() {
   const { locale } = useLocale();
   const pathname = usePathname();
   const t = marketingUi[locale].chat;
-  const barePathname = (pathname || "").replace(/^\/en(?=\/|$)/, "");
+  const barePathname = stripLocalePrefix(pathname || "");
   // Produktsidan och säljarens shop har en fast köpknapp längst ner.
   const aboveMobileBuyBar =
     /\/produkter\/[^/]+/.test(barePathname) || /^\/shop\/[^/]+\/?$/.test(barePathname);

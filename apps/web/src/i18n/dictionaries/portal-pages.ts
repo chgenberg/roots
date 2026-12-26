@@ -1,9 +1,10 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 /** Shared portal labels (statuses, roles, stages, months). */
-export const portalShared = {
+const portalSharedSource = {
   sv: {
-    dateLocale: "sv-SE",
     months: [
       "Januari",
       "Februari",
@@ -139,7 +140,6 @@ export const portalShared = {
     liveDataTitle: "Live data",
   },
   en: {
-    dateLocale: "en-GB",
     months: [
       "January",
       "February",
@@ -274,9 +274,11 @@ export const portalShared = {
     demoDataTitle: "Demo data — no real figures yet",
     liveDataTitle: "Live data",
   },
-} as const satisfies Record<Locale, Record<string, unknown>>;
+} as const satisfies Record<SourceLocale, Record<string, unknown>>;
+export type PortalSharedTexts = Texts<typeof portalSharedSource>;
+export const portalShared = withTranslations("portalShared", portalSharedSource);
 
-export const portalPages = {
+const portalPagesSource = {
   overview: {
     sv: {
       clubWelcome: "Välkommen, {name}",
@@ -1244,7 +1246,7 @@ export const portalPages = {
       emptyFiltered: "Inga ordrar för den valda dagen eller försäljningen.",
       showAll: "Visa alla",
       selectNone: "Avmarkera",
-      selected: "{count} markerade",
+      selected: "Markerade: {count}",
       reconcile: "Stäm av mot Stripe",
       reconcileSelected: "Stäm av markerade ({count})",
       reconciling: "Stämmer av…",
@@ -1253,31 +1255,31 @@ export const portalPages = {
       approve: "Godkänn och skicka till lagret ({count})",
       approving: "Skickar…",
       approveConfirm:
-        "Skicka {count} ordrar till lagret?\n\nVarje order stäms av mot Stripe en gång till. Stämmer någon inte skickas ingenting. Ordrarna märks som skickade till lager och du får en plocklista att ladda ner.",
+        "Skicka de valda ordrarna ({count}) till lagret?\n\nVarje order stäms av mot Stripe en gång till. Stämmer någon inte skickas ingenting. Ordrarna märks som skickade till lager och du får en plocklista att ladda ner.",
       approveAcknowledge:
         "Ordrar i urvalet är delvis återbetalda. De har en anmärkning i plocklistan.\n\nKontrollera vad som faktiskt ska skickas. Vill du skicka urvalet till lagret ändå?",
       approveBlocked:
-        "{count} ordrar i urvalet stämmer inte. Inget har skickats till lagret. Avvikelserna är markerade i listan.",
+        "Ordrar i urvalet som inte stämmer: {count}. Inget har skickats till lagret. Avvikelserna är markerade i listan.",
       approveFail: "Sändningen kunde inte skapas. Inget har skickats till lagret.",
       approveUnknown:
         "Vi fick inget svar från servern och vet inte om sändningen skapades. Titta under Hos lagret innan du försöker igen.",
       approveMax: "Högst {max} ordrar per sändning. Dela upp urvalet.",
       batchMissingAddress:
-        "{count} ordrar saknar adress i plocklistan. Lägg in föreningens leveransadress via ”Lägg in adressen” på ordern under Hos lagret, eller be föreningen göra det under Inställningar. Ladda sedan ner listan igen: den byggs med adressen som gäller då.",
+        "Ordrar utan adress i plocklistan: {count}. Lägg in föreningens leveransadress via ”Lägg in adressen” på ordern under Hos lagret, eller be föreningen göra det under Inställningar. Ladda sedan ner listan igen: den byggs med adressen som gäller då.",
       actionFailed: "Vi fick inget svar från servern. Ladda om och kontrollera läget.",
-      batchCreated: "Sändning {number} är skapad med {count} ordrar.",
+      batchCreated: "Sändning {number} är skapad. Ordrar: {count}.",
       batchDownload: "Ladda ner plocklistan och skicka den till lagret:",
       downloadXlsx: "Excel",
       downloadCsv: "CSV",
       downloadFail: "Plocklistan kunde inte hämtas.",
       batchLabel: "Sändning {number}",
       recentBatches: "Senaste sändningar",
-      batchRow: "Sändning {number} · {count} ordrar · {date}",
+      batchRow: "Sändning {number} · ordrar: {count} · {date}",
       ship: "Markera skickad ({count})",
       shipping: "Markerar…",
       shipConfirm:
-        "Markera {count} ordrar som skickade från lagret?\n\nKöparna får ett mejl om tio minuter.",
-      shipDone: "{count} ordrar markerade som skickade.",
+        "Markera de valda ordrarna ({count}) som skickade från lagret?\n\nKöparna får ett mejl om tio minuter.",
+      shipDone: "Ordrar markerade som skickade: {count}.",
       shipSkipped: "{count} hoppades över (redan skickade, återbetalda eller ändrade).",
       shipFail: "Kunde inte markera som skickade.",
       shipPartly: "Resten kunde inte markeras. Försök igen med dem som är kvar i listan.",
@@ -1447,6 +1449,7 @@ export const portalPages = {
       quoteCreated:
         "Offert på {amount} skapad för {name}.",
       quoteCreatedFallback: "föreningen",
+      daysInStageOne: "{days} dag",
       daysInStage: "{days} dagar",
     },
     en: {
@@ -1503,6 +1506,7 @@ export const portalPages = {
       createLead: "Create lead",
       quoteCreated: "Quote of {amount} created for {name}.",
       quoteCreatedFallback: "the club",
+      daysInStageOne: "{days} day",
       daysInStage: "{days} days",
     },
   },
@@ -1626,8 +1630,8 @@ export const portalPages = {
       yourLinks: "Dina länkar",
       loading: "Laddar…",
       noLinks: "Inga länkar ännu. Skapa din första ovan.",
-      views: "{count} visningar",
-      leads: "{count} leads",
+      views: "Visningar: {count}",
+      leads: "Leads: {count}",
       copied: "Kopierad",
       copy: "Kopiera",
       leadsBtn: "Leads",
@@ -1694,6 +1698,7 @@ export const portalPages = {
       topProducts: "Topprodukter",
       topProductsEmpty:
         "Listan fylls på när ni har fått ordrar de senaste 90 dagarna.",
+      soldUnitsOne: "{count} såld enhet",
       soldUnits: "{count} sålda enheter",
       ordersPerMonth: "Beställningar per månad",
       paidOrdersPerMonth: "Betalda ordrar per månad",
@@ -1721,6 +1726,7 @@ export const portalPages = {
       topProducts: "Top products",
       topProductsEmpty:
         "This list fills in when you have orders in the last 90 days.",
+      soldUnitsOne: "{count} unit sold",
       soldUnits: "{count} units sold",
       ordersPerMonth: "Orders per month",
       paidOrdersPerMonth: "Paid orders per month",
@@ -1869,7 +1875,7 @@ export const portalPages = {
         "Bankuppgifterna gick inte att hämta. Ladda om sidan innan du markerar utbetalningen som betald.",
       bankLoadFailed: "Bankuppgifterna gick inte att hämta. Ladda om sidan.",
       campaignsRedacted:
-        "{count} kampanjer väntar på avslut eller avräkning. Demokontot ser inte vilka kampanjer det gäller, och inte föreningarnas bankuppgifter.",
+        "Kampanjer som väntar på avslut eller avräkning: {count}. Demokontot ser inte vilka kampanjer det gäller, och inte föreningarnas bankuppgifter.",
     },
     en: {
       title: "Payouts",
@@ -2078,6 +2084,7 @@ export const portalPages = {
       pulseOk: "Inget att åtgärda",
       pulseFailed: "Pulsen misslyckades",
       pulseStale: "Ingen färsk puls",
+      findingsOne: "{count} öppet",
       findings: "{count} öppna",
       files: "Filer",
     },
@@ -2116,6 +2123,7 @@ export const portalPages = {
       pulseOk: "Nothing to fix",
       pulseFailed: "The pulse failed",
       pulseStale: "No recent pulse",
+      findingsOne: "{count} open",
       findings: "{count} open",
       files: "Files",
     },
@@ -2126,8 +2134,10 @@ export const portalPages = {
       title: "Audit-log",
       subtitle:
         "Read-only händelsehistorik för ISAE/SOC-uppföljning. Bara Roots administratörer har tillgång.",
+      eventsCountOne: "{count} händelse",
       eventsCount: "{count} händelser",
       filter: "Filter",
+      activeFiltersOne: "{count} aktivt",
       activeFilters: "{count} aktiva",
       action: "Åtgärd",
       allActions: "Alla åtgärder",
@@ -2149,8 +2159,10 @@ export const portalPages = {
       title: "Audit log",
       subtitle:
         "Read-only event history for ISAE/SOC follow-up. Only Roots administrators have access.",
+      eventsCountOne: "{count} event",
       eventsCount: "{count} events",
       filter: "Filter",
+      activeFiltersOne: "{count} active",
       activeFilters: "{count} active",
       action: "Action",
       allActions: "All actions",
@@ -2283,6 +2295,7 @@ export const portalPages = {
       moveFail: "Kunde inte flytta offerten.",
       value: "Värde",
       inStage: "I steget",
+      inStageOneDay: "{days} dag",
       inStageDays: "{days} dagar",
       created: "Skapad",
       validUntil: "Giltig t.o.m.",
@@ -2334,6 +2347,7 @@ export const portalPages = {
       moveFail: "Could not move the quote.",
       value: "Value",
       inStage: "In stage",
+      inStageOneDay: "{days} day",
       inStageDays: "{days} days",
       created: "Created",
       validUntil: "Valid until",
@@ -2390,6 +2404,7 @@ export const portalPages = {
       codesSaved: "Jag har sparat dem",
       enabledBody:
         "Du anger en kod från din autentiseringsapp varje gång du loggar in.",
+      backupRemainingOne: " Du har {count} reservkod kvar.",
       backupRemaining: " Du har {count} reservkoder kvar.",
       backupNone:
         " Du har inga reservkoder kvar — byt app nedan för att få nya.",
@@ -2435,6 +2450,7 @@ export const portalPages = {
       codesSaved: "I have saved them",
       enabledBody:
         "You enter a code from your authenticator app every time you sign in.",
+      backupRemainingOne: " You have {count} backup code left.",
       backupRemaining: " You have {count} backup codes left.",
       backupNone:
         " You have no backup codes left — switch app below to get new ones.",
@@ -2469,14 +2485,16 @@ export const portalPages = {
     },
   },
 } as const;
+export type PortalPagesTexts = Texts<typeof portalPagesSource>;
+export const portalPages = withTranslations("portalPages", portalPagesSource);
 
 export type PortalPageKey = keyof typeof portalPages;
 
 export function getPortalPage<K extends PortalPageKey>(
   key: K,
   locale: Locale
-): (typeof portalPages)[K]["sv"] | (typeof portalPages)[K]["en"] {
-  return locale === "en" ? portalPages[key].en : portalPages[key].sv;
+): (typeof portalPages)[K][Locale] {
+  return portalPages[key][locale] as (typeof portalPages)[K][Locale];
 }
 
 export function getPortalShared(locale: Locale) {

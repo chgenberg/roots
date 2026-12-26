@@ -1,65 +1,39 @@
+import { fillText } from "@roots/contracts";
+import {
+  defaultCampaignName,
+  demoCampaigns,
+  demoNames,
+} from "../i18n/texts/demo-data";
+import { fromSwedish } from "../i18n/translations";
 import type { UiLocale } from "./ui-locale";
 
 /**
- * Demo seed content in packages/db is Swedish. When the UI locale is
- * English, overlay known demo campaign / org / team strings so shops
- * and portals on /en read fully in English without mutating the DB.
+ * Demo seed content in packages/db is Swedish. In the other languages, overlay
+ * known demo campaign / org / team strings so shops and portals read fully in
+ * one language without mutating the DB.
  */
 
-type CampaignOverlay = {
-  name: string;
-  description: string;
-  story: string;
-};
+type DemoSlug = keyof typeof demoCampaigns;
+const isDemoSlug = (slug: string | null | undefined): slug is DemoSlug =>
+  !!slug && Object.hasOwn(demoCampaigns, slug);
 
-const CAMPAIGN_BY_SLUG: Record<string, CampaignOverlay> = {
-  "demo-varkampanj-2026": {
-    name: "Spring Campaign 2026 (Demo)",
-    description: "Fundraising for new jerseys and away matches.",
-    story:
-      "Demo Football Club is raising money for the annual pre-season " +
-      "tournament in Malmö. Every pack gives the club a 35% contribution.",
-  },
-  "demo-hostkampanj-2026": {
-    name: "Autumn Campaign 2026 (Demo)",
-    description:
-      "The club sells Roots packs to fund a youth cup in Helsingborg.",
-    story:
-      "Demo IF Sundsvall is raising money for a shared youth cup. " +
-      "Every pack gives the club a 35% contribution — funds go to travel, " +
-      "accommodation and match fees.",
-  },
-};
-
-/** Exact Swedish seed strings → English (slug-less fallbacks). */
-const STRING_OVERLAY: Record<string, string> = {
-  "Demo Fotbollsklubb": "Demo Football Club",
-  "Demo IF Sundsvall": "Demo IF Sundsvall",
-  "Stockholm Allmänna Bandysällskap": "Stockholm Public Bandy Society",
-  "Vårkampanj 2026 (Demo)": "Spring Campaign 2026 (Demo)",
-  "Höstkampanj 2026 (Demo)": "Autumn Campaign 2026 (Demo)",
-  "Herr A-lag (Demo)": "Men's First Team (Demo)",
-  "P14 Blå (Demo)": "U14 Blue (Demo)",
-  "Insamling till nya tröjor och bortamatcher.":
-    "Fundraising for new jerseys and away matches.",
-  "Föreningen säljer Roots-paket för att finansiera ungdoms-cup i Helsingborg.":
-    "The club sells Roots packs to fund a youth cup in Helsingborg.",
-  "Demo Fotbollsklubb samlar in pengar för att kunna åka på den årliga försäsongsturneringen i Malmö. Varje paket ger föreningen 35 % i bidrag.":
-    "Demo Football Club is raising money for the annual pre-season tournament in Malmö. Every pack gives the club a 35% contribution.",
-  "Demo IF Sundsvall samlar in pengar till en gemensam ungdoms-cup. Varje paket ger föreningen 35 % i bidrag — pengarna går till resa, boende och matchanmälningar.":
-    "Demo IF Sundsvall is raising money for a shared youth cup. Every pack gives the club a 35% contribution — funds go to travel, accommodation and match fees.",
-};
-
-/** Standardnamnet från snabbstarten ("Roots-försäljning hösten 2026"). */
-function defaultCampaignNameEn(value: string): string | null {
+function localizedDefaultCampaignName(locale: UiLocale, value: string): string {
   const m = /^Roots-försäljning (våren|hösten) (\d{4})$/.exec(value);
-  return m ? `Roots sale ${m[1] === "våren" ? "spring" : "autumn"} ${m[2]}` : null;
+  if (!m) return value;
+  const season = m[1] === "våren" ? "spring" : "autumn";
+  return fillText(defaultCampaignName[locale][season], { year: m[2] });
 }
 
 function overlayString(locale: UiLocale, value: string | null | undefined): string {
   if (!value) return value ?? "";
-  if (locale !== "en") return value;
-  return STRING_OVERLAY[value] ?? defaultCampaignNameEn(value) ?? value;
+  if (locale === "sv") return value;
+  const name = fromSwedish(demoNames[locale], demoNames.sv, value);
+  if (name !== value) return name;
+  for (const campaign of Object.values(demoCampaigns)) {
+    const text: string = fromSwedish(campaign[locale], campaign.sv, value);
+    if (text !== value) return text;
+  }
+  return localizedDefaultCampaignName(locale, value);
 }
 
 export function localizeDemoOrgName(
@@ -85,21 +59,13 @@ export function localizeDemoCampaignFields(
     story?: string | null;
   }
 ): { name: string; description: string; story: string } {
-  const bySlug =
-    locale === "en" && campaign.slug
-      ? CAMPAIGN_BY_SLUG[campaign.slug]
-      : undefined;
-
+  if (locale !== "sv" && isDemoSlug(campaign.slug)) {
+    return { ...demoCampaigns[campaign.slug][locale] };
+  }
   return {
-    name:
-      bySlug?.name ??
-      overlayString(locale, campaign.name),
-    description:
-      bySlug?.description ??
-      overlayString(locale, campaign.description),
-    story:
-      bySlug?.story ??
-      overlayString(locale, campaign.story),
+    name: overlayString(locale, campaign.name),
+    description: overlayString(locale, campaign.description),
+    story: overlayString(locale, campaign.story),
   };
 }
 
@@ -108,8 +74,6 @@ export function localizeDemoCampaignName(
   name: string | null | undefined,
   slug?: string | null
 ): string {
-  if (locale === "en" && slug && CAMPAIGN_BY_SLUG[slug]) {
-    return CAMPAIGN_BY_SLUG[slug].name;
-  }
+  if (locale !== "sv" && isDemoSlug(slug)) return demoCampaigns[slug][locale].name;
   return overlayString(locale, name);
 }

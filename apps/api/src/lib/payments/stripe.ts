@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { childLogger } from "../logger";
+import { DEFAULT_LOCALE, localeFromAcceptLanguage, type Locale } from "@roots/contracts";
 
 const log = childLogger("stripe");
 
@@ -41,6 +42,20 @@ export function isStripeConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
 }
 
+/** Språket på Stripes betalsida. Norska heter "nb" där. */
+const CHECKOUT_LOCALE = {
+  sv: "sv",
+  en: "en",
+  da: "da",
+  no: "nb",
+  fi: "fi",
+} as const satisfies Record<Locale, Stripe.Checkout.SessionCreateParams.Locale>;
+
+/** Tillbaka till sajtens språk: "nb" → "no", "en-GB" → "en". Okänt blir svenska. */
+export function localeFromCheckout(raw: string | null | undefined): Locale {
+  return localeFromAcceptLanguage(raw) ?? DEFAULT_LOCALE;
+}
+
 export interface StripeLineItem {
   name: string;
   quantity: number;
@@ -50,7 +65,7 @@ export interface StripeLineItem {
 export interface CreateStripeSessionInput {
   orderId: string;
   customerEmail: string;
-  locale: "sv" | "en";
+  locale: Locale;
   lineItems: StripeLineItem[];
   successUrl: string;
   cancelUrl: string;
@@ -72,7 +87,7 @@ export interface StripeSessionSnapshot {
   amountTotalOre: number | null;
   currency: string | null;
   selectedPaymentMethod: string | null;
-  locale: "sv" | "en";
+  locale: Locale;
   paymentIntentId: string | null;
   /**
    * När kunden betalade enligt Stripe. Null när svaret inte bär den (en
@@ -115,7 +130,7 @@ export async function createCheckoutSession(
     // utländska kort att betala i egen valuta. Kunder betalar alltid i SEK.
     adaptive_pricing: { enabled: false },
     customer_email: input.customerEmail,
-    locale: input.locale === "en" ? "en" : "sv",
+    locale: CHECKOUT_LOCALE[input.locale],
     client_reference_id: input.orderId,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
@@ -268,10 +283,7 @@ function latestChargeFromSession(session: Stripe.Checkout.Session): Stripe.Charg
 export function snapshotFromSession(
   session: Stripe.Checkout.Session
 ): StripeSessionSnapshot {
-  const localeRaw = session.locale || session.metadata?.locale || "sv";
-  const locale: "sv" | "en" = localeRaw.toLowerCase().startsWith("en")
-    ? "en"
-    : "sv";
+  const locale = localeFromCheckout(session.locale || session.metadata?.locale);
   const paymentIntent =
     typeof session.payment_intent === "string"
       ? session.payment_intent
@@ -300,12 +312,6 @@ export function snapshotFromSession(
     amountRefundedOre:
       charge && typeof charge.amount_refunded === "number" ? charge.amount_refunded : null,
   };
-}
-
-export function uiLocaleFromMetadata(
-  locale: string | null | undefined
-): "sv" | "en" {
-  return locale?.toLowerCase().startsWith("en") ? "en" : "sv";
 }
 
 export interface StripeRefundResult {

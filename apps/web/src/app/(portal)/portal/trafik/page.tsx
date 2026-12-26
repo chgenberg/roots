@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Monitor, Search, Smartphone, Tablet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { Locale } from "@/i18n/config";
+import { localeTag, type Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/locale-context";
 import { traffic } from "@/i18n/dictionaries/traffic";
 import { tFill } from "@/i18n/format";
+import { getLocaleFromPathname, stripLocalePrefix } from "@/i18n/paths";
+import { DEFAULT_LOCALE, LOCALE_INFO } from "@roots/contracts";
 
 const POLL_MS = 4000;
 
@@ -48,9 +50,9 @@ const WINDOWS = [
 
 function pageName(path: string, locale: Locale): string {
   const t = traffic[locale];
-  const en = /^\/en(?=\/|$)/.test(path);
-  const bare = path.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
-  const suffix = en ? " (EN)" : "";
+  const pageLocale = getLocaleFromPathname(path);
+  const bare = stripLocalePrefix(path).replace(/\/$/, "") || "/";
+  const suffix = pageLocale === DEFAULT_LOCALE ? "" : ` (${LOCALE_INFO[pageLocale].short})`;
   if (t.pages[bare]) return t.pages[bare] + suffix;
   const shop = bare.match(/^\/shop\/([^/]+)(\/kassa)?$/);
   if (shop) return `${shop[2] ? t.checkout : t.shop}: ${shop[1]}${suffix}`;
@@ -60,7 +62,7 @@ function pageName(path: string, locale: Locale): string {
 }
 
 function formatClock(iso: string, locale: Locale): string {
-  return new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "sv-SE", {
+  return new Date(iso).toLocaleString(localeTag(locale), {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -118,7 +120,7 @@ function Chip({
 export default function TrafficPage() {
   const { locale } = useLocale();
   const t = traffic[locale];
-  const num = locale === "en" ? "en-GB" : "sv-SE";
+  const num = localeTag(locale);
   const [kind, setKind] = useState<Kind>("all");
   const [hours, setHours] = useState<Hours>(24);
   const [q, setQ] = useState("");

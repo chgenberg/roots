@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Target, Loader2, Check, X, Pencil } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
-import { formatKr, withCurrency } from "@/lib/format";
+import { formatSek } from "@roots/contracts";
+import { countOf, formatKr } from "@/lib/format";
 import {
   currentCampaign,
   fetchAssociationOverview,
@@ -21,7 +22,6 @@ import { parseGoalKr } from "@/lib/team-view";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 
 type Team = OverviewTeam;
 
@@ -31,7 +31,6 @@ export default function GoalsPage() {
   const s = fundraisingPages.teamSellers[locale];
   const c = fundraisingPages.common[locale];
   const o = associationFinance.overview[locale];
-  const dateLocale = appCommon[locale].dateLocale;
   // Samma kampanj, mål och försäljning som översikten och statistiken visar.
   const [data, setData] = useState<AssociationOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,9 +149,11 @@ export default function GoalsPage() {
 
   const goal = shown?.goal ?? null;
   const isPackageGoal = goal?.type === "PACKAGES";
-  const goalUnit = isPackageGoal ? c.packages : c.kr;
-  const withUnit = (amount: string) =>
-    isPackageGoal ? `${amount} ${c.packages}` : withCurrency(amount, locale);
+  const goalUnit = isPackageGoal ? c.packagePlural : c.kr;
+  const packageCount = (count: number) =>
+    countOf(count, c.packageSingular, c.packagePlural, locale);
+  const withUnit = (value: number) =>
+    isPackageGoal ? packageCount(value) : formatSek(value, locale);
   const totalDistributed = goal?.teamGoalsTotal ?? 0;
   // Föreningens mål är kampanjens mål, eller lagens mål ihop när kampanjen
   // inte har något eget. Samma tal som på översikten och i statistiken.
@@ -194,7 +195,7 @@ export default function GoalsPage() {
                 <p className="text-sm text-muted-foreground">{t.totalGoal}</p>
                 <p className="text-xl font-bold">
                   {campaignGoal > 0
-                    ? withUnit(campaignGoal.toLocaleString(dateLocale))
+                    ? withUnit(campaignGoal)
                     : "–"}
                 </p>
                 {goal?.source === "TEAMS" && (
@@ -204,7 +205,7 @@ export default function GoalsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">{t.distributed}</p>
                 <p className="text-xl font-bold">
-                  {withUnit(totalDistributed.toLocaleString(dateLocale))}
+                  {withUnit(totalDistributed)}
                 </p>
               </div>
               <div>
@@ -214,9 +215,7 @@ export default function GoalsPage() {
                 <p
                   className={`text-xl font-bold ${overshoot > 0 ? "text-warning-strong" : ""}`}
                 >
-                  {withUnit(
-                    (overshoot > 0 ? overshoot : remaining).toLocaleString(dateLocale)
-                  )}
+                  {withUnit(overshoot > 0 ? overshoot : remaining)}
                 </p>
               </div>
               <div>
@@ -245,11 +244,11 @@ export default function GoalsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm text-muted-foreground">
                       {inPackages
-                        ? `${team.packageCount || 0} ${c.packages}`
+                        ? packageCount(team.packageCount || 0)
                         : formatKr(team.salesOre, locale)}
                       {!isEditing &&
                         ownGoal.value > 0 &&
-                        ` / ${inPackages ? `${ownGoal.value.toLocaleString(dateLocale)} ${c.packages}` : withCurrency(ownGoal.value.toLocaleString(dateLocale), locale)}`}
+                        ` / ${inPackages ? packageCount(ownGoal.value) : formatSek(ownGoal.value, locale)}`}
                     </p>
                     {!campaign ? null : isEditing ? (
                       <form

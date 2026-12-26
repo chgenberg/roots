@@ -20,7 +20,6 @@ import { auditLog } from "../lib/audit";
 import { getEmailSender } from "../lib/email";
 import {
   memberInviteEmail,
-  withLocalePath,
 } from "../lib/email/templates";
 import { issuePasswordResetToken } from "../lib/password-reset-tokens";
 import type {
@@ -31,8 +30,8 @@ import type {
   IncomeResponse,
   PortalRole,
 } from "@roots/contracts";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
-import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { resolveCanonicalSiteUrl, formatSek, localePath, localeTag } from "@roots/contracts";
+import { resolveUiLocale, uiError, type UiLocale } from "../lib/ui-locale";
 import { isEmailPaused } from "../lib/orchestrator/probes";
 import { localizedProductName } from "../lib/product-i18n";
 import {
@@ -41,6 +40,8 @@ import {
   cardSalesByOrg,
   cardSalesTopProducts,
 } from "../lib/card-sales";
+import { emails } from "../i18n/texts/emails";
+import { systemStatus } from "../i18n/texts/portal";
 
 const log = childLogger("portal");
 
@@ -64,11 +65,8 @@ function isPortalRole(role: string): role is PortalRole {
   );
 }
 
-function formatSek(ore: number, locale: "sv" | "en" = "sv"): string {
-  const amount = Math.round(ore / 100).toLocaleString(
-    locale === "en" ? "en-GB" : "sv-SE"
-  );
-  return locale === "en" ? `SEK ${amount}` : `${amount} kr`;
+function formatOre(ore: number, locale: UiLocale = "sv"): string {
+  return formatSek(Math.round(ore / 100), locale);
 }
 
 // Samma urval på Översikt och Klubbar. En förening är kund när Roots har
@@ -156,7 +154,7 @@ portal.get("/dashboard", async (c) => {
           members: membersNum,
           orders: Number(monthOrderCount[0]?.count || 0),
           revenueOre,
-          revenue: formatSek(revenueOre, locale),
+          revenue: formatOre(revenueOre, locale),
           nextDelivery: null,
         },
       };
@@ -229,7 +227,7 @@ portal.get("/dashboard", async (c) => {
           pipelineValueOre: pipelineOre,
           activeClubs: clubsNum,
           openQuotes: quotesNum,
-          pipelineValue: formatSek(pipelineOre, locale),
+          pipelineValue: formatOre(pipelineOre, locale),
         },
       };
       return c.json(payload);
@@ -285,7 +283,7 @@ portal.get("/dashboard", async (c) => {
           pipelineValueOre: pipelineOre,
           activeClubs: clubsNum,
           openQuotes: quotesNum,
-          pipelineValue: formatSek(pipelineOre, locale),
+          pipelineValue: formatOre(pipelineOre, locale),
         },
       };
       return c.json(payload);
@@ -317,7 +315,7 @@ portal.get("/dashboard", async (c) => {
         totalOrders: totalOrdersNum,
         totalClubs: totalClubsNum,
         mrrOre,
-        mrr: formatSek(mrrOre, locale),
+        mrr: formatOre(mrrOre, locale),
         activeClubs: totalClubsNum,
         hairConversion: null,
       },
@@ -858,10 +856,10 @@ portal.post("/members/invite", async (c) => {
             name:
               created.contactName?.split(" ")[0] ||
               created.email.split("@")[0] ||
-              (locale === "en" ? "there" : "där"),
-            orgName: org?.name ?? (locale === "en" ? "Your club" : "Din klubb"),
+              emails.fallback[locale].there,
+            orgName: org?.name ?? emails.fallback[locale].yourClub,
             // `inbjudan=1`: sidan säger att kontot är nytt, inte att lösenordet byts.
-            inviteUrl: `${siteBase}${withLocalePath("/aterstall-losenord", locale)}?token=${encodeURIComponent(token)}&inbjudan=1`,
+            inviteUrl: `${siteBase}${localePath("/aterstall-losenord", locale)}?token=${encodeURIComponent(token)}&inbjudan=1`,
             expiresInDays: Math.round(INVITE_TTL_S / 86400),
             locale,
           }),
@@ -1429,7 +1427,7 @@ const percentChange = (currVal: number, prevVal: number): number | null => {
  * medlemmar" är nya konton och "aktiva medlemmar" är säljare med minst en
  * betald order under perioden.
  */
-async function cardSalesStatistics(locale: "sv" | "en"): Promise<StatisticsResponse> {
+async function cardSalesStatistics(locale: UiLocale): Promise<StatisticsResponse> {
   const months = (await cardSalesByMonth(12)).reverse();
   const totals = await cardSalesAggregate();
 
@@ -1468,19 +1466,19 @@ async function cardSalesStatistics(locale: "sv" | "en"): Promise<StatisticsRespo
       orderCount: m.orderCount,
       revenueOre: m.revenueOre,
       orders: m.orderCount,
-      revenue: formatSek(m.revenueOre, locale),
+      revenue: formatOre(m.revenueOre, locale),
     })),
     isDemo: months.length === 0,
     totals: {
       orders: totals.orderCount,
       revenueOre: totals.revenueOre,
-      revenue: formatSek(totals.revenueOre, locale),
+      revenue: formatOre(totals.revenueOre, locale),
     },
     kpis: {
       totalRevenueOre: curr.revenueOre,
-      totalRevenue: formatSek(curr.revenueOre, locale),
+      totalRevenue: formatOre(curr.revenueOre, locale),
       avgOrderValueOre,
-      avgOrderValue: formatSek(avgOrderValueOre, locale),
+      avgOrderValue: formatOre(avgOrderValueOre, locale),
       totalOrders: curr.orderCount,
       newMembersThisPeriod: Number(newAccounts30),
       activeMembersThisPeriod: curr.sellers,
@@ -1497,7 +1495,7 @@ async function cardSalesStatistics(locale: "sv" | "en"): Promise<StatisticsRespo
       slug: r.slug,
       soldUnits: r.soldUnits,
       revenueOre: r.revenueOre,
-      revenue: formatSek(r.revenueOre, locale),
+      revenue: formatOre(r.revenueOre, locale),
       sharePercent:
         topTotalOre > 0 ? Math.round((r.revenueOre / topTotalOre) * 1000) / 10 : 0,
     })),
@@ -1562,7 +1560,7 @@ portal.get("/statistics", async (c) => {
     // without bespoke client-side formatting.
     const enriched = monthlyData.map((m) => ({
       ...m,
-      revenue: formatSek(Number(m.revenueOre), locale),
+      revenue: formatOre(Number(m.revenueOre), locale),
       orders: Number(m.orderCount),
     }));
     const totals = enriched.reduce(
@@ -1636,9 +1634,9 @@ portal.get("/statistics", async (c) => {
 
     const kpis = {
       totalRevenueOre: curr.revenueOre,
-      totalRevenue: formatSek(curr.revenueOre, locale),
+      totalRevenue: formatOre(curr.revenueOre, locale),
       avgOrderValueOre,
-      avgOrderValue: formatSek(avgOrderValueOre, locale),
+      avgOrderValue: formatOre(avgOrderValueOre, locale),
       totalOrders: curr.orderCount,
       newMembersThisPeriod: Number(newMembers30),
       activeMembersThisPeriod: curr.uniqueUsers,
@@ -1685,7 +1683,7 @@ portal.get("/statistics", async (c) => {
         slug: String(r.slug),
         soldUnits: Number(r.soldUnits),
         revenueOre: revOre,
-        revenue: formatSek(revOre, locale),
+        revenue: formatOre(revOre, locale),
         sharePercent: share,
       };
     });
@@ -1702,7 +1700,7 @@ portal.get("/statistics", async (c) => {
       totals: {
         orders: totals.orders,
         revenueOre: totals.revenueOre,
-        revenue: formatSek(totals.revenueOre, locale),
+        revenue: formatOre(totals.revenueOre, locale),
       },
       kpis,
       topProducts,
@@ -2291,12 +2289,11 @@ portal.get("/system", async (c) => {
     uptime: string;
   }> = [];
 
-  const statusOk = locale === "en" ? "Operational" : "Operativ";
-  const statusDown = locale === "en" ? "Down" : "Nere";
+  const t = systemStatus[locale];
   const pushService = (name: string, ok: boolean, latencyMs: number) => {
     services.push({
       name,
-      status: ok ? statusOk : statusDown,
+      status: ok ? t.ok : t.down,
       ok,
       latencyMs,
       latency: ok ? `${latencyMs} ms` : "—",
@@ -2339,14 +2336,14 @@ portal.get("/system", async (c) => {
   // env-konfiguration.
   const emailConfigured = !!process.env.RESEND_API_KEY && !isEmailPaused();
   pushService(
-    locale === "en" ? "Email (Resend)" : "E-post (Resend)",
+    t.email,
     emailConfigured,
     0
   );
 
   const stripeConfigured = !!process.env.STRIPE_SECRET_KEY;
   pushService(
-    locale === "en" ? "Payments (Stripe)" : "Betalning (Stripe)",
+    t.payments,
     stripeConfigured,
     0
   );
@@ -2359,13 +2356,7 @@ portal.get("/system", async (c) => {
     !fortnoxEnabled ||
     (!!process.env.FORTNOX_ACCESS_TOKEN && !!process.env.FORTNOX_CLIENT_SECRET);
   pushService(
-    locale === "en"
-      ? fortnoxEnabled
-        ? "Fortnox (active)"
-        : "Fortnox (disabled)"
-      : fortnoxEnabled
-        ? "Fortnox (aktiv)"
-        : "Fortnox (avstängd)",
+    fortnoxEnabled ? t.fortnoxOn : t.fortnoxOff,
     fortnoxConfigured,
     0
   );
@@ -2414,7 +2405,7 @@ portal.get("/system", async (c) => {
       recentEvents = rows.map((r) => ({
         text: `${r.action}${r.entityType ? ` · ${r.entityType}` : ""}`,
         time: new Date(r.createdAt).toLocaleTimeString(
-          locale === "en" ? "en-GB" : "sv-SE",
+          localeTag(locale),
           {
             hour: "2-digit",
             minute: "2-digit",

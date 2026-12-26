@@ -23,6 +23,8 @@ import {
 } from "./workboard-types";
 import { dbCardToWorkboard } from "./cards";
 import { SHIPPED_MEMORY } from "./memory-shipped";
+import { fillText } from "@roots/contracts";
+import { agentBoard } from "../../i18n/texts/agent";
 import type { UiLocale } from "../ui-locale";
 
 export type OrchestratorBoard = {
@@ -40,25 +42,12 @@ export type OrchestratorBoard = {
   pulse: Partial<Record<string, number>>;
 };
 
-/** Det medföljande minnet på engelska. Ett eget skrivet minne visas som det är. */
-const SHIPPED_MEMORY_EN = `# MEMORY
-
-A durable excerpt for admin when the Cursor file is not in the container.
-No secrets.
-
-- The agent is an OS. Deploy and irreversible actions require a person.
-- The email pause (\`FEATURE_EMAIL_DISABLED\`) is not lifted by a Hand.
-- Payouts, sending to Fortnox and the bank are always irreversible.
-- The club's share is 35%.
-`;
-
 /** Pulsens sammanfattning sparas på svenska och översätts bara i visningen. */
 export function localizePulseSummary(summary: string, locale: UiLocale): string {
-  if (locale !== "en") return summary;
-  return summary.replace(
-    /^(\d+) öppna, (\d+) nya, (\d+) lösta, (\d+) lagade\.$/,
-    "$1 open, $2 new, $3 resolved, $4 fixed."
-  );
+  const m = /^(\d+) öppna, (\d+) nya, (\d+) lösta, (\d+) lagade\.$/.exec(summary);
+  if (!m) return summary;
+  const [, open, created, resolved, fixed] = m;
+  return fillText(agentBoard[locale].pulse, { open, created, resolved, fixed });
 }
 
 export async function loadOrchestratorBoard(
@@ -75,10 +64,9 @@ export async function loadOrchestratorBoard(
 
   return {
     cards: mergeCards(fileBoard.cards, dbCards),
+    // Ett eget skrivet minne visas som det är.
     memoryExcerpt: excerptMemory(
-      locale === "en" && memory.body === SHIPPED_MEMORY.trim()
-        ? SHIPPED_MEMORY_EN.trim()
-        : memory.body
+      memory.body === SHIPPED_MEMORY.trim() ? agentBoard[locale].memory : memory.body
     ),
     lastRun: lastRun
       ? {

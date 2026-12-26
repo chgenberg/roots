@@ -7,6 +7,7 @@ import {
   LOCKED_MARGIN_PERCENT,
   type CalculatorInputs,
   type CalculatorResult,
+  formatSek,
 } from "@roots/contracts";
 import { Card, CardContent } from "@/components/ui/card";
 import { GoalGauge } from "@/components/charts";
@@ -22,14 +23,13 @@ import { absoluteLocaleUrl } from "@/i18n/paths";
 import { ShareActions } from "@/components/share-actions";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { rememberCalc } from "@/lib/visitor-memory";
+import { localeTag, type Locale } from "@/i18n/config";
 
 const MEMBER_PRESETS = [20, 50, 100, 200, 300, 500] as const;
 const AVG_PRESETS = [1000, 1500, 2000, 2500, 3000, 4000] as const;
 
-function krLabel(kr: number, locale: string, suffix: string): string {
-  const tag = locale === "en" ? "en-GB" : "sv-SE";
-  const amount = Math.round(kr).toLocaleString(tag);
-  return locale === "en" ? `${suffix} ${amount}` : `${amount} ${suffix}`;
+function krLabel(kr: number, locale: Locale): string {
+  return formatSek(Math.round(kr), locale);
 }
 
 interface SliderFieldProps {
@@ -40,7 +40,7 @@ interface SliderFieldProps {
   step?: number;
   suffix?: string;
   hint?: string;
-  locale: string;
+  locale: Locale;
   onChange: (v: number) => void;
 }
 
@@ -60,7 +60,7 @@ function SliderField({
     const snapped = step > 1 ? Math.round(v / step) * step : v;
     return Math.min(max, Math.max(min, snapped));
   }
-  const numberLocale = locale === "en" ? "en-GB" : "sv-SE";
+  const numberLocale = localeTag(locale);
   const inputId = useId();
   return (
     <div className="space-y-3">
@@ -98,12 +98,12 @@ function SliderField({
       <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
         <span>
           {suffix
-            ? krLabel(min, locale, suffix)
+            ? krLabel(min, locale)
             : min.toLocaleString(numberLocale)}
         </span>
         <span>
           {suffix
-            ? krLabel(max, locale, suffix)
+            ? krLabel(max, locale)
             : max.toLocaleString(numberLocale)}
         </span>
       </div>
@@ -201,7 +201,7 @@ export function RevenueCalculator({
   const share = demo[locale];
 
   const result = useMemo(() => computeCalculator(inputs), [inputs]);
-  const money = (kr: number) => krLabel(kr, locale, t.currencySuffix);
+  const money = (kr: number) => krLabel(kr, locale);
   const packagesApprox = Math.max(
     0,
     Math.round(inputs.avgPerSellerKr / 399)

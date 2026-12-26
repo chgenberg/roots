@@ -1,5 +1,12 @@
 import { getGuides } from "@/content/guides";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  localeTag,
+  resolveCanonicalSiteUrl,
+} from "@roots/contracts";
+import { site } from "@/i18n/dictionaries/site";
+import { withLocale } from "@/i18n/paths";
 
 const SITE_URL = resolveCanonicalSiteUrl();
 
@@ -14,14 +21,15 @@ function escapeXml(value: string): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const locale = url.searchParams.get("lang") === "en" ? "en" : "sv";
+  const lang = url.searchParams.get("lang");
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const t = site[locale];
   const guides = getGuides(locale);
-  const prefix = locale === "en" ? "/en" : "";
 
   const items = [...guides]
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .map((guide) => {
-      const link = `${SITE_URL}${prefix}/guider/${guide.slug}`;
+      const link = `${SITE_URL}${withLocale(`/guider/${guide.slug}`, locale)}`;
       const pubDate = new Date(
         `${guide.publishedAt}T00:00:00.000Z`
       ).toUTCString();
@@ -35,21 +43,13 @@ export async function GET(request: Request) {
     })
     .join("\n");
 
-  const channelTitle =
-    locale === "en" ? "Roots Guides" : "Roots Guider";
-  const channelDescription =
-    locale === "en"
-      ? "Guides on club fundraising, hair care and Roots products."
-      : "Guider om föreningsförsäljning, hårvård och Roots produkter.";
-  const language = locale === "en" ? "en-GB" : "sv-SE";
-
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>${escapeXml(channelTitle)}</title>
-    <link>${SITE_URL}${prefix}</link>
-    <description>${escapeXml(channelDescription)}</description>
-    <language>${language}</language>
+    <title>${escapeXml(t.feedTitle)}</title>
+    <link>${SITE_URL}${locale === DEFAULT_LOCALE ? "" : `/${locale}`}</link>
+    <description>${escapeXml(t.feedDescription)}</description>
+    <language>${localeTag(locale)}</language>
 ${items}
   </channel>
 </rss>

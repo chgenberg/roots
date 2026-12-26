@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, Send } from "lucide-react";
 import { useLocale } from "@/i18n/locale-context";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
+import { localeTag } from "@/i18n/config";
 
 export interface ChatMessage {
   id: string;
@@ -50,7 +50,7 @@ export function ChatThread({
   placeholder?: string;
 }) {
   const { locale } = useLocale();
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const chatDefaults = fundraisingPages.myShopChat[locale];
   const resolvedEmpty = emptyText ?? chatDefaults.empty;
   const resolvedPlaceholder = placeholder ?? chatDefaults.placeholder;

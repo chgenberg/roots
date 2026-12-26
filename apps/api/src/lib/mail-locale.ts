@@ -1,8 +1,9 @@
 import type { Context } from "hono";
+import { DEFAULT_LOCALE, isLocale } from "@roots/contracts";
 import type { UiLocale } from "./ui-locale";
 
 function known(value: unknown): UiLocale | null {
-  return value === "en" || value === "sv" ? value : null;
+  return isLocale(value) ? value : null;
 }
 
 /**
@@ -19,7 +20,7 @@ export function mailLocale(
   recipient: string | null | undefined,
   causedBy?: string | null
 ): UiLocale {
-  return known(recipient) ?? known(causedBy) ?? "sv";
+  return known(recipient) ?? known(causedBy) ?? DEFAULT_LOCALE;
 }
 
 /**

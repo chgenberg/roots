@@ -16,9 +16,9 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/i18n/locale-context";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 export type PayoutMethod = "BANKGIRO" | "PLUSGIRO" | "BANK_ACCOUNT";
 
@@ -178,7 +178,7 @@ export function AssociationPayoutDetailsCard({
   const { locale } = useLocale();
   const t = associationFinance.payoutDetails[locale];
   const methods = associationFinance.payoutMethods[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);

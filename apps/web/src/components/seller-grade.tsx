@@ -5,6 +5,7 @@ import { formatKr } from "@/lib/format";
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
 
 const GRADE_CONFIG: Record<
   SellerGradeId,
@@ -48,7 +49,7 @@ export function getGradeConfig(grade: SellerGradeId) {
 
 function gradeLabel(
   gradeId: SellerGradeId,
-  locale: "sv" | "en",
+  locale: Locale,
   fallback: string
 ): string {
   const labels = fundraisingPages.sellerGrade[locale];

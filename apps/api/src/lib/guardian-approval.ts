@@ -12,17 +12,24 @@ import {
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import { GUARDIAN_CONSENT_VERSION, isValidEmail, nameProblem, resolveCanonicalSiteUrl } from "@roots/contracts";
+import {
+  GUARDIAN_CONSENT_VERSION,
+  isValidEmail,
+  nameProblem,
+  resolveCanonicalSiteUrl,
+  localePath,
+} from "@roots/contracts";
 import { db } from "@roots/db";
 import { guardianApprovals, organizations, sellers, teams, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
-import { guardianApprovalRequestEmail, withLocalePath } from "./email/templates";
+import { guardianApprovalRequestEmail } from "./email/templates";
 import { isOrgApprovedForPublicSales } from "./org-approval";
 import { invalidateUserAuthSync, destroyUserSessions } from "./session";
 import { pauseBetweenSends } from "./team-invite-email";
 import { childLogger } from "./logger";
 import { mailLocale } from "./mail-locale";
 import type { UiLocale } from "./ui-locale";
+import { emails } from "../i18n/texts/emails";
 
 const log = childLogger("guardian-approval");
 
@@ -216,14 +223,15 @@ export async function sendGuardianApprovalRequest(
     }
 
     const locale = mailLocale(causedBy, ctx.user.locale);
-    const approveUrl = `${resolveCanonicalSiteUrl()}${withLocalePath(`/godkann/${token}`, locale)}`;
+    const approveUrl = `${resolveCanonicalSiteUrl()}${localePath(`/godkann/${token}`, locale)}`;
     const result = await getEmailSender().sendEmail({
       to: row.guardianEmail,
       ...guardianApprovalRequestEmail({
         guardianName: row.guardianName.split(" ")[0] || row.guardianName,
         sellerName: ctx.sellerName,
-        teamName: ctx.teamName ?? (locale === "en" ? "the team" : "laget"),
-        associationName: ctx.associationName ?? (locale === "en" ? "the club" : "föreningen"),
+        // Föreningens namn före "laget": på finska står ordet lag redan i meningen.
+        teamName: ctx.teamName ?? ctx.associationName ?? emails.fallback[locale].theTeam,
+        associationName: ctx.associationName ?? emails.fallback[locale].theClub,
         approveUrl,
         expiresAt,
         locale,

@@ -1,7 +1,9 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 /** Page key → locale → copy block. */
-export type PageLocalized<T> = Record<Locale, T>;
+export type PageLocalized<T> = Record<SourceLocale, T>;
 
 type FaqItem = { q: string; a: string };
 type FaqSection = { id: string; title: string; items: FaqItem[] };
@@ -13,7 +15,7 @@ type LegalSection = {
   after?: string[];
 };
 
-export const pages = {
+const pagesSource = {
   produkter: {
     sv: {
       title: "Produkter",
@@ -23,6 +25,7 @@ export const pages = {
       heroBody:
         "Schampo, balsam och body wash utan sulfater, silikoner och parabener. Naturliga ingredienser där varje element tjänar ett tydligt syfte för att vårda hår och hud. Produkter för daglig användning av hög kvalitet. Var för sig eller i paket.",
       itemListName: "Roots produkter",
+      breadcrumbNav: "Brödsmulor",
       breadcrumbHome: "Hem",
       values: [
         "SyriCalm® i varje flaska",
@@ -49,6 +52,7 @@ export const pages = {
       heroBody:
         "Shampoo, conditioner and body wash without sulphates, silicones or parabens. Natural ingredients where every element has a clear purpose in caring for hair and skin. High-quality products for everyday use. On their own or in a pack.",
       itemListName: "Roots products",
+      breadcrumbNav: "Breadcrumb",
       breadcrumbHome: "Home",
       values: [
         "SyriCalm® in every bottle",
@@ -1250,7 +1254,7 @@ export const pages = {
         {
           heading: "7. Personuppgifter",
           paragraphs: [
-            "Vi behandlar dina personuppgifter i enlighet med GDPR och vår integritetspolicy.",
+            "Vi behandlar dina personuppgifter i enlighet med GDPR och vår [integritetspolicy].",
           ],
         },
         {
@@ -1344,7 +1348,7 @@ export const pages = {
         {
           heading: "7. Personal data",
           paragraphs: [
-            "We process your personal data in accordance with the GDPR and our privacy policy.",
+            "We process your personal data in accordance with the GDPR and our [privacy policy].",
           ],
         },
         {
@@ -1733,3 +1737,5 @@ export const pages = {
     },
   },
 } as const;
+export type PagesTexts = Texts<typeof pagesSource>;
+export const pages = withTranslations("pages", pagesSource);

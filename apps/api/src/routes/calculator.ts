@@ -14,14 +14,16 @@ import {
   computeCalculator,
   BUNDLE_SLUGS,
   type CalculatorInputs,
+  LOCALES,
 } from "@roots/contracts";
 import { calculatorLeadRateLimit } from "../lib/rate-limit";
 import { getClientIp } from "../lib/client-ip";
 import { childLogger } from "../lib/logger";
-import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { resolveUiLocale, uiError, type UiLocale } from "../lib/ui-locale";
 import { localizeZodFlatten } from "../lib/zod-i18n";
 import { localizedProductName } from "../lib/product-i18n";
 import { noteConductorEvent } from "../lib/orchestrator/conductor-rules";
+import { publicCalculator } from "../i18n/texts/portal";
 
 const log = childLogger("calculator");
 
@@ -54,25 +56,17 @@ export const calculator = new Hono();
  * notisfeed och admin-lista som vanliga kalkyl-leads, utan migration.
  */
 export const PUBLIC_LINK_TOKEN = "webbplats-publik";
-/** Canonical DB label for the public website calculator sentinel link. */
-const PUBLIC_LINK_NAME_SV = "Öppen kalkylator (webbplatsen)";
-const PUBLIC_LINK_NAME_EN = "Open calculator (website)";
+/** Namnet sentinel-länken sparas under i databasen. */
+const PUBLIC_LINK_NAME = publicCalculator.sv.linkName;
 
 /** Namnet i portalens lista: vad länken är, inte "er förening" som på sajten. */
-export function adminLinkName(stored: string, locale: "sv" | "en"): string {
-  return stored === PUBLIC_LINK_NAME_SV && locale === "en"
-    ? PUBLIC_LINK_NAME_EN
-    : stored;
+export function adminLinkName(stored: string, locale: UiLocale): string {
+  return stored === PUBLIC_LINK_NAME ? publicCalculator[locale].linkName : stored;
 }
 
-function displayPublicLinkName(
-  stored: string,
-  locale: "sv" | "en"
-): string {
-  if (stored === PUBLIC_LINK_NAME_SV || stored === PUBLIC_LINK_NAME_EN) {
-    return locale === "en" ? "your club" : "er förening";
-  }
-  return stored;
+function displayPublicLinkName(stored: string, locale: UiLocale): string {
+  const isPublic = LOCALES.some((l) => publicCalculator[l].linkName === stored);
+  return isPublic ? publicCalculator[locale].yourClub : stored;
 }
 
 // Läses varje gång: ett sparat id blir fel om raden byts ut under drift.
@@ -99,7 +93,7 @@ async function getOrCreatePublicLink(): Promise<{ id: string } | null> {
       .values({
         token: PUBLIC_LINK_TOKEN,
         createdByUserId: owner.id,
-        associationName: PUBLIC_LINK_NAME_SV,
+        associationName: PUBLIC_LINK_NAME,
         presets: CALCULATOR_DEFAULTS,
       })
       .onConflictDoNothing({ target: calculatorLinks.token })

@@ -306,7 +306,7 @@ export function NotStartedCard({ sellers }: { sellers: Seller[] }) {
             const message = reminderFor(s);
             return (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-                <p className="min-w-0 truncate text-sm font-medium">{s.displayName}</p>
+                <p className="min-w-0 break-words text-sm font-medium">{s.displayName}</p>
                 <div className="flex shrink-0 gap-1.5">
                   <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" asChild>
                     <a

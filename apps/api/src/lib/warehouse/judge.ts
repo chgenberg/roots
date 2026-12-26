@@ -1,4 +1,5 @@
-import { countsAsRevenue } from "@roots/contracts";
+import { countsAsRevenue, fillText, formatSek } from "@roots/contracts";
+import { warehouse } from "../../i18n/texts/warehouse";
 import type { StripePaymentState } from "../payments/stripe";
 import type { UiLocale } from "../ui-locale";
 
@@ -48,6 +49,7 @@ export interface OrderForReconcile {
   refundedOre: number;
 }
 
+const notes = warehouse.notes;
 const kr = (ore: number) => `${(ore / 100).toFixed(2).replace(".", ",")} kr`;
 
 /**
@@ -59,83 +61,96 @@ export function judgePayment(
   state: StripePaymentState | null
 ): ReconcileVerdict {
   if (!countsAsRevenue(order.status)) {
-    return { status: "NOT_OPEN", note: `Orderstatus ${order.status}` };
+    return { status: "NOT_OPEN", note: fillText(notes.sv.orderStatus, { status: order.status }) };
   }
   if (order.paymentMethod !== "STRIPE" || !order.stripeCheckoutSessionId) {
     return {
       status: "NO_STRIPE_PAYMENT",
-      note: `Betalsätt ${order.paymentMethod}, ingen betalning hos Stripe`,
+      note: fillText(notes.sv.noStripePayment, { method: order.paymentMethod }),
     };
   }
   if (state !== null) {
     if (!state.paid) {
-      return { status: "NOT_PAID", note: "Stripe visar ingen genomförd betalning" };
+      return { status: "NOT_PAID", note: notes.sv.notPaid };
     }
     if (state.currency !== "SEK") {
-      return { status: "CURRENCY_MISMATCH", note: `Betald i ${state.currency ?? "okänd valuta"}` };
+      return {
+        status: "CURRENCY_MISMATCH",
+        note: state.currency
+          ? fillText(notes.sv.currency, { currency: state.currency })
+          : notes.sv.unknownCurrency,
+      };
     }
     if (state.amountTotalOre !== order.totalOre) {
       return {
         status: "AMOUNT_MISMATCH",
-        note: `Stripe ${state.amountTotalOre === null ? "okänt belopp" : kr(state.amountTotalOre)}, ordern ${kr(order.totalOre)}`,
+        note:
+          state.amountTotalOre === null
+            ? fillText(notes.sv.unknownAmount, { order: kr(order.totalOre) })
+            : fillText(notes.sv.amount, {
+                stripe: kr(state.amountTotalOre),
+                order: kr(order.totalOre),
+              }),
       };
     }
     if (state.amountRefundedOre !== order.refundedOre) {
       return {
         status: "REFUND_MISMATCH",
-        note: `Återbetalt hos Stripe ${kr(state.amountRefundedOre)}, hos oss ${kr(order.refundedOre)}`,
+        note: fillText(notes.sv.refund, {
+          stripe: kr(state.amountRefundedOre),
+          ours: kr(order.refundedOre),
+        }),
       };
     }
   }
   if (order.refundedOre > 0) {
     return {
       status: "PARTLY_REFUNDED",
-      note: `Delvis återbetald: ${kr(order.refundedOre)} av ${kr(order.totalOre)}`,
+      note: fillText(notes.sv.partlyRefunded, {
+        refunded: kr(order.refundedOre),
+        total: kr(order.totalOre),
+      }),
     };
   }
-  return { status: "OK", note: state === null ? "Stripe stubbat (utvecklingsläge)" : null };
+  return { status: "OK", note: state === null ? notes.sv.stubbed : null };
 }
 
-/** "399,00 kr" → "SEK 399.00". */
-const sek = (kronor: string) => `SEK ${kronor.replace(/ kr$/, "").replace(",", ".")}`;
-const KR = String.raw`-?\d+,\d{2} kr`;
+/** "399,00 kr" → "SEK 399.00", "399,00 SEK". Andra värden lämnas som de är. */
+function localizeAmount(value: string, locale: UiLocale): string {
+  const match = /^(-?\d+),(\d{2}) kr$/.exec(value);
+  if (!match) return value;
+  return formatSek(Number(`${match[1]}.${match[2]}`), locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: false,
+  });
+}
 
-/** Förklaringarna ovan sparas på ordern på svenska. Mönstren följer texterna där. */
-const NOTES_EN: Array<[RegExp, (...parts: string[]) => string]> = [
-  [/^Orderstatus (.+)$/, (status) => `Order status ${status}`],
-  [
-    /^Betalsätt (.+), ingen betalning hos Stripe$/,
-    (method) => `Payment method ${method}, no payment at Stripe`,
-  ],
-  [/^Stripe visar ingen genomförd betalning$/, () => "Stripe shows no completed payment"],
-  [/^Betald i okänd valuta$/, () => "Paid in an unknown currency"],
-  [/^Betald i (.+)$/, (currency) => `Paid in ${currency}`],
-  [
-    new RegExp(`^Stripe okänt belopp, ordern (${KR})$`),
-    (order) => `Stripe unknown amount, the order ${sek(order)}`,
-  ],
-  [
-    new RegExp(`^Stripe (${KR}), ordern (${KR})$`),
-    (stripe, order) => `Stripe ${sek(stripe)}, the order ${sek(order)}`,
-  ],
-  [
-    new RegExp(`^Återbetalt hos Stripe (${KR}), hos oss (${KR})$`),
-    (stripe, ours) => `Refunded at Stripe ${sek(stripe)}, with us ${sek(ours)}`,
-  ],
-  [
-    new RegExp(`^Delvis återbetald: (${KR}) av (${KR})$`),
-    (refunded, total) => `Partly refunded: ${sek(refunded)} of ${sek(total)}`,
-  ],
-  [/^Stripe stubbat \(utvecklingsläge\)$/, () => "Stripe stubbed (development mode)"],
-  [/^Okänt fel från Stripe$/, () => "Unknown error from Stripe"],
-];
+/** Känner igen en sparad förklaring på den svenska texten. */
+const NOTE_PATTERNS = (Object.keys(notes.sv) as Array<keyof typeof notes.sv>)
+  // "Betald i okänd valuta" ska prövas före "Betald i {currency}".
+  .sort((a, b) => notes.sv[a].split("{").length - notes.sv[b].split("{").length)
+  .map((key) => {
+    const names: string[] = [];
+    const source = notes.sv[key]
+      .replace(/[.*+?^$()|[\]\\]/g, "\\$&")
+      .replace(/\{(\w+)\}/g, (_, name: string) => {
+        names.push(name);
+        return "(.+)";
+      });
+    return { key, names, pattern: new RegExp(`^${source}$`) };
+  });
 
 /** Förklaringen på sidans språk. En text som inte känns igen (Stripes egna fel) visas som den är. */
 export function localizeReconcileNote(locale: UiLocale, note: string | null): string | null {
-  if (!note || locale !== "en") return note;
-  for (const [pattern, translate] of NOTES_EN) {
+  if (!note || locale === "sv") return note;
+  for (const { key, names, pattern } of NOTE_PATTERNS) {
     const match = pattern.exec(note);
-    if (match) return translate(...match.slice(1));
+    if (!match) continue;
+    return fillText(
+      notes[locale][key],
+      Object.fromEntries(names.map((name, i) => [name, localizeAmount(match[i + 1], locale)]))
+    );
   }
   return note;
 }

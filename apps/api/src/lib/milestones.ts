@@ -1,7 +1,9 @@
+import { fillText, formatSek } from "@roots/contracts";
+import { gradeLabels, milestoneRemaining, milestoneTexts } from "../i18n/texts/milestones";
 import type { UiLocale } from "./ui-locale";
 
 interface MilestoneDef {
-  id: string;
+  id: keyof typeof milestoneTexts;
   thresholdOre?: number;
   thresholdPackages?: number;
 }
@@ -29,110 +31,6 @@ const GRADE_TIERS: GradeDef[] = [
   { grade: "starter", thresholdOre: 0 },
 ];
 
-const GRADE_LABELS: Record<SellerGrade, Record<UiLocale, string>> = {
-  diamond: { sv: "Diamant", en: "Diamond" },
-  gold: { sv: "Guld", en: "Gold" },
-  silver: { sv: "Silver", en: "Silver" },
-  bronze: { sv: "Brons", en: "Bronze" },
-  starter: { sv: "Nybörjare", en: "Starter" },
-};
-
-const MILESTONE_COPY: Record<
-  string,
-  Record<UiLocale, { label: string; description: string }>
-> = {
-  first_sale: {
-    sv: {
-      label: "Första försäljningen!",
-      description: "Du har gjort din första försäljning. Bra start!",
-    },
-    en: {
-      label: "First sale!",
-      description: "You have made your first sale. Great start!",
-    },
-  },
-  "5_packages": {
-    sv: {
-      label: "5 paket sålda",
-      description: "Fantastiskt! Du har sålt 5 paket.",
-    },
-    en: {
-      label: "5 packs sold",
-      description: "Fantastic! You have sold 5 packs.",
-    },
-  },
-  "10_packages": {
-    sv: {
-      label: "10 paket sålda",
-      description: "Dubbla siffror! 10 paket sålda.",
-    },
-    en: {
-      label: "10 packs sold",
-      description: "Double digits! 10 packs sold.",
-    },
-  },
-  "5000_sek": {
-    sv: {
-      label: "5 000 kr",
-      description: "Ni har passerat 5 000 kr i försäljning!",
-    },
-    en: {
-      label: "SEK 5,000",
-      description: "You have passed SEK 5,000 in sales!",
-    },
-  },
-  halfway: {
-    sv: {
-      label: "Halvvägs!",
-      description: "Ni är halvvägs till målet. Fortsätt!",
-    },
-    en: {
-      label: "Halfway!",
-      description: "You are halfway to the goal. Keep going!",
-    },
-  },
-  "25_packages": {
-    sv: {
-      label: "25 paket sålda",
-      description: "Imponerande! 25 paket sålda.",
-    },
-    en: {
-      label: "25 packs sold",
-      description: "Impressive! 25 packs sold.",
-    },
-  },
-  "10000_sek": {
-    sv: {
-      label: "10 000 kr",
-      description: "Fantastiskt! Över 10 000 kr!",
-    },
-    en: {
-      label: "SEK 10,000",
-      description: "Fantastic! Over SEK 10,000!",
-    },
-  },
-  "50_packages": {
-    sv: {
-      label: "50 paket sålda",
-      description: "50 paket! Ni är en riktig säljmaskin!",
-    },
-    en: {
-      label: "50 packs sold",
-      description: "50 packs! You are a real sales machine!",
-    },
-  },
-  goal_reached: {
-    sv: {
-      label: "Mål uppnått!",
-      description: "Grattis! Ni har nått ert försäljningsmål!",
-    },
-    en: {
-      label: "Goal reached!",
-      description: "Congratulations! You have reached your sales goal!",
-    },
-  },
-};
-
 /** Threshold definitions (copy is locale-dependent). */
 export const MILESTONE_DEFS: MilestoneDef[] = [
   { id: "first_sale", thresholdOre: 1 },
@@ -147,30 +45,19 @@ export const MILESTONE_DEFS: MilestoneDef[] = [
 ];
 
 /** @deprecated Prefer MILESTONE_DEFS + localizeMilestone — kept for callers that only need ids/thresholds. */
-export const MILESTONES: Milestone[] = MILESTONE_DEFS.map((m) => {
-  const copy = MILESTONE_COPY[m.id]?.sv ?? {
-    label: m.id,
-    description: m.id,
-  };
-  return { ...m, ...copy };
-});
+export const MILESTONES: Milestone[] = MILESTONE_DEFS.map((m) => localizeMilestone(m, "sv"));
 
 function localizeMilestone(def: MilestoneDef, locale: UiLocale): Milestone {
-  const copy = MILESTONE_COPY[def.id]?.[locale] ??
-    MILESTONE_COPY[def.id]?.sv ?? { label: def.id, description: def.id };
-  return { ...def, ...copy };
+  return { ...def, ...milestoneTexts[def.id][locale] };
 }
 
 function formatPackagesLeft(n: number, locale: UiLocale): string {
-  if (locale === "en") return `${n} ${n === 1 ? "pack" : "packs"} left`;
-  return `${n} paket kvar`;
+  const t = milestoneRemaining[locale];
+  return fillText(n === 1 ? t.packagesOne : t.packages, { n });
 }
 
 function formatAmountLeft(ore: number, locale: UiLocale): string {
-  const amount = (ore / 100).toLocaleString(
-    locale === "en" ? "en-GB" : "sv-SE"
-  );
-  return locale === "en" ? `SEK ${amount} left` : `${amount} kr kvar`;
+  return fillText(milestoneRemaining[locale].amount, { amount: formatSek(ore / 100, locale) });
 }
 
 export function getSellerGrade(
@@ -195,12 +82,12 @@ export function getSellerGrade(
 
   return {
     grade: current.grade,
-    label: GRADE_LABELS[current.grade][locale],
+    label: gradeLabels[current.grade][locale],
     thresholdOre: current.thresholdOre,
     nextGrade: nextTier
       ? {
           grade: nextTier.grade,
-          label: GRADE_LABELS[nextTier.grade][locale],
+          label: gradeLabels[nextTier.grade][locale],
           remainingOre: nextTier.thresholdOre - totalSalesOre,
         }
       : null,

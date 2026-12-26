@@ -38,6 +38,7 @@ import { formatKrExact } from "@/lib/association-overview";
 import { useLocale } from "@/i18n/locale-context";
 import { portalPages, portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
+import { localeTag, type Locale } from "@/i18n/config";
 
 /** Samma form som `TodayResponse` i apps/api/src/lib/today.ts. */
 type GroupKey = keyof (typeof portalPages.today)["sv"]["groups"];
@@ -85,10 +86,8 @@ const GROUP_ICONS: Record<GroupKey, React.ComponentType<{ className?: string }>>
   interestIncomplete: Phone,
 };
 
-type TodayCopy = (typeof portalPages.today)["sv"] | (typeof portalPages.today)["en"];
-type WarehouseCopy =
-  | (typeof portalPages.kundordrar)["sv"]
-  | (typeof portalPages.kundordrar)["en"];
+type TodayCopy = (typeof portalPages.today)[Locale];
+type WarehouseCopy = (typeof portalPages.kundordrar)[Locale];
 
 function formatAge(hours: number, t: TodayCopy): string {
   if (hours < 1) return t.ageUnderHour;
@@ -202,7 +201,7 @@ function GroupCard({ group }: { group: TodayGroup }) {
             {group.items.map((item) => {
               const meta = [
                 item.detail,
-                codeLabel(group.key, item.code, t, warehouse, shared.dateLocale),
+                codeLabel(group.key, item.code, t, warehouse, localeTag(locale)),
                 item.amountOre === null
                   ? null
                   : group.key === "payoutsPending" ||

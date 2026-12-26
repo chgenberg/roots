@@ -1,7 +1,14 @@
 import type { MetadataRoute } from "next";
 import { HAIR_ANALYSIS_ENABLED } from "@/lib/feature-flags";
 import { GUIDE_SLUGS, guides } from "@/lib/guides";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import {
+  DEFAULT_LOCALE,
+  LOCALE_INFO,
+  localePath,
+  LOCALES,
+  resolveCanonicalSiteUrl,
+  type Locale,
+} from "@roots/contracts";
 import { connectedClubs } from "@/content/clubs";
 
 const BASE_URL = resolveCanonicalSiteUrl();
@@ -21,15 +28,21 @@ function guideEntries(): MetadataRoute.Sitemap {
   });
 }
 
-/** Duplicate marketing URLs under `/en` for the English locale. */
-function withEnVariants(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
+/** Varje sida en gång per språk, med hänvisning mellan språken. */
+function withLocaleVariants(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return entries.flatMap((entry) => {
     const path = entry.url.slice(BASE_URL.length) || "/";
-    if (path.startsWith("/en") || path === "/feed.xml") {
-      return [entry];
-    }
-    const enPath = path === "/" ? "/en" : `/en${path}`;
-    return [entry, { ...entry, url: `${BASE_URL}${enPath}` }];
+    if (path === "/feed.xml") return [entry];
+    const url = (locale: Locale) =>
+      path === "/" && locale === DEFAULT_LOCALE ? BASE_URL : `${BASE_URL}${localePath(path, locale)}`;
+    const languages = Object.fromEntries(
+      LOCALES.map((locale) => [LOCALE_INFO[locale].htmlLang, url(locale)])
+    );
+    return LOCALES.map((locale) => ({
+      ...entry,
+      url: url(locale),
+      alternates: { languages },
+    }));
   });
 }
 
@@ -78,5 +91,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // Säljarnas butiker listas aldrig: de ska inte gå att hitta via sökmotorer.
-  return withEnVariants([...staticEntries, ...guideEntries()]);
+  return withLocaleVariants([...staticEntries, ...guideEntries()]);
 }

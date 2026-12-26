@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { LocaleLink } from "@/components/locale-link";
 
 import { Suspense, useEffect, useState } from "react";
@@ -38,7 +37,7 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import type { AssociationDashboard as AssociationDashboardData, CustomerOrder } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
-import { formatKr, formatPercent, pluralSv } from "@/lib/format";
+import { formatKr, formatPercent, countOf } from "@/lib/format";
 import { formatKrExact } from "@/lib/team-view";
 import {
   currentCampaign,
@@ -54,6 +53,7 @@ import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { ForestHero, forestHeroActionClassName } from "@/components/forest-hero";
 import { AssociationCampaignEditDialog } from "@/components/association-campaign-edit-dialog";
 import { LOCKED_MARGIN_PERCENT } from "@roots/contracts";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -72,7 +72,7 @@ function AssociationDashboardInner() {
   const c = fundraisingPages.common[locale];
   const o = associationFinance.overview[locale];
   const phases = associationFinance.phases[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const router = useRouter();
   const params = useSearchParams();
   const [data, setData] = useState<AssociationDashboardData | null>(null);
@@ -311,7 +311,7 @@ function AssociationDashboardInner() {
       })
     : null;
   const formatGoal = (type: "AMOUNT" | "PACKAGES", value: number) =>
-    type === "PACKAGES" ? `${value.toLocaleString(dateLocale)} ${c.packages}` : formatKr(value * 100, locale);
+    type === "PACKAGES" ? countOf(value, c.packageSingular, c.packagePlural, locale) : formatKr(value * 100, locale);
 
   const daysLeft = activeCampaign?.daysLeft ?? null;
   const phase = activeCampaign?.phase ?? null;
@@ -607,10 +607,10 @@ function AssociationDashboardInner() {
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{team.name}</p>
+                        <p className="break-words text-sm font-medium">{team.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {pluralSv(team.memberCount, c.sellerSingular, c.sellerPlural)} ·{" "}
-                          {pluralSv(team.orderCount, c.orderSingular, c.orderPlural)}
+                          {countOf(team.memberCount, c.sellerSingular, c.sellerPlural, locale)} ·{" "}
+                          {countOf(team.orderCount, c.orderSingular, c.orderPlural, locale)}
                         </p>
                       </div>
                       <p className="text-sm font-semibold">

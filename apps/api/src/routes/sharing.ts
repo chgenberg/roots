@@ -11,6 +11,7 @@ import {
   localizeDemoCampaignFields,
   localizeDemoTeamName,
 } from "../lib/demo-i18n";
+import { communication } from "../i18n/texts/communication";
 
 const log = childLogger("sharing");
 
@@ -50,7 +51,7 @@ sharing.get("/invite-template/:teamId", async (c) => {
       campaignName: demoCampaign?.name || "",
       story: demoCampaign?.story || "",
       inviteToken: team.inviteToken,
-      leaderName: locale === "en" ? "Team leader" : "Lagansvarig",
+      leaderName: communication.invite[locale].leaderFallback,
       locale,
     });
 

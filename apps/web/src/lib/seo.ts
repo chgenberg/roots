@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LOCALE_INFO, LOCALES } from "@roots/contracts";
 import type { Locale } from "@/i18n/config";
 import { withLocale } from "@/i18n/paths";
 
@@ -75,7 +76,7 @@ export function pageMetadata({
           url: canonical,
           title,
           description,
-          locale: locale === "en" ? "en_GB" : "sv_SE",
+          locale: LOCALE_INFO[locale].og,
           images: [{ url: ogImage }],
           ...(publishedTime ? { publishedTime } : {}),
           ...(modifiedTime ? { modifiedTime } : {}),
@@ -86,7 +87,7 @@ export function pageMetadata({
           url: canonical,
           title,
           description,
-          locale: locale === "en" ? "en_GB" : "sv_SE",
+          locale: LOCALE_INFO[locale].og,
           images: [{ url: ogImage }],
         };
 
@@ -96,8 +97,9 @@ export function pageMetadata({
     alternates: {
       canonical,
       languages: {
-        sv: withLocale(path, "sv"),
-        en: withLocale(path, "en"),
+        ...Object.fromEntries(
+          LOCALES.map((l) => [LOCALE_INFO[l].htmlLang, withLocale(path, l)])
+        ),
         "x-default": withLocale(path, "sv"),
       },
     },

@@ -29,6 +29,7 @@ import { portalShared } from "@/i18n/dictionaries/portal-pages";
 import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 function getRoleMeta(
   role: string,
@@ -504,7 +505,7 @@ export default function InstallningarPage() {
               <p className="mt-1 text-warning-strong/80">
                 {tFill(t.scheduledBody, {
                   date: new Date(delStatus.scheduledDeletionAt).toLocaleDateString(
-                    shared.dateLocale,
+                    localeTag(locale),
                     { day: "numeric", month: "long", year: "numeric" }
                   ),
                 })}

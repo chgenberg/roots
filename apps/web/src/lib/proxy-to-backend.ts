@@ -7,7 +7,10 @@ import {
   describeChainShape,
   traceClientIp,
   type ClientIpTrace,
+  DEFAULT_LOCALE,
+  isLocale,
 } from "@roots/contracts";
+import { site } from "@/i18n/dictionaries/site";
 
 /**
  * Hur länge vi väntar på backend innan vi ger upp. Måste vara längre än de
@@ -221,17 +224,11 @@ export async function proxyRequestToBackend(
       `[proxy] ${req.method} ${backendPath} ${timedOut ? "timeout" : "misslyckades"}`,
       err
     );
-    const localeHeader = req.headers.get("x-roots-locale");
-    const en = localeHeader === "en";
+    const header = req.headers.get("x-roots-locale");
+    const t = site[isLocale(header) ? header : DEFAULT_LOCALE];
     return NextResponse.json(
       {
-        error: timedOut
-          ? en
-            ? "The server did not respond in time. Please try again."
-            : "Servern svarade inte i tid. Försök igen."
-          : en
-            ? "Could not reach the server. Please try again."
-            : "Kunde inte nå servern. Försök igen.",
+        error: timedOut ? t.backendTimeout : t.backendUnreachable,
       },
       { status: timedOut ? 504 : 502 }
     );

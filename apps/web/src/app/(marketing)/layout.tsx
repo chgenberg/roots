@@ -3,6 +3,7 @@ import { Footer } from "@/components/footer";
 import { RootsBackdrop } from "@/components/brand";
 import { ChatWidget } from "@/components/chat-widget";
 import { SearchDialog } from "@/components/search-dialog";
+import { getGuides } from "@/lib/guides";
 import { UtmCapture } from "@/components/utm-capture";
 import { LocaleProvider } from "@/i18n/locale-context";
 import { getRequestLocale } from "@/i18n/request-locale";
@@ -27,7 +28,9 @@ export default async function MarketingLayout({
         <Footer />
         <RootsBackdrop />
         <ChatWidget />
-        <SearchDialog />
+        <SearchDialog
+          guides={getGuides(locale).map(({ slug, title }) => ({ slug, title }))}
+        />
         <UtmCapture />
       </div>
     </LocaleProvider>

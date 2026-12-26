@@ -1,9 +1,9 @@
-import type { Locale } from "../config";
-import { hairAnalysis } from "./hair-analysis";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const marketingUi = {
+const marketingUiSource = {
   sv: {
-    hairAnalysis: hairAnalysis.sv,
     team: {
       badge: "Teamet",
       title: "8 personer. Ett mål.",
@@ -30,25 +30,25 @@ export const marketingUi = {
         quick: "Snabblänkar",
       },
       items: [
-        { label: "Hem", href: "/", category: "pages" },
-        { label: "Produkter", href: "/produkter", category: "pages" },
-        { label: "Guider", href: "/guider", category: "pages" },
-        { label: "Så fungerar det", href: "/sa-fungerar-det", category: "pages" },
-        { label: "Räkna på intäkten", href: "/sa-fungerar-det#rakna", category: "pages" },
-        { label: "Hjälp", href: "/hjalp", category: "pages" },
-        { label: "Om oss", href: "/om-oss", category: "pages" },
-        { label: "Kontakt", href: "/kontakt", category: "pages" },
-        { label: "Håranalys", href: "/haranalys", category: "pages", hair: true },
-        { label: "Integritetspolicy", href: "/integritet", category: "pages" },
-        { label: "Köpvillkor", href: "/villkor", category: "pages" },
-        { label: "Roots Schampoo", href: "/produkter/shampoo", category: "products" },
-        { label: "Roots Conditioner", href: "/produkter/conditioner", category: "products" },
-        { label: "Roots Body Wash", href: "/produkter/body-wash", category: "products" },
-        { label: "Roots Basicpaket", href: "/produkter/paket-basic", category: "products" },
-        { label: "Roots Premiumpaket", href: "/produkter/paket", category: "products" },
-        { label: "Roots Exclusivepaket", href: "/produkter/paket-exclusive", category: "products" },
-        { label: "Logga in", href: "/login", category: "quick", neutral: true },
-        { label: "Starta håranalys", href: "/haranalys", category: "quick", hair: true },
+        { label: "Hem", href: "/", group: "pages" },
+        { label: "Produkter", href: "/produkter", group: "pages" },
+        { label: "Guider", href: "/guider", group: "pages" },
+        { label: "Så fungerar det", href: "/sa-fungerar-det", group: "pages" },
+        { label: "Räkna på intäkten", href: "/sa-fungerar-det#rakna", group: "pages" },
+        { label: "Hjälp", href: "/hjalp", group: "pages" },
+        { label: "Om oss", href: "/om-oss", group: "pages" },
+        { label: "Kontakt", href: "/kontakt", group: "pages" },
+        { label: "Håranalys", href: "/haranalys", group: "pages", hair: true },
+        { label: "Integritetspolicy", href: "/integritet", group: "pages" },
+        { label: "Köpvillkor", href: "/villkor", group: "pages" },
+        { label: "Roots Schampoo", href: "/produkter/shampoo", group: "products" },
+        { label: "Roots Conditioner", href: "/produkter/conditioner", group: "products" },
+        { label: "Roots Body Wash", href: "/produkter/body-wash", group: "products" },
+        { label: "Roots Basicpaket", href: "/produkter/paket-basic", group: "products" },
+        { label: "Roots Premiumpaket", href: "/produkter/paket", group: "products" },
+        { label: "Roots Exclusivepaket", href: "/produkter/paket-exclusive", group: "products" },
+        { label: "Logga in", href: "/login", group: "quick", neutral: true },
+        { label: "Starta håranalys", href: "/haranalys", group: "quick", hair: true },
       ],
     },
     chat: {
@@ -116,7 +116,6 @@ export const marketingUi = {
     },
   },
   en: {
-    hairAnalysis: hairAnalysis.en,
     team: {
       badge: "The team",
       title: "8 people. One goal.",
@@ -143,25 +142,25 @@ export const marketingUi = {
         quick: "Quick links",
       },
       items: [
-        { label: "Home", href: "/", category: "pages" },
-        { label: "Products", href: "/produkter", category: "pages" },
-        { label: "Guides", href: "/guider", category: "pages" },
-        { label: "How it works", href: "/sa-fungerar-det", category: "pages" },
-        { label: "Calculate your earnings", href: "/sa-fungerar-det#rakna", category: "pages" },
-        { label: "Help", href: "/hjalp", category: "pages" },
-        { label: "About us", href: "/om-oss", category: "pages" },
-        { label: "Contact", href: "/kontakt", category: "pages" },
-        { label: "Hair analysis", href: "/haranalys", category: "pages", hair: true },
-        { label: "Privacy policy", href: "/integritet", category: "pages" },
-        { label: "Terms of sale", href: "/villkor", category: "pages" },
-        { label: "Roots Schampoo", href: "/produkter/shampoo", category: "products" },
-        { label: "Roots Conditioner", href: "/produkter/conditioner", category: "products" },
-        { label: "Roots Body Wash", href: "/produkter/body-wash", category: "products" },
-        { label: "Roots Basic pack", href: "/produkter/paket-basic", category: "products" },
-        { label: "Roots Premium pack", href: "/produkter/paket", category: "products" },
-        { label: "Roots Exclusive pack", href: "/produkter/paket-exclusive", category: "products" },
-        { label: "Log in", href: "/login", category: "quick", neutral: true },
-        { label: "Start hair analysis", href: "/haranalys", category: "quick", hair: true },
+        { label: "Home", href: "/", group: "pages" },
+        { label: "Products", href: "/produkter", group: "pages" },
+        { label: "Guides", href: "/guider", group: "pages" },
+        { label: "How it works", href: "/sa-fungerar-det", group: "pages" },
+        { label: "Calculate your earnings", href: "/sa-fungerar-det#rakna", group: "pages" },
+        { label: "Help", href: "/hjalp", group: "pages" },
+        { label: "About us", href: "/om-oss", group: "pages" },
+        { label: "Contact", href: "/kontakt", group: "pages" },
+        { label: "Hair analysis", href: "/haranalys", group: "pages", hair: true },
+        { label: "Privacy policy", href: "/integritet", group: "pages" },
+        { label: "Terms of sale", href: "/villkor", group: "pages" },
+        { label: "Roots Schampoo", href: "/produkter/shampoo", group: "products" },
+        { label: "Roots Conditioner", href: "/produkter/conditioner", group: "products" },
+        { label: "Roots Body Wash", href: "/produkter/body-wash", group: "products" },
+        { label: "Roots Basic pack", href: "/produkter/paket-basic", group: "products" },
+        { label: "Roots Premium pack", href: "/produkter/paket", group: "products" },
+        { label: "Roots Exclusive pack", href: "/produkter/paket-exclusive", group: "products" },
+        { label: "Log in", href: "/login", group: "quick", neutral: true },
+        { label: "Start hair analysis", href: "/haranalys", group: "quick", hair: true },
       ],
     },
     chat: {
@@ -228,4 +227,6 @@ export const marketingUi = {
       addGoal: "Add a fundraising goal (optional)",
     },
   },
-} as const satisfies Record<Locale, unknown>;
+} as const satisfies Record<SourceLocale, unknown>;
+export type MarketingUiTexts = Texts<typeof marketingUiSource>;
+export const marketingUi = withTranslations("marketingUi", marketingUiSource);

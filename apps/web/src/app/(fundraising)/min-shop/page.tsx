@@ -4,7 +4,6 @@ import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
 import { milestoneLabel, milestoneRemaining } from "@/i18n/milestones";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 import { LocaleLink } from "@/components/locale-link";
 
@@ -44,7 +43,8 @@ import { rootsFetch } from "@/lib/api";
 import { formatKr, formatKrValue, formatPercent } from "@/lib/format";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { getPublicSiteUrl } from "@/lib/site-url";
-import { LOCKED_MARGIN_PERCENT, publicSellerName } from "@roots/contracts";
+import { LOCKED_MARGIN_PERCENT, publicSellerName, formatSek } from "@roots/contracts";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -52,7 +52,7 @@ export default function SellerDashboard() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.myShop[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [data, setData] = useState<SellerDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -361,9 +361,7 @@ export default function SellerDashboard() {
                   <p className="text-sm font-medium">{t.yourGoal}</p>
                   <p className="text-sm tabular-nums text-muted-foreground">
                     {formatKr(totalSales, locale)} /{" "}
-                    {locale === "en"
-                      ? `SEK ${goal.toLocaleString(dateLocale)}`
-                      : `${goal.toLocaleString(dateLocale)} kr`}
+                    {formatSek(goal, locale)}
                     <span className="ml-2 font-semibold text-foreground">{formatPercent(progress, locale)}</span>
                   </p>
                 </div>

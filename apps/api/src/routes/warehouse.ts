@@ -29,7 +29,9 @@ import { childLogger } from "../lib/logger";
 import { auditLog, requestContext } from "../lib/audit";
 import { acquireLock, releaseLock } from "../lib/redis-lock";
 import { localizeDemoCampaignName } from "../lib/demo-i18n";
+import { slugify } from "../lib/slug";
 import { resolveUiLocale, uiError } from "../lib/ui-locale";
+import { warehouse } from "../i18n/texts/warehouse";
 import { fulfillmentPatch, fulfillmentRefusal } from "../lib/fulfillment";
 import {
   isReconciled,
@@ -528,7 +530,7 @@ warehouseAdmin.get("/batches/:id/picklist", async (c) => {
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
       batch.createdAt
     );
-    const filename = `Roots_${locale === "en" ? "picking-list" : "plocklista"}_${batch.number}_${day}.${format}`;
+    const filename = `Roots_${slugify(warehouse.picklist[locale].sheet)}_${batch.number}_${day}.${format}`;
     c.header("Content-Disposition", `attachment; filename="${filename}"`);
     c.header("Cache-Control", "no-store");
     if (format === "csv") {

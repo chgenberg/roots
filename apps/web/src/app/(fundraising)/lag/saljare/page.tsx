@@ -3,7 +3,6 @@
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { tFill } from "@/i18n/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { absoluteLocaleUrl } from "@/i18n/paths";
 
 import { useEffect, useState } from "react";
@@ -38,8 +37,9 @@ import { parseGoalKr } from "@/lib/team-view";
 import type { TeamDashboard, Seller } from "@/types/fundraising";
 import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
-import { formatKr, pluralSv } from "@/lib/format";
+import { formatKr, countOf } from "@/lib/format";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -65,7 +65,7 @@ export default function TeamSellersPage() {
   const { locale } = useLocale();
   const t = fundraisingPages.teamSellers[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [data, setData] = useState<TeamDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -269,7 +269,7 @@ export default function TeamSellersPage() {
         <div>
           <h1 className="text-2xl font-bold">{t.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {tFill(t.sellersInTeam, { sellers: pluralSv(sellers.length, c.sellerSingular, c.sellerPlural), team: data.team?.name ?? "" })}
+            {tFill(t.sellersInTeam, { sellers: countOf(sellers.length, c.sellerSingular, c.sellerPlural, locale), team: data.team?.name ?? "" })}
           </p>
         </div>
       </div>
@@ -367,7 +367,7 @@ export default function TeamSellersPage() {
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium truncate">
+                        <p className="min-w-0 break-words text-sm font-medium">
                           {seller.displayName}
                         </p>
                         <GradeBadge grade={seller.grade} size="sm" />
@@ -376,7 +376,7 @@ export default function TeamSellersPage() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {pluralSv(seller.orderCount, c.orderSingular, c.orderPlural)}
+                        {countOf(seller.orderCount, c.orderSingular, c.orderPlural, locale)}
                       </p>
                     </div>
                     <p className="text-sm font-semibold shrink-0">
@@ -568,7 +568,7 @@ export default function TeamSellersPage() {
                   <div className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium truncate">
+                        <p className="min-w-0 break-words text-sm font-medium">
                           {seller.displayName}
                         </p>
                         {guardianPending(seller) && (

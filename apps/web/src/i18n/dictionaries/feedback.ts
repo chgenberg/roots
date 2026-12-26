@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 /** Adminens feedbacksida, kontaktmeddelandena och granskarens chatt. */
 const sv = {
@@ -28,7 +30,7 @@ const sv = {
   hideHandled: "Dölj hanterade",
   showHandled: "Visa hanterade ({n})",
   contactEmpty: "Nya meddelanden från /kontakt hamnar här.",
-  writtenInEnglish: "engelska",
+  replyPrefix: "Sv",
   reply: "Svara",
   undoHandled: "Ångra hanterad",
   markHandled: "Markera som hanterad",
@@ -53,7 +55,7 @@ const sv = {
   logOut: "Logga ut",
 };
 
-export const feedback: Record<Locale, typeof sv> = {
+const feedbackSource: Record<SourceLocale, typeof sv> = {
   sv,
   en: {
     eyebrow: "Admin",
@@ -82,7 +84,7 @@ export const feedback: Record<Locale, typeof sv> = {
     hideHandled: "Hide handled",
     showHandled: "Show handled ({n})",
     contactEmpty: "New messages from /kontakt appear here.",
-    writtenInEnglish: "English",
+    replyPrefix: "Re",
     reply: "Reply",
     undoHandled: "Mark as not handled",
     markHandled: "Mark as handled",
@@ -107,3 +109,5 @@ export const feedback: Record<Locale, typeof sv> = {
     logOut: "Sign out",
   },
 };
+export type FeedbackTexts = Texts<typeof feedbackSource>;
+export const feedback = withTranslations("feedback", feedbackSource);

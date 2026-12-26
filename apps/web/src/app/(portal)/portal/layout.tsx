@@ -1,5 +1,7 @@
 import { LocaleProvider } from "@/i18n/locale-context";
 import { getRequestLocale } from "@/i18n/request-locale";
+import { textPackSrc } from "@/i18n/text-pack";
+import { TextPackGate } from "@/components/text-pack-gate";
 import { PortalShell } from "./portal-shell";
 
 export default async function PortalLayout({
@@ -11,7 +13,9 @@ export default async function PortalLayout({
 
   return (
     <LocaleProvider key={locale} locale={locale}>
-      <PortalShell>{children}</PortalShell>
+      <TextPackGate src={textPackSrc(locale, "inloggad")}>
+        <PortalShell>{children}</PortalShell>
+      </TextPackGate>
     </LocaleProvider>
   );
 }

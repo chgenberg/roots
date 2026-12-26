@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 const sv = {
   eyebrow: "Admin",
@@ -62,7 +64,7 @@ const sv = {
   } as Record<string, string>,
 };
 
-export const traffic: Record<Locale, typeof sv> = {
+const trafficSource: Record<SourceLocale, typeof sv> = {
   sv,
   en: {
     eyebrow: "Admin",
@@ -126,3 +128,5 @@ export const traffic: Record<Locale, typeof sv> = {
     },
   },
 };
+export type TrafficTexts = Texts<typeof trafficSource>;
+export const traffic = withTranslations("traffic", trafficSource);

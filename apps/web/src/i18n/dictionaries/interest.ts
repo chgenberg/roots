@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const interest = {
+const interestSource = {
   sv: {
     metaTitle: "Intresseanmälan",
     metaDescription:
@@ -107,4 +109,6 @@ export const interest = {
     doneCalc: "Calculate your earnings",
     doneHow: "How it works",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type InterestTexts = Texts<typeof interestSource>;
+export const interest = withTranslations("interest", interestSource);

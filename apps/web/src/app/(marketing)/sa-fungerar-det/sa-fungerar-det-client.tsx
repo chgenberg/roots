@@ -16,6 +16,7 @@ import { useLocale } from "@/i18n/locale-context";
 import type { Locale } from "@/i18n/config";
 import { pages } from "@/i18n/dictionaries/pages";
 import { ArrowRight, CheckCircle2, Sparkles, Play } from "lucide-react";
+import { DEFAULT_LOCALE } from "@roots/contracts";
 
 type SaCopy = (typeof pages.saFungerarDet)[Locale];
 type DemoStep = SaCopy["steps"][number];
@@ -74,7 +75,7 @@ function DemoFilms({
   const media = STEP_MEDIA[step.id] ?? STEP_MEDIA.forening;
 
   useEffect(() => {
-    if (locale === "en") return;
+    if (locale !== DEFAULT_LOCALE) return;
     const v = videoRef.current;
     if (!v) return;
     v.currentTime = 0;
@@ -86,7 +87,8 @@ function DemoFilms({
   return (
     <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
       <div className="order-2 lg:order-1">
-        {locale === "en" ? (
+        {/* Filmerna visar portalen på svenska. */}
+        {locale !== DEFAULT_LOCALE ? (
           <PhonePlaceholder title={step.title} eyebrow={step.eyebrow} />
         ) : (
           <div className="relative mx-auto w-full max-w-[320px]">

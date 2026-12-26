@@ -2,7 +2,6 @@
 
 import { useLocale } from "@/i18n/locale-context";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { tFill } from "@/i18n/format";
 import { LocaleLink } from "@/components/locale-link";
 import { formatKr } from "@/lib/format";
@@ -46,12 +45,14 @@ import { downloadCustomerOrdersCsv } from "@/lib/orders-csv";
 import { OrderAmount } from "@/components/order-amount";
 import { ShowMore } from "@/components/show-more";
 import { PAGE_SIZE, stockholmDay } from "@/lib/team-view";
+import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
 type SellerOrder = SellerDashboardData["orders"][number];
 
-function formatSek(ore: number, locale: "sv" | "en"): string {
+function formatSek(ore: number, locale: Locale): string {
   return formatKr(ore, locale);
 }
 
@@ -71,7 +72,7 @@ export default function SellerOrdersPage() {
   const { locale, href } = useLocale();
   const t = fundraisingPages.myShopOrders[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const [data, setData] = useState<SellerDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -311,7 +312,7 @@ export default function SellerOrdersPage() {
                     })}
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
+                      <p className="break-words text-sm font-medium">
                         {o.customerName || c.unknownCustomer}
                       </p>
                       <p className="text-xs text-muted-foreground">

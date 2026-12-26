@@ -1,11 +1,10 @@
-import type { Locale } from "./config";
-import { defaultLocale } from "./config";
+import { localeFromPath } from "@roots/contracts";
+import { defaultLocale, type Locale } from "./config";
 
 /** Read active UI locale from the browser URL (`/en/...` → en). */
 export function getBrowserLocale(): Locale {
   if (typeof window === "undefined") return defaultLocale;
-  const path = window.location.pathname || "/";
-  return path === "/en" || path.startsWith("/en/") ? "en" : defaultLocale;
+  return localeFromPath(window.location.pathname || "/");
 }
 
 /**

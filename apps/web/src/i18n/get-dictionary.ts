@@ -45,9 +45,8 @@ export function getFundraisingDict(locale: Locale) {
 export function getFundraisingPage<K extends keyof typeof fundraisingPages>(
   key: K,
   locale: Locale
-): (typeof fundraisingPages)[K]["sv"] | (typeof fundraisingPages)[K]["en"] {
-  const block = fundraisingPages[key];
-  return locale === "en" ? block.en : block.sv;
+): (typeof fundraisingPages)[K][Locale] {
+  return fundraisingPages[key][locale] as (typeof fundraisingPages)[K][Locale];
 }
 
 export function getChrome(locale: Locale) {
@@ -61,17 +60,15 @@ export function getHome(locale: Locale) {
 export function getAuth<K extends keyof typeof auth>(
   key: K,
   locale: Locale
-): (typeof auth)[K]["sv"] | (typeof auth)[K]["en"] {
-  const block = auth[key];
-  return locale === "en" ? block.en : block.sv;
+): (typeof auth)[K][Locale] {
+  return auth[key][locale] as (typeof auth)[K][Locale];
 }
 
 export function getShop<K extends keyof typeof shop>(
   key: K,
   locale: Locale
-): (typeof shop)[K]["sv"] | (typeof shop)[K]["en"] {
-  const block = shop[key];
-  return locale === "en" ? block.en : block.sv;
+): (typeof shop)[K][Locale] {
+  return shop[key][locale] as (typeof shop)[K][Locale];
 }
 
 export function getPreview(locale: Locale) {
@@ -90,9 +87,8 @@ export function getPages() {
 export function getPage<K extends keyof typeof pages>(
   key: K,
   locale: Locale
-): (typeof pages)[K]["sv"] | (typeof pages)[K]["en"] {
-  const block = pages[key];
-  return locale === "en" ? block.en : block.sv;
+): (typeof pages)[K][Locale] {
+  return pages[key][locale] as (typeof pages)[K][Locale];
 }
 
 export type ProductSlug = keyof typeof products;

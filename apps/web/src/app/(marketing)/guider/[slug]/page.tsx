@@ -20,6 +20,7 @@ import { getPage } from "@/i18n/get-dictionary";
 import { withLocale } from "@/i18n/paths";
 import { getRequestLocale } from "@/i18n/request-locale";
 import { pageMetadata } from "@/lib/seo";
+import { localeTag } from "@/i18n/config";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -71,7 +72,7 @@ export default async function GuideArticlePage({ params }: PageProps) {
     .map((s) => getGuide(s, locale))
     .filter((g): g is NonNullable<typeof g> => Boolean(g));
 
-  const dateLocale = locale === "en" ? "en-GB" : "sv-SE";
+  const dateLocale = localeTag(locale);
   const updatedLabel = new Date(guide.updatedAt).toLocaleDateString(dateLocale, {
     year: "numeric",
     month: "long",

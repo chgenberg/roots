@@ -1,13 +1,14 @@
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { resolveCanonicalSiteUrl, localePath } from "@roots/contracts";
 import { db } from "@roots/db";
 import { campaigns, organizations, teamInvites, teams, users } from "@roots/db/schema";
 import { getEmailSender, isRealEmailSend } from "./email";
-import { associationApprovedEmail, withLocalePath } from "./email/templates";
+import { associationApprovedEmail } from "./email/templates";
 import { childLogger } from "./logger";
 import { mailLocale } from "./mail-locale";
 import { pauseBetweenSends, sendTeamLeaderInvite } from "./team-invite-email";
 import { releaseDeferredGuardianApprovals } from "./guardian-approval";
+import { emails } from "../i18n/texts/emails";
 
 const log = childLogger("org-onboarding");
 
@@ -189,8 +190,8 @@ export async function onOrgApproved(
         to: admin.email,
         ...associationApprovedEmail({
           contactName: admin.contactName,
-          orgName: org?.name ?? (locale === "en" ? "Your club" : "föreningen"),
-          dashboardUrl: `${resolveCanonicalSiteUrl()}${withLocalePath("/forening", locale)}`,
+          orgName: org?.name ?? emails.fallback[locale].approvedClub,
+          dashboardUrl: `${resolveCanonicalSiteUrl()}${localePath("/forening", locale)}`,
           invitesSent: effects.invitesSent,
           campaignActivated: effects.campaignsActivated > 0,
           teamCount: Number(teamRow?.n ?? 0),

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { reportWebError } from "@/lib/report-error";
 import { errors } from "@/i18n/dictionaries/errors";
 import { useLocale } from "@/i18n/locale-context";
+import { withLocale } from "@/i18n/paths";
 
 export default function ErrorBoundary({
   error,
@@ -37,7 +38,7 @@ export default function ErrorBoundary({
           {t.retry}
         </button>
         <a
-          href={locale === "en" ? "/en" : "/"}
+          href={withLocale("/", locale)}
           className="inline-flex items-center rounded-full border border-border px-6 py-2.5 text-sm font-medium transition-colors duration-150 hover:bg-brand-50"
         >
           {t.home}

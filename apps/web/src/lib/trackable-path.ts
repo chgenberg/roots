@@ -1,3 +1,5 @@
+import { stripLocalePrefix } from "@/i18n/paths";
+
 /**
  * Vilka sidor som får räknas i statistik — både GA4 och vår egen anonyma
  * besöksstatistik. Bara publika sidor utan personuppgifter i adressen:
@@ -29,7 +31,7 @@ const ANY_SHOP_PATH = /^\/shop(\/|$)/;
 const SAFE_QUERY_KEY = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid|lang)$/;
 
 export function stripLocale(pathname: string): string {
-  return pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+  return stripLocalePrefix(pathname);
 }
 
 export function isTrackable(pathname: string, search: string): boolean {

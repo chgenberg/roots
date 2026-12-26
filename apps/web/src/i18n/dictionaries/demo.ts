@@ -1,4 +1,6 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { Locale, SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
 type DemoCopy = {
   metaTitle: string;
@@ -71,7 +73,7 @@ type DemoCopy = {
   ogCalcBody: string;
 };
 
-export const demo: Record<Locale, DemoCopy> = {
+const demoSource: Record<SourceLocale, DemoCopy> = {
   sv: {
     metaTitle: "Prova själv: er demo-shop på 10 sekunder",
     metaDescription:
@@ -211,15 +213,36 @@ export const demo: Record<Locale, DemoCopy> = {
     ogCalcBody: "with Roots. 35% of every purchase goes to the club.",
   },
 };
+export type DemoTexts = Texts<typeof demoSource>;
+export const demo = withTranslations("demo", demoSource);
 
-/** Genitiv: "Kullaviks IF" → "Kullaviks IF:s", "Brunflo IK" → "Brunflo IK:s", "Roots" → "Roots". */
+/** Förkortningar (IF, IK, BK) och lagnamn med siffra (P14, 7B) böjs på eget sätt. */
+const ENDS_WITH_ABBREVIATION = /(^|\s)([A-ZÅÄÖÆØ]{2,4}|[A-ZÅÄÖÆØa-zåäöæø]*\d+[A-ZÅÄÖÆØa-zåäöæø]?)$/;
+
+const GENITIVE: Record<Locale, (name: string) => string> = {
+  // "Kullaviks IF:s", "Brunflo IK:s", "Roots"
+  sv: (name) => {
+    if (/[sxz]$/i.test(name)) return name;
+    return ENDS_WITH_ABBREVIATION.test(name) ? `${name}:s` : `${name}s`;
+  },
+  en: (name) => (/s$/i.test(name) ? `${name}'` : `${name}'s`),
+  // "Kullaviks IF's", "Roots'"
+  da: (name) => {
+    if (/[sxz]$/i.test(name)) return `${name}'`;
+    return ENDS_WITH_ABBREVIATION.test(name) ? `${name}'s` : `${name}s`;
+  },
+  // "Kullaviks IFs", "Roots'"
+  no: (name) => (/[sxz]$/i.test(name) ? `${name}'` : `${name}s`),
+  // Utländska namn: "Kullaviks IF:n", "Umeå Ridklubbin", "Tallmoran"
+  fi: (name) => {
+    if (ENDS_WITH_ABBREVIATION.test(name)) return `${name}:n`;
+    return /[aeiouyåäö]$/i.test(name) ? `${name}n` : `${name}in`;
+  },
+};
+
+/** Föreningens namn i genitiv på sidans språk. */
 export function clubGenitive(club: string, locale: Locale): string {
-  const name = club.trim();
-  if (locale === "en") return /s$/i.test(name) ? `${name}'` : `${name}'s`;
-  if (/[sxz]$/i.test(name)) return name;
-  // Förkortningar (IF, IK, RF, BK …) får kolon i svensk genitiv.
-  if (/(^|\s)[A-ZÅÄÖ]{2,4}$/.test(name)) return `${name}:s`;
-  return `${name}s`;
+  return GENITIVE[locale](club.trim());
 }
 
 export const DEMO_GOALS_KR = [10_000, 25_000, 50_000, 100_000] as const;

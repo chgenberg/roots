@@ -9,6 +9,8 @@ import {
   bundlePartsPrice,
   isBundleSlug,
 } from "@roots/contracts";
+import type { Locale } from "@/i18n/config";
+import { ui } from "@/i18n/dictionaries/ui";
 
 export { BUNDLE_SKU, BUNDLE_SLUG, bundlePartsPrice, isBundleSlug };
 
@@ -88,29 +90,21 @@ export type ApiProductRow = {
   priceOre: number;
 };
 
-function typeFromSlug(slug: string, locale: "sv" | "en" = "sv"): string {
-  if (locale === "en") {
-    if (slug === BASIC_BUNDLE_SLUG) return "Pack — shampoo and conditioner";
-    if (slug === EXCLUSIVE_BUNDLE_SLUG) return "Pack — four bottles";
-    if (isBundleSlug(slug)) return "Pack — all three";
-    if (slug.includes("shampoo")) return "Shampoo";
-    if (slug.includes("conditioner")) return "Conditioner";
-    if (slug.includes("body")) return "Body Wash";
-    return "Product";
-  }
-  if (slug === BASIC_BUNDLE_SLUG) return "Paket — schampo och balsam";
-  if (slug === EXCLUSIVE_BUNDLE_SLUG) return "Paket — fyra flaskor";
-  if (isBundleSlug(slug)) return "Paket — alla tre";
-  if (slug.includes("shampoo")) return "Schampo";
-  if (slug.includes("conditioner")) return "Balsam";
-  if (slug.includes("body")) return "Body Wash";
-  return "Produkt";
+function typeFromSlug(slug: string, locale: Locale = "sv"): string {
+  const t = ui[locale].productType;
+  if (slug === BASIC_BUNDLE_SLUG) return t.basic;
+  if (slug === EXCLUSIVE_BUNDLE_SLUG) return t.exclusive;
+  if (isBundleSlug(slug)) return t.bundle;
+  if (slug.includes("shampoo")) return t.shampoo;
+  if (slug.includes("conditioner")) return t.conditioner;
+  if (slug.includes("body")) return t.bodyWash;
+  return t.other;
 }
 
 /** Normaliserar en DB/API-produkt till vad portalens produktkort vill ha. */
 export function toPortalProductCard(
   p: ApiProductRow,
-  locale: "sv" | "en" = "sv",
+  locale: Locale = "sv",
   overlay?: { name?: string; desc?: string }
 ): PortalProductCard {
   return {

@@ -15,6 +15,7 @@ import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { LocaleLink } from "@/components/locale-link";
 import { useLocale } from "@/i18n/locale-context";
+import { formatPercent } from "@/lib/format";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
@@ -277,7 +278,7 @@ function KomIgangInner() {
                 total: status.totalSteps,
               })}
             </span>
-            <span className="text-muted-foreground">{progress}%</span>
+            <span className="text-muted-foreground">{formatPercent(progress, locale)}</span>
           </div>
           <div
             className="h-2 overflow-hidden rounded-full bg-brand-100"

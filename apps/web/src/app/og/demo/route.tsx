@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { DEFAULT_LOCALE, isLocale } from "@roots/contracts";
 import { clubGenitive, demo } from "@/i18n/dictionaries/demo";
 import { tFill } from "@/i18n/format";
 import { accentTokens } from "@/lib/club-brand/colour";
@@ -27,7 +28,8 @@ function initials(name: string): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const locale = url.searchParams.get("locale") === "en" ? "en" : "sv";
+  const lang = url.searchParams.get("locale");
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const t = demo[locale];
   const club = ogParam(url, "forening", 60) || t.previewFallbackClub;
   const team = ogParam(url, "lag", 40);

@@ -27,6 +27,8 @@ import { rootsFetch } from "@/lib/api";
 import { LocaleLink } from "@/components/locale-link";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { useLocale } from "@/i18n/locale-context";
+import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 const STORAGE_KEY = "roots.notifications.lastReadAt";
@@ -54,7 +56,7 @@ function writeLastReadAt(): void {
   window.localStorage.setItem(STORAGE_KEY, new Date().toISOString());
 }
 
-function relativeTime(iso: string, locale: "sv" | "en"): string {
+function relativeTime(iso: string, locale: Locale): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return "";
   const seconds = Math.floor((Date.now() - then) / 1000);
@@ -65,7 +67,7 @@ function relativeTime(iso: string, locale: "sv" | "en"): string {
   if (hours < 24) return `${hours} h`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} d`;
-  return new Date(iso).toLocaleDateString(appCommon[locale].dateLocale, {
+  return new Date(iso).toLocaleDateString(localeTag(locale), {
     month: "short",
     day: "numeric",
   });

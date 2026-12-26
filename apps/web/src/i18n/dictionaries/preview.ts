@@ -1,6 +1,8 @@
-import type { Locale } from "../config";
+import type { Texts } from "@roots/contracts";
+import type { SourceLocale } from "../config";
+import { withTranslations } from "../translations";
 
-export const preview = {
+const previewSource = {
   sv: {
     havePassword: "Jag har ett lösenord",
     passwordLabel: "Lösenord för förhandsvisning",
@@ -17,4 +19,6 @@ export const preview = {
     errorWrongPassword: "Incorrect password.",
     errorConnect: "Could not connect. Please try again.",
   },
-} as const satisfies Record<Locale, Record<string, string>>;
+} as const satisfies Record<SourceLocale, Record<string, string>>;
+export type PreviewTexts = Texts<typeof previewSource>;
+export const preview = withTranslations("preview", previewSource);

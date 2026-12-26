@@ -14,9 +14,8 @@ import { scrubPiiText } from "../lib/ai/pii";
 import {
   checkMedicalClaims,
   createClaimsStreamFilter,
-  CLAIMS_BLOCKED_REPLY,
-  CLAIMS_BLOCKED_REPLY_EN,
 } from "../lib/ai/claims-guard";
+import { claimsBlocked, portalChatTexts } from "../i18n/texts/chat";
 import { childLogger } from "../lib/logger";
 import { flags } from "../lib/flags";
 import { resolveUiLocale, type UiLocale } from "../lib/ui-locale";
@@ -26,49 +25,8 @@ const log = childLogger("ai-chat");
 
 export const aiChat = new Hono();
 
-const COPY = {
-  sv: {
-    fallbacks: [
-      "Just nu är agenten inte tillgänglig. Kontakta oss på hej@roots.nu så hjälper vi dig.",
-      "Agenten är tillfälligt nedstängd. Du hittar vanliga frågor på vår hemsida, eller maila hej@roots.nu.",
-    ],
-    disclaimer: "Svar från agenten — verifiera viktig information",
-    notLoggedIn: "Inte inloggad.",
-    sessionError: "Sessionsfel.",
-    sessionExpired: "Sessionen har gått ut.",
-    notAllowed: "Den här chatten är bara för portalen.",
-    rateLimited:
-      "Du har skickat för många meddelanden. Försök igen om en stund.",
-    dailyCap:
-      "Agenten har nått dagens kapacitetstak. Försök igen efter midnatt.",
-    invalidMessage: "Ogiltigt meddelande.",
-    messageMissingOrTooLong: "Meddelandet saknas eller är för långt.",
-    streamUnavailable: "Agenten tillfälligt otillgänglig.",
-    claimsBlocked: CLAIMS_BLOCKED_REPLY,
-  },
-  en: {
-    fallbacks: [
-      "The agent is unavailable right now. Contact us at hej@roots.nu and we will help you.",
-      "The agent is temporarily offline. You can find common questions on our website, or email hej@roots.nu.",
-    ],
-    disclaimer: "Reply from the agent — please verify important information",
-    notLoggedIn: "Not signed in.",
-    sessionError: "Session error.",
-    sessionExpired: "Your session has expired.",
-    notAllowed: "This chat is only available in the portal.",
-    rateLimited:
-      "You have sent too many messages. Please try again in a moment.",
-    dailyCap:
-      "The agent has reached today's capacity. Please try again after midnight.",
-    invalidMessage: "Invalid message.",
-    messageMissingOrTooLong: "The message is missing or too long.",
-    streamUnavailable: "The agent is temporarily unavailable.",
-    claimsBlocked: CLAIMS_BLOCKED_REPLY_EN,
-  },
-} as const;
-
 function chatCopy(locale: UiLocale) {
-  return COPY[locale];
+  return { ...portalChatTexts[locale], claimsBlocked: claimsBlocked[locale].reply };
 }
 
 function isPortalRole(role: string): role is PortalRole {
@@ -117,7 +75,7 @@ function sanitizeHistory(
 }
 
 function pickFallback(locale: UiLocale): string {
-  const fallbacks = COPY[locale].fallbacks;
+  const fallbacks = portalChatTexts[locale].fallbacks;
   return fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 

@@ -16,6 +16,9 @@ import { isReviewerEmail } from "@roots/contracts";
 import { users } from "@roots/db/schema";
 import { childLogger } from "../lib/logger";
 import { resolveUiLocale } from "../lib/ui-locale";
+import { LOCALE_INFO, type Locale } from "@roots/contracts";
+import { reviewerTexts } from "../i18n/texts/portal";
+import { fromSwedish } from "../i18n/translations";
 
 const log = childLogger("reviewer");
 const MAX_TEXT = 8000;
@@ -39,17 +42,11 @@ function titleFrom(text: string): string {
   return clean.length > 48 ? `${clean.slice(0, 47)}…` : clean;
 }
 
-/** Modellens fasta reservsvar är svenska; här står de på engelska för det engelska gränssnittet. */
-const FALLBACK_REPLIES_EN: Record<string, string> = {
-  "Jag har antecknat det. Om det stämmer kan du klicka på Skicka — eller skriv mer om något saknas.":
-    "I have noted that. If it is correct you can click Send — or write more if something is missing.",
-  "Kan du förtydliga lite mer — vilken sida gäller det, och vad ska hända istället?":
-    "Could you clarify a little — which page is it about, and what should happen instead?",
-};
-
 /** Bara till chattsvaret. Sparas inte och följer inte med till prompten på svenska. */
-const ANSWER_IN_ENGLISH =
-  "[The reviewer uses the English interface. Write the reply field in English.]";
+const answerIn = (locale: Locale) => {
+  const language = LOCALE_INFO[locale].englishName;
+  return `[The reviewer uses the ${language} interface. Write the reply field in ${language}.]`;
+};
 
 function serializeThread(thread: {
   id: string;
@@ -162,21 +159,20 @@ reviewer.post("/turn", async (c) => {
     .where(eq(reviewerMessages.threadId, thread.id))
     .orderBy(asc(reviewerMessages.createdAt));
 
-  const english = resolveUiLocale(c) === "en";
+  const locale = resolveUiLocale(c);
   const turns = history.map((m) => ({
     role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
     body: m.body,
     imageUrls: parseUrls(m.imageUrls),
   }));
   const last = turns[turns.length - 1];
-  if (english && last) last.body = `${last.body}\n\n${ANSWER_IN_ENGLISH}`.trim();
+  if (locale !== "sv" && last) last.body = `${last.body}\n\n${answerIn(locale)}`.trim();
   const result = await llmReviewerTurn(turns);
 
+  // Modellens fasta reservsvar är svenska och byts till sidans språk.
   const reply = result?.reply
-    ? ((english && FALLBACK_REPLIES_EN[result.reply]) || result.reply)
-    : english
-      ? "I could not work that out just now. Could you rewrite it with a sentence about which page it concerns and what should happen instead?"
-      : "Jag fick inte ihop det just nu. Kan du skriva om det med en mening om vilken sida det gäller och vad som ska hända istället?";
+    ? fromSwedish(reviewerTexts[locale], reviewerTexts.sv, result.reply)
+    : reviewerTexts[locale].notUnderstood;
   const nextStatus =
     thread.status === "submitted" || thread.status === "done"
       ? thread.status
@@ -249,10 +245,7 @@ reviewer.post("/submit", async (c) => {
   );
   if (!prompt) return c.json({ error: "PROMPT_FAILED" }, 502);
 
-  const thanks =
-    resolveUiLocale(c) === "en"
-      ? "Sent. Christopher will see it in his overview. Start a new chat if there is something else to change."
-      : "Skickat. Christopher ser det i sin översikt. Starta en ny chatt om något mer ska ändras.";
+  const { thanks } = reviewerTexts[resolveUiLocale(c)];
   const [assistant] = await db
     .insert(reviewerMessages)
     .values({ threadId: thread.id, role: "assistant", body: thanks })

@@ -1,3 +1,4 @@
+import { warehouse } from "../../i18n/texts/warehouse";
 import { eq } from "drizzle-orm";
 import { countsAsRevenue } from "@roots/contracts";
 import { db } from "@roots/db";
@@ -33,7 +34,7 @@ export async function reconcileOrder(order: OrderForReconcile): Promise<Reconcil
     log.warn({ err, orderId: order.id }, "Stripe reconciliation failed");
     return {
       status: "STRIPE_ERROR",
-      note: err instanceof Error ? err.message.slice(0, 200) : "Okänt fel från Stripe",
+      note: err instanceof Error ? err.message.slice(0, 200) : warehouse.notes.sv.unknownError,
     };
   }
 }

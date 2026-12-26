@@ -1,0 +1,27 @@
+import type { CalculatorPdfTexts } from "../dictionaries/calculator-pdf";
+
+export const calculatorPdf: CalculatorPdfTexts = {
+  title: "Hva kan {club} tjene?",
+  titleNoClub: "Hva kan klubben deres tjene?",
+  intro: "Et regneeksempel basert på deres egne forutsetninger. Klubben får {share} av alt som selges, og Roots tar seg av materiell, digitale butikker, pakking og levering.",
+  earns: "Klubben deres tjener",
+  wholeShare: "Hele {share} til klubben",
+  example: "Et regneeksempel",
+  stepSellers: "{n} medlemmer som selger",
+  stepPerMember: "x {amount} per medlem",
+  stepSales: "= {amount} i salg",
+  stepShare: "x {share} til klubben",
+  stepResult: "{amount} til klubben",
+  sellers: "Antall medlemmer som selger",
+  perMember: "Salg per medlem",
+  totalSales: "Samlet salg",
+  clubShare: "Klubbens andel",
+  clubPerMember: "Til klubben per medlem",
+  goal: "Klubbens mål",
+  closing: "Sammen lager vi et salg som går smidig og gir verdi for hele klubben.",
+  contact: "Kontakt",
+  prepared: "Laget {date}",
+  disclaimer: "Et anslag. Faktisk fortjeneste avhenger av hvor mye klubben selger.",
+  tagline: "Premium for foreningslivet",
+  fileName: "Roots-Kalkulator",
+};

@@ -8,6 +8,8 @@ import { tFill } from "@/i18n/format";
 import { useLocale } from "@/i18n/locale-context";
 import { dismissReturningMemory, readReturningMemory } from "@/lib/visitor-memory";
 import { cn } from "@/lib/utils";
+import { localeTag } from "@/i18n/config";
+import { withCurrency } from "@/lib/format";
 
 type Line = { text: string; cta: string; href: string };
 
@@ -24,8 +26,8 @@ export function WelcomeBack() {
   useEffect(() => {
     const { calc, demo: shop } = readReturningMemory();
     const kr = (n: number) => {
-      const s = Math.round(n).toLocaleString(locale === "en" ? "en-GB" : "sv-SE");
-      return locale === "en" ? `SEK ${s}` : `${s} kr`;
+      const s = Math.round(n).toLocaleString(localeTag(locale));
+      return withCurrency(s, locale);
     };
     let next: Line | null = null;
     if (calc && (!shop || calc.at >= shop.at)) {

@@ -102,7 +102,7 @@ export function buildDailyAxis(
 
 export function paymentSlices(
   payments: StatsResponse["payments"],
-  locale: "sv" | "en" = "sv"
+  locale: Locale = "sv"
 ) {
   return payments.map((p) => ({
     label: paymentLabel(p.method, locale),

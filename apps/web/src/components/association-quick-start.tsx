@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/i18n/locale-context";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { associationFinance } from "@/i18n/dictionaries/association-finance";
 import { tFill } from "@/i18n/format";
+import { localeTag } from "@/i18n/config";
 
 type Row = { key: number; name: string; email: string };
 
@@ -66,7 +66,7 @@ export function AssociationQuickStart({
   const { locale } = useLocale();
   const t = fundraisingPages.quickStart[locale];
   const p = associationFinance.quickStartPurpose[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
 
   const [rows, setRows] = useState<Row[]>([
     { key: 1, name: "", email: "" },

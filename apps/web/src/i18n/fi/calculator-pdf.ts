@@ -1,0 +1,27 @@
+import type { CalculatorPdfTexts } from "../dictionaries/calculator-pdf";
+
+export const calculatorPdf: CalculatorPdfTexts = {
+  title: "Paljonko {club} voi tienata?",
+  titleNoClub: "Paljonko seuranne voi tienata?",
+  intro: "Laskuesimerkki omien oletustenne pohjalta. Seura saa {share} kaikesta myynnistä, ja Roots hoitaa materiaalin, digitaaliset kaupat, pakkaamisen ja toimituksen.",
+  earns: "Seuranne tienaa",
+  wholeShare: "Koko {share} seuralle",
+  example: "Laskuesimerkki",
+  stepSellers: "Myyviä jäseniä: {n}",
+  stepPerMember: "x {amount} jäsentä kohti",
+  stepSales: "= {amount} myyntiä",
+  stepShare: "x {share} seuralle",
+  stepResult: "{amount} seuralle",
+  sellers: "Myyvien jäsenten määrä",
+  perMember: "Myynti jäsentä kohti",
+  totalSales: "Kokonaismyynti",
+  clubShare: "Seuran osuus",
+  clubPerMember: "Seuralle jäsentä kohti",
+  goal: "Seuran tavoite",
+  closing: "Yhdessä teemme myynnin, joka on sujuvaa ja hyödyttää koko seuraa.",
+  contact: "Yhteystiedot",
+  prepared: "Laadittu {date}",
+  disclaimer: "Arvio. Todellinen tuotto riippuu siitä, kuinka paljon seura myy.",
+  tagline: "Premiumia seuraelämään",
+  fileName: "Roots-tuottolaskuri",
+};

@@ -99,6 +99,16 @@ describe("avstämningens förklaring på engelska", () => {
     ]);
   });
 
+  it("skriver beloppen på språkets sätt", () => {
+    const note = "Delvis återbetald: 100,00 kr av 454,00 kr";
+    for (const locale of ["da", "no", "fi"] as const) {
+      const text = localizeReconcileNote(locale, note);
+      expect(text).toContain("100,00 SEK");
+      expect(text).toContain("454,00 SEK");
+      expect(text).not.toContain("Delvis återbetald");
+    }
+  });
+
   it("lämnar svenskan, okända texter och tomt orört", () => {
     expect(localizeReconcileNote("sv", "Orderstatus REFUNDED")).toBe("Orderstatus REFUNDED");
     expect(en("No such checkout.session")).toBe("No such checkout.session");
@@ -170,18 +180,18 @@ describe("plocklistan", () => {
     expect(list.rows).toHaveLength(3);
 
     const home = list.rows[0]!;
-    expect(home.Leverans).toBe("Hemleverans");
-    expect(home.Mottagare).toBe("Anna Andersson");
-    expect(home.Adress).toBe("Testgatan 1");
-    expect(home.Order).toBe(shortOrderId("22222222-2222-4222-8222-222222222222"));
+    expect(home.delivery).toBe("Hemleverans");
+    expect(home.recipient).toBe("Anna Andersson");
+    expect(home.address).toBe("Testgatan 1");
+    expect(home.order).toBe(shortOrderId("22222222-2222-4222-8222-222222222222"));
     // Betald 23:30 UTC den 15:e är den 16:e i Sverige.
-    expect(home.Betald).toBe("2026-11-16");
+    expect(home.paid).toBe("2026-11-16");
 
     const club = list.rows[1]!;
-    expect(club.Leverans).toBe("Samlad till föreningen");
-    expect(club.Mottagare).toBe("Kullaviks IF, P13, c/o Kalle Kassör");
-    expect(club.Adress).toBe("Klubbvägen 2");
-    expect(club.Kund).toBe("Anna Andersson");
+    expect(club.delivery).toBe("Samlad till föreningen");
+    expect(club.recipient).toBe("Kullaviks IF, P13, c/o Kalle Kassör");
+    expect(club.address).toBe("Klubbvägen 2");
+    expect(club.customer).toBe("Anna Andersson");
   });
 
   it("skriver inte föreningens namn två gånger när mottagaren redan har det", () => {
@@ -192,7 +202,7 @@ describe("plocklistan", () => {
       ],
     ]);
     const list = buildPicklist(7, [warehouseOrder({ deliveryType: "BULK", shippingOre: 0 })], own);
-    expect(list.rows[0]!.Mottagare).toBe("Kullaviks IF, kansliet, P13");
+    expect(list.rows[0]!.recipient).toBe("Kullaviks IF, kansliet, P13");
   });
 
   it("summerar antal per artikel", () => {
@@ -215,7 +225,7 @@ describe("plocklistan", () => {
 
   it("säger till när en order är delvis återbetald", () => {
     const list = buildPicklist(7, [warehouseOrder({ refundedOre: 10_000 })], bulk);
-    expect(list.rows[0]!.Anmärkning).toMatch(/Delvis återbetald 100,00 kr/);
+    expect(list.rows[0]!.remark).toMatch(/Delvis återbetald 100,00 kr/);
   });
 
   it("säger till när ordern återbetalats helt efter att sändningen skapades", () => {
@@ -224,7 +234,7 @@ describe("plocklistan", () => {
       [warehouseOrder({ status: "REFUNDED", refundedOre: 45_400 })],
       bulk
     );
-    expect(list.rows[0]!.Anmärkning).toBe("Återbetald eller avbokad. Skicka inte.");
+    expect(list.rows[0]!.remark).toBe("Återbetald eller avbokad. Skicka inte.");
   });
 
   it("säger till när en samlad leverans saknar adress", () => {
@@ -233,8 +243,8 @@ describe("plocklistan", () => {
       [warehouseOrder({ deliveryType: "BULK", teamId: "team-utan-adress" })],
       bulk
     );
-    expect(list.rows[0]!.Mottagare).toBe("Kullaviks IF, P13");
-    expect(list.rows[0]!.Anmärkning).toBe("Adress saknas. Kontakta föreningen.");
+    expect(list.rows[0]!.recipient).toBe("Kullaviks IF, P13");
+    expect(list.rows[0]!.remark).toBe("Adress saknas. Kontakta föreningen.");
   });
 
   it("finns på engelska med samma rader och antal", async () => {
@@ -246,12 +256,12 @@ describe("plocklistan", () => {
     const sv = buildPicklist(7, mixed, bulk);
     const list = buildPicklist(7, mixed, bulk, "en");
     expect(list.totals).toEqual(sv.totals);
-    expect(list.rows.map((r) => r.Leverans)).toEqual([
+    expect(list.rows.map((r) => r.delivery)).toEqual([
       "Home delivery",
       "Home delivery",
       "Delivery to the club",
     ]);
-    expect(list.rows.map((r) => r.Anmärkning)).toEqual([
+    expect(list.rows.map((r) => r.remark)).toEqual([
       "Partly refunded SEK 100.00. Check what should be shipped.",
       "Refunded or cancelled. Do not ship.",
       "Address missing. Contact the club.",

@@ -1,5 +1,14 @@
 import type { CalculatorInputs, CalculatorResult } from "@roots/contracts";
 import type { jsPDF as JsPdf } from "jspdf";
+import {
+  fillText,
+  formatNumber,
+  formatPercent,
+  formatSek,
+  localeTag,
+  type Locale,
+} from "@roots/contracts";
+import { calculatorPdf } from "@/i18n/dictionaries/calculator-pdf";
 
 /** Säljfolderns sandbruna text- och logotypfärg. */
 const BROWN = { r: 109, g: 97, b: 77 };
@@ -22,14 +31,12 @@ function plain(text: string): string {
   return text.replace(/[\u00a0\u202f]/g, " ");
 }
 
-function money(kr: number, locale: string): string {
-  const tag = locale === "en" ? "en-GB" : "sv-SE";
-  const n = plain(Math.round(kr).toLocaleString(tag));
-  return locale === "en" ? `SEK ${n}` : `${n} kr`;
+function money(kr: number, locale: Locale): string {
+  return plain(formatSek(Math.round(kr), locale));
 }
 
-function count(n: number, locale: string): string {
-  return plain(Math.round(n).toLocaleString(locale === "en" ? "en-GB" : "sv-SE"));
+function count(n: number, locale: Locale): string {
+  return plain(formatNumber(Math.round(n), locale));
 }
 
 function toBase64(buffer: ArrayBuffer): string {
@@ -70,12 +77,13 @@ async function loadFonts(doc: JsPdf): Promise<Set<FontName>> {
 export async function downloadCalculatorPdf(opts: {
   inputs: CalculatorInputs;
   result: CalculatorResult;
-  locale: string;
+  locale: Locale;
   associationName?: string;
 }): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const { inputs, result, locale } = opts;
-  const sv = locale !== "en";
+  const t = calculatorPdf[locale];
+  const share = formatPercent(result.marginPercent, locale);
   const club = opts.associationName?.trim() || "";
 
   // A5 som säljfoldern, så att de kan skickas ihop.
@@ -96,13 +104,7 @@ export async function downloadCalculatorPdf(opts: {
   font("AlanSansLight");
   color(BROWN);
   doc.setFontSize(22);
-  const title = club
-    ? sv
-      ? `Vad kan ${club} tjäna?`
-      : `What can ${club} earn?`
-    : sv
-      ? "Vad kan er förening tjäna?"
-      : "What can your club earn?";
+  const title = club ? fillText(t.title, { club }) : t.titleNoClub;
   const titleLines = doc.splitTextToSize(title, inner) as string[];
   let y = 24;
   doc.text(titleLines, margin, y, { lineHeightFactor: 1.15 });
@@ -111,9 +113,7 @@ export async function downloadCalculatorPdf(opts: {
   font("InterRegular");
   color(MUTED);
   doc.setFontSize(8.5);
-  const intro = sv
-    ? `Ett räkneexempel utifrån era egna antaganden. Föreningen får ${result.marginPercent} % av allt som säljs, och Roots sköter material, digitala butiker, packning och leverans.`
-    : `An example based on your own assumptions. The club keeps ${result.marginPercent}% of everything sold, and Roots handles material, digital shops, packing and delivery.`;
+  const intro = fillText(t.intro, { share });
   const introLines = doc.splitTextToSize(intro, inner) as string[];
   doc.text(introLines, margin, y, { lineHeightFactor: 1.45 });
   y += introLines.length * 4.4 + 7;
@@ -129,14 +129,14 @@ export async function downloadCalculatorPdf(opts: {
   font("AlanSansLight");
   color(BROWN);
   doc.setFontSize(13);
-  doc.text(sv ? "Er förening tjänar" : "Your club earns", margin + 7, y + 17);
+  doc.text(t.earns, margin + 7, y + 17);
   doc.setFontSize(22);
   doc.text(money(result.earningsKr, locale), margin + 7, y + 29);
   font("InterRegular");
   color(MUTED);
   doc.setFontSize(7.5);
   doc.text(
-    sv ? `Hela ${result.marginPercent} % till föreningen` : `${result.marginPercent}% to the club`,
+    fillText(t.wholeShare, { share }),
     margin + 7,
     y + 36
   );
@@ -145,31 +145,22 @@ export async function downloadCalculatorPdf(opts: {
   font("AlanSansLight");
   color(BROWN);
   doc.setFontSize(11);
-  doc.text(sv ? "Ett räkneexempel" : "An example", rx, y + 11);
+  doc.text(t.example, rx, y + 11);
   font("InterRegular");
   color(MUTED);
   doc.setFontSize(7.8);
-  const steps = sv
-    ? [
-        `${count(result.sellers, locale)} säljande medlemmar`,
-        `x ${money(inputs.avgPerSellerKr, locale)} per medlem`,
-        `= ${money(result.grossKr, locale)} i försäljning`,
-        `x ${result.marginPercent} % till föreningen`,
-      ]
-    : [
-        `${count(result.sellers, locale)} members selling`,
-        `x ${money(inputs.avgPerSellerKr, locale)} per member`,
-        `= ${money(result.grossKr, locale)} in sales`,
-        `x ${result.marginPercent}% to the club`,
-      ];
+  const steps = [
+    fillText(t.stepSellers, { n: count(result.sellers, locale) }),
+    fillText(t.stepPerMember, { amount: money(inputs.avgPerSellerKr, locale) }),
+    fillText(t.stepSales, { amount: money(result.grossKr, locale) }),
+    fillText(t.stepShare, { share }),
+  ];
   steps.forEach((line, i) => doc.text(line, rx, y + 18 + i * 4.6));
   font("InterMedium", "bold");
   color(BROWN);
   doc.setFontSize(8.8);
   doc.text(
-    sv
-      ? `${money(result.earningsKr, locale)} till föreningen`
-      : `${money(result.earningsKr, locale)} to the club`,
+    fillText(t.stepResult, { amount: money(result.earningsKr, locale) }),
     rx,
     y + 18 + steps.length * 4.6 + 2.5
   );
@@ -177,16 +168,16 @@ export async function downloadCalculatorPdf(opts: {
 
   // ── Detaljer ───────────────────────────────────────────────────────
   const rows: [string, string][] = [
-    [sv ? "Antal säljande medlemmar" : "Members selling", count(result.sellers, locale)],
-    [sv ? "Försäljning per medlem" : "Sales per member", money(inputs.avgPerSellerKr, locale)],
-    [sv ? "Total försäljning" : "Total sales", money(result.grossKr, locale)],
-    [sv ? "Föreningens andel" : "Club share", `${result.marginPercent}${sv ? " " : ""}%`],
-    [sv ? "Till föreningen per medlem" : "To the club per member", money(result.earningsPerSellerKr, locale)],
+    [t.sellers, count(result.sellers, locale)],
+    [t.perMember, money(inputs.avgPerSellerKr, locale)],
+    [t.totalSales, money(result.grossKr, locale)],
+    [t.clubShare, share],
+    [t.clubPerMember, money(result.earningsPerSellerKr, locale)],
   ];
   if (result.goalKr) {
     rows.push([
-      sv ? "Föreningens mål" : "Club goal",
-      `${money(result.goalKr, locale)}  ·  ${result.goalPct ?? 0}${sv ? " " : ""}%`,
+      t.goal,
+      `${money(result.goalKr, locale)}  ·  ${formatPercent(result.goalPct ?? 0, locale)}`,
     ]);
   }
   doc.setFontSize(8.5);
@@ -207,10 +198,7 @@ export async function downloadCalculatorPdf(opts: {
   font("AlanSansLight");
   color(BROWN);
   doc.setFontSize(12.5);
-  const closing = sv
-    ? "Tillsammans skapar vi en försäljning som är smidig och värdefull för hela föreningen."
-    : "Together we create a sale that is smooth and valuable for the whole club.";
-  doc.text(doc.splitTextToSize(closing, inner) as string[], margin, y, { lineHeightFactor: 1.3 });
+    doc.text(doc.splitTextToSize(t.closing, inner) as string[], margin, y, { lineHeightFactor: 1.3 });
 
   // ── Sidfot: kontakt till vänster, logga med devis till höger ──────
   const footTop = h - 34;
@@ -221,22 +209,19 @@ export async function downloadCalculatorPdf(opts: {
   font("AlanSansLight");
   color(BROWN);
   doc.setFontSize(10);
-  doc.text(sv ? "Kontakt" : "Contact", margin, footTop + 9);
+  doc.text(t.contact, margin, footTop + 9);
   font("InterRegular");
   color(MUTED);
   doc.setFontSize(7.5);
   doc.text(CONTACT_EMAIL, margin, footTop + 14.5);
-  const date = new Date().toLocaleDateString(sv ? "sv-SE" : "en-GB", {
+  const date = new Date().toLocaleDateString(localeTag(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  doc.text(sv ? `Framtaget ${date}` : `Prepared ${date}`, margin, footTop + 19);
+  doc.text(fillText(t.prepared, { date }), margin, footTop + 19);
   doc.setFontSize(6.3);
-  const disclaimer = sv
-    ? "En uppskattning. Faktisk förtjänst beror på hur mycket föreningen säljer."
-    : "An estimate. Actual earnings depend on how much the club sells.";
-  doc.text(doc.splitTextToSize(disclaimer, inner * 0.55) as string[], margin, footTop + 25, {
+    doc.text(doc.splitTextToSize(t.disclaimer, inner * 0.55) as string[], margin, footTop + 25, {
     lineHeightFactor: 1.35,
   });
 
@@ -255,12 +240,12 @@ export async function downloadCalculatorPdf(opts: {
   font("InterRegular");
   color(BROWN);
   doc.setFontSize(7);
-  doc.text(sv ? "Premium för föreningslivet" : "Premium for club life", logoX + logoW / 2, logoY + logoH + 3.5, {
+  doc.text(t.tagline, logoX + logoW / 2, logoY + logoH + 3.5, {
     align: "center",
   });
 
   const fileClub = club
     ? `-${club.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}`
     : "";
-  doc.save(sv ? `Roots-Raknesnurra${fileClub}.pdf` : `Roots-Calculator${fileClub}.pdf`);
+  doc.save(`${t.fileName}${fileClub}.pdf`);
 }

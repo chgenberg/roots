@@ -59,10 +59,12 @@ import { getBrowserApiBase } from "@/lib/api-base";
 import { apiFetch, rootsFetch } from "@/lib/api";
 import { orderStatusColor, orderStatusLabel } from "@/lib/order-status";
 import { useLocale } from "@/i18n/locale-context";
+import { charts } from "@/i18n/dictionaries/charts";
 import { fundraisingPages } from "@/i18n/dictionaries/fundraising-pages";
 import { formatKr, withCurrency } from "@/lib/format";
-import { appCommon } from "@/i18n/dictionaries/app-common";
 import { tFill } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
+import { localeTag } from "@/i18n/config";
 
 const API_URL = getBrowserApiBase();
 
@@ -139,7 +141,7 @@ export interface OrderDetail {
   }>;
 }
 
-function formatSek(ore: number, dateLocale: string, locale: "sv" | "en"): string {
+function formatSek(ore: number, dateLocale: string, locale: Locale): string {
   // Ören visas när de finns, så att en återbetalning stämmer med Stripe.
   const digits = ore % 100 === 0 ? 0 : 2;
   const amount = (ore / 100).toLocaleString(dateLocale, {
@@ -193,10 +195,10 @@ export function OrderDetailDialog({
   const { locale } = useLocale();
   const t = fundraisingPages.orderDetail[locale];
   const c = fundraisingPages.common[locale];
-  const dateLocale = appCommon[locale].dateLocale;
+  const dateLocale = localeTag(locale);
   const paymentLabels: Record<string, string> = {
     KLARNA: "Klarna",
-    STRIPE: fundraisingPages.paymentMethod[locale].card,
+    STRIPE: charts[locale].paymentMethod.card,
     DIRECT_TO_LEADER: t.paymentDirectToLeader,
   };
   const deliveryLabels: Record<string, string> = {

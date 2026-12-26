@@ -1,5 +1,6 @@
 import type { Locale } from "./config";
 import { fundraisingPages } from "./dictionaries/fundraising-pages";
+import { withCurrency } from "@/lib/format";
 
 const MILESTONE_IDS = [
   "first_sale",
@@ -34,8 +35,8 @@ export function milestoneLabel(
 
 /**
  * Best-effort localisation of API remaining strings like
- * "3 paket kvar" / "1 200 kr kvar". Also accepts already-localised
- * English ("3 packs left" / "SEK 1,200 left").
+ * "3 paket kvar" / "1 200 kr kvar". Already-localised strings
+ * ("3 packs left" / "SEK 1,200 left") pass through.
  */
 export function milestoneRemaining(
   remaining: string | number,
@@ -43,25 +44,21 @@ export function milestoneRemaining(
 ): string {
   const text = String(remaining);
   if (locale === "sv") {
-    // If API already returned English (stale client), leave as-is.
     return text;
   }
 
+  const t = fundraisingPages.milestones[locale];
   const packages = text.match(/^(\d+)\s+paket kvar$/i);
   if (packages) {
-    const en = fundraisingPages.milestones.en;
-    const text = packages[1] === "1" ? en.packagesLeftOne : en.packagesLeft;
-    return text.replace("{n}", packages[1]);
+    const template = packages[1] === "1" ? t.packagesLeftOne : t.packagesLeft;
+    return template.replace("{n}", packages[1]);
   }
 
   const amount = text.match(/^(.+?)\s+kr kvar$/i);
   if (amount) {
-    return fundraisingPages.milestones.en.amountLeft.replace(
-      "{amount}",
-      `SEK ${amount[1].trim()}`
-    );
+    return t.amountLeft.replace("{amount}", withCurrency(amount[1].trim(), locale));
   }
 
-  // Already English from the API — pass through.
+  // Already localised by the API — pass through.
   return text;
 }

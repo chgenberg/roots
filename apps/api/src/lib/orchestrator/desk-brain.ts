@@ -21,6 +21,7 @@ import {
   isConductorEvent,
   toolNoteForDesk,
 } from "./conductor-catalog";
+import { phrasesFor } from "./phrases";
 import { REPLY_SHAPE, topicFor, topicQuestions, type DeskTopic } from "./desk-topics";
 
 const log = childLogger("desk-brain");
@@ -89,12 +90,20 @@ Regler:
 - Varje text: ${REPLY_SHAPE}
 - Svara ENDAST JSON: {"replies":[{"name":"...","text":"..."}],"questions":["..."],"ready":false,"drafts":[]}`;
 
-/** Bara språket ändras. Alla regler ovan gäller som de står. */
-const ENGLISH =
-  "SPRÅK: användaren har valt engelska. Skriv reply, text, blurb, questions och title i drafts på brittisk engelska, i stället för svenska. Alla andra regler gäller oförändrade. Skriv aldrig AI eller modellnamn; säg \"I\", ditt namn eller \"the agent\". I briefing behåller du blockrubrikerna JAG / GÖR / VET / SAKNAS / LÄRDOM / KLART och orden KLART: ja / KLART: nej exakt som de är.";
+/** Språket, "jag" och "agenten" som modellen ska skriva dem. */
+const WORDS: Record<UiLocale, { language: string; i: string; agent: string }> = {
+  sv: { language: "svenska", i: "jag", agent: "agenten" },
+  en: { language: "brittisk engelska", i: "I", agent: "the agent" },
+  da: { language: "danska", i: "jeg", agent: "agenten" },
+  no: { language: "norska (bokmål)", i: "jeg", agent: "agenten" },
+  fi: { language: "finska", i: "minä", agent: "agentti" },
+};
 
+/** Bara språket ändras. Alla regler ovan gäller som de står. */
 export function systemFor(system: string, locale: UiLocale): string {
-  return locale === "en" ? `${system}\n\n${ENGLISH}` : system;
+  if (locale === "sv") return system;
+  const { language, i, agent } = WORDS[locale];
+  return `${system}\n\nSPRÅK: användaren har valt ${language}. Skriv reply, text, blurb, questions och title i drafts på ${language}, i stället för svenska. Alla andra regler gäller oförändrade. Skriv aldrig AI eller modellnamn; säg "${i}", ditt namn eller "${agent}". I briefing behåller du blockrubrikerna JAG / GÖR / VET / SAKNAS / LÄRDOM / KLART och orden KLART: ja / KLART: nej exakt som de är.`;
 }
 
 export function deskBrainEnabled(): boolean {
@@ -113,7 +122,7 @@ export function parseJsonObject(raw: string): Record<string, unknown> | null {
 }
 
 export function scrubDeskText(text: string, locale: UiLocale = "sv"): string {
-  const agent = locale === "en" ? "the agent" : "agenten";
+  const { agent } = WORDS[locale];
   return text
     .replace(/\b(?:Grok|Fable|Claude|GPT-?\d*(?:\.\d+)?(?:-mini)?)\b/gi, agent)
     .replace(/\bAI:n\b/gi, agent)
@@ -218,10 +227,9 @@ export function parseDeskOut(
 
 function scaleForJob(text: string, locale: UiLocale): number {
   const lower = text.toLowerCase();
-  if (locale === "en") {
-    if (/everyone|all of you|the whole ring|all (the )?(staff|desks)/.test(lower)) return 3;
-    if (/\band\b|\bboth\b|\btwo /.test(lower)) return 2;
-  }
+  const phrases = phrasesFor(locale);
+  if (phrases?.everyone.test(lower)) return 3;
+  if (phrases?.several.test(lower)) return 2;
   if (/alla|hela ringen|alla anställda/.test(lower)) return 3;
   if (/\boch\b|både |två /.test(lower)) return 2;
   return 1;

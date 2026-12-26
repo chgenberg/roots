@@ -9,6 +9,8 @@
 
 import { stockholmWallClock } from "../date";
 import ExcelJS from "exceljs";
+import { outreachTexts } from "../../i18n/texts/outreach";
+import type { UiLocale } from "../ui-locale";
 
 export const LEAD_FIELDS = ["orgName", "contactName", "email", "website", "memberCount"] as const;
 export type LeadField = (typeof LEAD_FIELDS)[number];
@@ -204,30 +206,32 @@ export interface ExportRow {
   note: string | null;
 }
 
+const EXPORT_COLUMNS = [
+  ["orgName", 32],
+  ["contactName", 24],
+  ["email", 30],
+  ["website", 30],
+  ["memberCount", 16],
+  ["totalKr", 22],
+  ["associationKr", 20],
+  ["proposalUrl", 34],
+  ["status", 16],
+  ["sentAt", 18],
+  ["proposalOpenCount", 20],
+  ["proposalOpenedAt", 18],
+  ["note", 40],
+] as const satisfies ReadonlyArray<readonly [keyof ExportRow, number]>;
+
 export async function buildExport(
   senderName: string,
   rows: ExportRow[],
-  locale: "sv" | "en" = "sv"
+  locale: UiLocale = "sv"
 ): Promise<Buffer> {
-  const en = locale === "en";
+  const header = outreachTexts.exportColumns[locale];
   const wb = new ExcelJS.Workbook();
   wb.creator = "Roots";
   const ws = wb.addWorksheet("Leads");
-  ws.columns = [
-    { header: en ? "Club" : "Förening", key: "orgName", width: 32 },
-    { header: en ? "Contact person" : "Kontaktperson", key: "contactName", width: 24 },
-    { header: en ? "Email" : "E-post", key: "email", width: 30 },
-    { header: en ? "Website" : "Webbplats", key: "website", width: 30 },
-    { header: en ? "Number of members" : "Antal medlemmar", key: "memberCount", width: 16 },
-    { header: en ? "Calculated sales (SEK)" : "Räknad försäljning (kr)", key: "totalKr", width: 22 },
-    { header: en ? "To the club (SEK)" : "Till föreningen (kr)", key: "associationKr", width: 20 },
-    { header: en ? "Proposal link" : "Förslagslänk", key: "proposalUrl", width: 34 },
-    { header: "Status", key: "status", width: 16 },
-    { header: en ? "Sent" : "Skickat", key: "sentAt", width: 18 },
-    { header: en ? "Proposal opened (times)" : "Öppnat förslaget (ggr)", key: "proposalOpenCount", width: 20 },
-    { header: en ? "Last opened" : "Senast öppnat", key: "proposalOpenedAt", width: 18 },
-    { header: en ? "Note" : "Anteckning", key: "note", width: 40 },
-  ];
+  ws.columns = EXPORT_COLUMNS.map(([key, width]) => ({ header: header[key], key, width }));
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
   for (const r of rows) {

@@ -1,3 +1,6 @@
+import type { Locale } from "@/i18n/config";
+import { ui } from "@/i18n/dictionaries/ui";
+
 /**
  * Centralised legal / company identity used across the site and emails.
  *
@@ -32,12 +35,18 @@ export const LEGAL_IDENTITY = {
   },
 } as const;
 
-/** Landets namn på sidans språk. Resten av adressen översätts inte. */
-export function countryName(locale: "sv" | "en"): string {
-  return locale === "en" ? "Sweden" : LEGAL_IDENTITY.address.country;
+/** Telefonnumret som det skrivs i Sverige, annars med landsnummer. */
+export function contactPhone(locale: Locale): string | null {
+  const { phone } = LEGAL_IDENTITY.contact;
+  return phone && (locale === "sv" ? phone : "+46 760 22 31 11");
 }
 
-export function formatAddressSingleLine(locale: "sv" | "en" = "sv"): string {
+/** Landets namn på sidans språk. Resten av adressen översätts inte. */
+export function countryName(locale: Locale): string {
+  return ui[locale].country;
+}
+
+export function formatAddressSingleLine(locale: Locale = "sv"): string {
   const a = LEGAL_IDENTITY.address;
   return `${a.street}, ${a.postalCode} ${a.city}, ${countryName(locale)}`;
 }

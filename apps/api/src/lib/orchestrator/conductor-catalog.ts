@@ -5,6 +5,8 @@
 
 import { shortTitle } from "./short-title";
 import type { Gate } from "./approvals";
+import { conductorLabels } from "../../i18n/texts/agent";
+import { phrasesFor } from "./phrases";
 import type { UiLocale } from "../ui-locale";
 
 export const CONDUCTOR_EVENTS = [
@@ -39,47 +41,13 @@ export function isConductorAction(v: string): v is ConductorAction {
   return (CONDUCTOR_ACTIONS as readonly string[]).includes(v);
 }
 
-const EVENT_LABELS_EN: Record<ConductorEvent, string> = {
-  "org.pending": "a club is waiting for review",
-  "invite.created": "an invitation is created",
-  "order.created": "an order is placed",
-  "order.paid": "an order is paid",
-  "order.failed": "a payment fails",
-  "settlement.ready": "a settlement is ready",
-  "payout.pending": "a payout is waiting",
-  "email.paused": "the email pause is on",
-  "job.stale": "a job goes quiet",
-  "calculator.lead": "someone leaves a calculator lead",
-  "campaign.ended": "a campaign ends",
-};
-
 export function eventLabel(event: string, locale: UiLocale = "sv"): string {
-  const map: Record<ConductorEvent, string> = {
-    "org.pending": "en förening väntar på granskning",
-    "invite.created": "en inbjudan skapas",
-    "order.created": "en order läggs",
-    "order.paid": "en order blir betald",
-    "order.failed": "en betalning misslyckas",
-    "settlement.ready": "en avräkning är redo",
-    "payout.pending": "en utbetalning väntar",
-    "email.paused": "mejlpausen är på",
-    "job.stale": "ett jobb tystnar",
-    "calculator.lead": "någon lämnar en kalkyl-lead",
-    "campaign.ended": "en kampanj avslutas",
-  };
-  if (!isConductorEvent(event)) return event;
-  return locale === "en" ? EVENT_LABELS_EN[event] : map[event];
+  return isConductorEvent(event) ? conductorLabels[locale].events[event] : event;
 }
 
 export function actionLabel(action: string, locale: UiLocale = "sv"): string {
-  if (locale === "en") {
-    if (action === "email.draft") return "add an email draft";
-    if (action === "fortnox.draft") return "add a Fortnox draft";
-    return "open a card";
-  }
-  if (action === "email.draft") return "lägg mejlutkast";
-  if (action === "fortnox.draft") return "lägg Fortnox-utkast";
-  return "öppna ett kort";
+  const { actions } = conductorLabels[locale];
+  return actions[isConductorAction(action) ? action : "card.open"];
 }
 
 export function defaultGateFor(action: ConductorAction): Gate {
@@ -143,20 +111,11 @@ export type DraftRule = {
   actionJson: Record<string, unknown>;
 };
 
-/** Engelska uttryck. Prövas bara för engelska; annars gäller de svenska nedan. */
-const EN_TRIGGERS: [RegExp, ConductorEvent][] = [
-  [/invit/, "invite.created"],
-  [/e-?mail.*paus|paus.*e-?mail/, "email.paused"],
-  [/settlement/, "settlement.ready"],
-  [/pay-?out/, "payout.pending"],
-  [/fail|declin/, "order.failed"],
-  [/\bpaid\b|receipt/, "order.paid"],
-  [/calculator|\bleads?\b/, "calculator.lead"],
-  [/campaign.*(end|finish|clos|complet)/, "campaign.ended"],
-  [/\bjobs?\b|cron|stale|goes quiet/, "job.stale"],
-  [/\breview|new club|club.*(waiting|pending|approv)/, "org.pending"],
-  [/order|checkout/, "order.created"],
-];
+/** Förslagen under chatten är skrivna med händelsernas egna namn. */
+function namedEvent(lower: string, locale: UiLocale): ConductorEvent | undefined {
+  const { events } = conductorLabels[locale];
+  return CONDUCTOR_EVENTS.find((event) => lower.includes(events[event].toLowerCase()));
+}
 
 export function draftRuleFromText(
   text: string,
@@ -164,10 +123,13 @@ export function draftRuleFromText(
 ): DraftRule {
   const lower = text.toLowerCase();
   let trigger: ConductorEvent = "order.created";
-  const english =
-    locale === "en" ? EN_TRIGGERS.find(([re]) => re.test(lower))?.[1] : undefined;
-  if (english) {
-    trigger = english;
+  const phrases = phrasesFor(locale);
+  const own = phrases
+    ? (namedEvent(lower, locale) ??
+      phrases.triggers.find(([re]) => re.test(lower))?.[1])
+    : undefined;
+  if (own) {
+    trigger = own;
   } else if (/gransk|godkänn fören|ny fören|org.?pending|väntar på/.test(lower)) {
     trigger = "org.pending";
   } else if (/inbjud|invite/.test(lower)) {
@@ -195,13 +157,10 @@ export function draftRuleFromText(
   let action: ConductorAction = "card.open";
   if (/fortnox|bokför/.test(lower)) action = "fortnox.draft";
   else if (
-    // "email pause" och liknande är inte en begäran om mejlutkast.
-    english
-      ? /e?-?mail draft|draft.*e-?mail|send (the |a )?(template|e-?mail)|mejl/.test(lower)
-      : /mejl|mail|skicka mall|utkast.*mejl/.test(lower)
+    (own && phrases ? phrases.emailDraft : /mejl|mail|skicka mall|utkast.*mejl/).test(lower)
   ) action = "email.draft";
 
-  const title = shortTitle(text) || (locale === "en" ? "New task" : "Nytt uppdrag");
+  const title = shortTitle(text) || conductorLabels[locale].newTask;
   return {
     title,
     trigger,

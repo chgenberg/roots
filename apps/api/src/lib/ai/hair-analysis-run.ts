@@ -1,4 +1,8 @@
+import { hairPackNames } from "../../i18n/texts/catalog";
+import { hairAnalysisTexts } from "../../i18n/texts/hair-analysis";
+import type { UiLocale } from "../ui-locale";
 import { isAiConfigured } from "./openclaw-client";
+import { LANGUAGES } from "./system-prompt";
 
 /**
  * Scout fix 2026-05-26 (AI-CRIT-03): EXIF + extra metadata strippas
@@ -155,9 +159,9 @@ export interface HairAnalysisResult {
   usage?: { promptTokens: number; completionTokens: number };
 }
 
-function buildBranchingContext(answers: HairAnswers, locale: "sv" | "en"): string {
+function buildBranchingContext(answers: HairAnswers, locale: UiLocale): string {
   const hints: string[] = [];
-  const en = locale === "en";
+  const en = locale !== "sv";
 
   if (answers.hairType === "torrt" || answers.notes?.toLowerCase().includes("torrt")) {
     hints.push(
@@ -242,8 +246,8 @@ const ANSWER_LABELS_EN: Record<string, Record<string, string>> = {
   },
 };
 
-function answersForPrompt(answers: HairAnswers, locale: "sv" | "en"): unknown {
-  if (locale !== "en") return answers;
+function answersForPrompt(answers: HairAnswers, locale: UiLocale): unknown {
+  if (locale === "sv") return answers;
   const map = (group: string, value: string | undefined) =>
     value === "okänt" ? "Unknown" : (value && ANSWER_LABELS_EN[group]?.[value]) || value;
   return {
@@ -258,14 +262,21 @@ function answersForPrompt(answers: HairAnswers, locale: "sv" | "en"): unknown {
   };
 }
 
-function buildUserPrompt(answers: HairAnswers, locale: "sv" | "en"): string {
-  if (locale === "en") {
+const packNamesFor = (locale: UiLocale) => [
+  hairPackNames.maintenance[locale],
+  hairPackNames.extraMoisture[locale],
+  hairPackNames.balanced[locale],
+];
+
+function buildUserPrompt(answers: HairAnswers, locale: UiLocale): string {
+  if (locale !== "sv") {
+    const packs = packNamesFor(locale);
     return [
       "You receive two user photos: hair from behind and hair from above.",
       "",
       "STEP 1 — IMAGE VALIDATION:",
       "First check that the images show hair/head. If not, reply with:",
-      '{"imageValidationFailed": true, "message": "We could not identify hair in the photos. Please upload new photos that clearly show your hair."}',
+      `{"imageValidationFailed": true, "message": "${hairAnalysisTexts[locale].notHair}"}`,
       "",
       "STEP 2 — ANALYSIS (if the images show hair):",
       "Clearly separate OBSERVATION (what you actually see) and HYPOTHESIS (a reasonable interpretation).",
@@ -273,27 +284,27 @@ function buildUserPrompt(answers: HairAnswers, locale: "sv" | "en"): string {
       "",
       "STEP 3 — PRODUCT MAPPING:",
       "Map to ONE of three Roots packs based on the analysis:",
-      "- 'Roots Maintenance' — for normal hair without major concerns. Roots Schampoo (shampoo with SyriCalm® + low-sulphate surfactants) + Roots Conditioner (with SyriCalm®, Pro-Vitamin B5 and vitamin E) + Roots Body Wash (with SyriCalm® and panthenol)",
-      "- 'Roots Extra Moisture' — for dry, chemically treated or stressed hair. Emphasise Pro-Vitamin B5 (panthenol) in Roots Conditioner and Beta Vulgaris betaine (deep moisture, elasticity) plus vitamin E/antioxidants for protection",
-      "- 'Roots Balanced Routine' — for combination/oily hair or active people who swim/train often. Emphasise SyriCalm® (Phragmites Communis + Poria Cocos) which soothes and balances the scalp and Polyquaternium in Roots Schampoo which detangles without weighing hair down",
+      `- '${packs[0]}' — for normal hair without major concerns. Roots Schampoo (shampoo with SyriCalm® + low-sulphate surfactants) + Roots Conditioner (with SyriCalm®, Pro-Vitamin B5 and vitamin E) + Roots Body Wash (with SyriCalm® and panthenol)`,
+      `- '${packs[1]}' — for dry, chemically treated or stressed hair. Emphasise Pro-Vitamin B5 (panthenol) in Roots Conditioner and Beta Vulgaris betaine (deep moisture, elasticity) plus vitamin E/antioxidants for protection`,
+      `- '${packs[2]}' — for combination/oily hair or active people who swim/train often. Emphasise SyriCalm® (Phragmites Communis + Poria Cocos) which soothes and balances the scalp and Polyquaternium in Roots Schampoo which detangles without weighing hair down`,
       "",
       "Reply strictly as JSON with these keys:",
       `{
-  "summary": "string (3 sentences in professional British English)",
+  "summary": "string (3 sentences in ${LANGUAGES[locale]})",
   "observationsFromImages": ["string (start each with OBSERVATION: or HYPOTHESIS:)"],
   "hairProfile": { "texture": "string", "shine": "string", "scalpNotes": "string" },
   "lifestyleTips": ["string"],
   "nutritionGeneralTips": ["string (general health advice, not individual dietitian assessment)"],
   "rootsProductRecommendation": {
-    "packageName": "Roots Maintenance | Roots Extra Moisture | Roots Balanced Routine",
+    "packageName": "${packs.join(" | ")}",
     "description": "string (why this pack fits, linked to shampoo/conditioner/body wash)"
   },
   "disclaimer": "string (short: indicative, does not replace professional care)"
 }`,
       "",
       "Questionnaire answers (context):",
-      JSON.stringify(answersForPrompt(answers, "en"), null, 0),
-      buildBranchingContext(answers, "en"),
+      JSON.stringify(answersForPrompt(answers, locale), null, 0),
+      buildBranchingContext(answers, locale),
     ].join("\n");
   }
 
@@ -302,7 +313,7 @@ function buildUserPrompt(answers: HairAnswers, locale: "sv" | "en"): string {
     "",
     "STEG 1 — BILDVALIDERING:",
     "Kontrollera först att bilderna visar hår/huvud. Om inte, svara med:",
-    '{"imageValidationFailed": true, "message": "Vi kunde inte identifiera hår i bilderna. Ladda upp nya bilder som tydligt visar ditt hår."}',
+    `{"imageValidationFailed": true, "message": "${hairAnalysisTexts.sv.notHair}"}`,
     "",
     "STEG 2 — ANALYS (om bilderna visar hår):",
     "Skilja tydligt mellan OBSERVATION (vad du faktiskt ser) och HYPOTES (rimlig tolkning).",
@@ -338,13 +349,14 @@ export async function runHairAnalysisVision(input: {
   backDataUrl: string;
   topDataUrl: string;
   answers: HairAnswers;
-  locale?: "sv" | "en";
+  locale?: UiLocale;
 }): Promise<HairAnalysisResult> {
   if (!isAiConfigured()) {
     throw new Error("OpenAI is not configured");
   }
 
-  const locale = input.locale === "en" ? "en" : "sv";
+  const locale = input.locale ?? "sv";
+  const packNames = packNamesFor(locale);
 
   // Scout fix 2026-05-26 (AI-CRIT-03): strippa EXIF/metadata innan
   // bilden skickas vidare till OpenAI. stripImageMetadata är fail-soft
@@ -362,14 +374,14 @@ export async function runHairAnalysisVision(input: {
   ];
 
   const system =
-    locale === "en"
+    locale !== "sv"
       ? "You are an experienced hair and scalp adviser for consumers in the Nordics. " +
         "You make OBSERVATIONS based on the photos and combine them with the user's reported habits. " +
         "You always clearly separate what you SEE (observation) from what you INTERPRET (hypothesis). " +
         "You NEVER make medical diagnoses — if a dermatological condition is suspected, refer to a qualified dermatologist. " +
-        "You always recommend one of the three Roots packs (Maintenance, Extra Moisture, Balanced Routine). " +
+        `You always recommend one of the three Roots packs (${packNames.map((name) => name.replace("Roots ", "")).join(", ")}). ` +
         "All nutrition tips are general health advice, not individual dietitian assessment. " +
-        "ALWAYS reply in professional British English. Reply ONLY with valid JSON — no text outside the JSON object."
+        `ALWAYS reply in ${LANGUAGES[locale]}. Reply ONLY with valid JSON — no text outside the JSON object.`
       : "Du är en erfaren hår- och hårbottenrådgivare för konsumenter i Norden. " +
         "Du gör OBSERVATIONER baserat på bilderna och kombinerar dessa med användarens rapporterade vanor. " +
         "Du skiljer alltid tydligt på vad du SER (observation) och vad du TOLKAR (hypotes). " +

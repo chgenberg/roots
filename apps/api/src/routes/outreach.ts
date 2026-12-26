@@ -14,7 +14,7 @@ import { z } from "zod";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@roots/db";
 import { outreachLeads, outreachSenders, users } from "@roots/db/schema";
-import { resolveCanonicalSiteUrl } from "@roots/contracts";
+import { resolveCanonicalSiteUrl, isLocale } from "@roots/contracts";
 import { isDemoSession, type SessionData } from "../lib/session";
 import { requireSession } from "../lib/http-session";
 import { getEmailSender, isRealEmailSend, type SendEmailResult } from "../lib/email";
@@ -24,7 +24,6 @@ import {
   SEND_INTERRUPTED,
   SEND_PAUSED_REASON,
   SEND_UNKNOWN_REASON,
-  STATUS_LABELS,
   lastErrorText,
   missingText,
   outreachText,
@@ -334,7 +333,7 @@ outreach.get("/senders/:id/leads", async (c) => {
   const status = c.req.query("status");
   const q = (c.req.query("q") ?? "").trim().slice(0, 80);
   const conds = [eq(outreachLeads.senderId, sender.id)];
-  if (status && STATUS_LABELS[status]) conds.push(eq(outreachLeads.status, status));
+  if (status && statusLabels("sv")[status]) conds.push(eq(outreachLeads.status, status));
   if (onlyOpened) conds.push(gt(outreachLeads.proposalOpenCount, 0));
   if (q) {
     const pattern = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -807,7 +806,8 @@ outreach.get("/senders/:id/export", async (c) => {
     .where(eq(outreachLeads.senderId, sender.id))
     .orderBy(asc(outreachLeads.orgName));
   // Länken öppnas utan språkhuvud, så språket följer med i adressen.
-  const locale: UiLocale = c.req.query("locale") === "en" ? "en" : "sv";
+  const queryLocale = c.req.query("locale");
+  const locale: UiLocale = isLocale(queryLocale) ? queryLocale : "sv";
   const buf = await buildExport(
     sender.name,
     rows.map((l) => {

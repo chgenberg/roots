@@ -32,6 +32,7 @@ import { tFill } from "@/i18n/format";
 import { appCommon } from "@/i18n/dictionaries/app-common";
 import { ClubBrandCard } from "@/components/club-brand/club-brand-card";
 import { LeadOwnerSelect } from "@/app/(portal)/portal/pipeline/lead-owner-select";
+import type { Locale } from "@/i18n/config";
 
 export interface PipelineDealRef {
   kind: PipelineDealKind;
@@ -40,12 +41,12 @@ export interface PipelineDealRef {
 
 function formatDate(
   value: string | Date | null | undefined,
-  dateLocale: string
+  locale: Locale
 ): string {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return "—";
-  return formatDay(d, dateLocale.startsWith("en") ? "en" : "sv");
+  return formatDay(d, locale);
 }
 
 function Fact({
@@ -152,6 +153,7 @@ export function PipelineDealDialog({
   }
 
   const org = detail?.org;
+  const daysInStage = detail ? daysSince(detail.stageSince ?? detail.createdAt) : 0;
   const title = org?.name ?? t.titleFallback;
 
   function contactTypeLabel(type: string | null | undefined): string | null {
@@ -224,19 +226,19 @@ export function PipelineDealDialog({
                 />
                 <Fact
                   label={t.inStage}
-                  value={tFill(t.inStageDays, {
-                    days: daysSince(detail.stageSince ?? detail.createdAt),
+                  value={tFill(daysInStage === 1 ? t.inStageOneDay : t.inStageDays, {
+                    days: daysInStage,
                   })}
                 />
                 <Fact
                   label={t.created}
-                  value={formatDate(detail.createdAt, shared.dateLocale)}
+                  value={formatDate(detail.createdAt, locale)}
                 />
                 <Fact
                   label={detail.kind === "QUOTE" ? t.validUntil : t.owner}
                   value={
                     detail.kind === "QUOTE"
-                      ? formatDate(detail.validUntil, shared.dateLocale)
+                      ? formatDate(detail.validUntil, locale)
                       : (detail.salesRepName ?? "—")
                   }
                 />
@@ -455,7 +457,7 @@ export function PipelineDealDialog({
                             {stageLabels[q.status] ?? q.status}
                           </Badge>
                           <span className="truncate text-xs text-muted-foreground">
-                            {formatDate(q.createdAt, shared.dateLocale)}
+                            {formatDate(q.createdAt, locale)}
                           </span>
                         </div>
                         <span className="shrink-0 text-sm font-medium tabular-nums">
